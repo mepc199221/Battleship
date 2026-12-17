@@ -1,7 +1,9 @@
-import type { ai_learning, board, coord, difficulty, fire_error, game_state, log_entry, log_kind, shot_entry, shot_result } from './types';
+import type { ai_learning, board, coord, difficulty, fire_error, game_state, shot_entry, shot_result } from './types';
 import { coord_to_label, fire_at, is_fleet_sunk } from './board';
 import { choose_enemy_shot } from './enemy_ai';
 import { create_rng } from './rng';
+import { append_log } from './game_log';
+import { create_power_ups, max_salvo_stock, streak_for_reward } from './power_ups';
 
 export interface create_game_options {
   country_name: string;
@@ -11,12 +13,11 @@ export interface create_game_options {
   rng_seed: number;
   at: number;
   learning?: ai_learning | null;
+  /** Ráfagas con las que empieza el jugador (ganadas en partidas anteriores). */
+  starting_salvos?: number;
 }
 
-export function append_log(state: game_state, kind: log_kind, text: string, at: number): game_state {
-  const entry: log_entry = { id: state.log.length + 1, at, kind, text };
-  return { ...state, log: [...state.log, entry] };
-}
+export { append_log };
 
 function add_shot(state: game_state, by: shot_entry['by'], result: shot_result): shot_entry[] {
   const entry: shot_entry = { n: state.shots_history.length + 1, by, label: result.label, outcome: result.outcome };
@@ -37,6 +38,7 @@ export function create_game(options: create_game_options): game_state {
     started_at: options.at,
     shots_history: [],
     learning: options.learning ?? null,
+    power_ups: create_power_ups(options.starting_salvos),
   };
   return append_log(initial, 'system', `Flota desplegada. Operación contra ${options.country_name} iniciada. Esperando órdenes, General.`, options.at);
 }
@@ -67,7 +69,7 @@ export function describe_enemy_shot(country_name: string, result: shot_result): 
 }
 
 export type player_shot_outcome =
-  | { ok: true; state: game_state; result: shot_result; message: { log: string; speech: string } }
+  | { ok: true; state: game_state; result: shot_result; message: { log: string; speech: string }; rewards: string[] }
   | { ok: false; state: game_state; error: fire_error | 'not_your_turn' };
 
 export function apply_player_shot(state: game_state, target: coord, at: number): player_shot_outcome {
@@ -76,13 +78,42 @@ export function apply_player_shot(state: game_state, target: coord, at: number):
   if (!response.ok) return { ok: false, state, error: response.error };
 
   const message = describe_player_shot(response.result);
-  let next: game_state = { ...state, enemy_board: response.board, turn: 'enemy', shots_history: add_shot(state, 'player', response.result) };
+  const victory = is_fleet_sunk(response.board);
+
+  // Recompensas: hundir un buque y encadenar aciertos dan ráfagas (hasta el máximo del arsenal).
+  const hit = response.result.outcome !== 'water';
+  const streak = hit ? state.power_ups.streak + 1 : 0;
+  const rewards: string[] = [];
+  if (response.result.outcome === 'sunk') rewards.push(`hundir el ${response.result.ship_name}`);
+  const streak_reward = streak >= streak_for_reward;
+  if (streak_reward) rewards.push(`${streak_for_reward} aciertos seguidos`);
+  const room = max_salvo_stock - state.power_ups.salvo;
+  const granted = victory ? 0 : Math.min(room, rewards.length);
+
+  const shots_left = state.power_ups.shots_left - 1;
+  const keep_turn = !victory && shots_left > 0;
+  let next: game_state = {
+    ...state,
+    enemy_board: response.board,
+    turn: keep_turn ? 'player' : 'enemy',
+    shots_history: add_shot(state, 'player', response.result),
+    power_ups: {
+      salvo: state.power_ups.salvo + granted,
+      shots_left: keep_turn ? shots_left : 1,
+      salvo_active: keep_turn ? state.power_ups.salvo_active : false,
+      streak: streak_reward ? 0 : streak,
+      earned: state.power_ups.earned + granted,
+    },
+  };
   next = append_log(next, 'player', message.log, at);
-  if (is_fleet_sunk(response.board)) {
+  if (granted > 0) next = append_log(next, 'system', `¡Recompensa! +${granted} ráfaga${granted > 1 ? 's' : ''} por ${rewards.slice(0, granted).join(' y ')}.`, at);
+  else if (rewards.length > 0 && !victory) next = append_log(next, 'system', 'Arsenal de ráfagas lleno.', at);
+  if (keep_turn) next = append_log(next, 'system', `Ráfaga: ${shots_left} disparo${shots_left > 1 ? 's' : ''} más.`, at);
+  if (victory) {
     next = { ...next, phase: 'victory' };
     next = append_log(next, 'system', `¡Victoria! La flota de ${state.country_name} ha sido destruida.`, at);
   }
-  return { ok: true, state: next, result: response.result, message };
+  return { ok: true, state: next, result: response.result, message, rewards: rewards.slice(0, granted) };
 }
 
 export type enemy_shot_outcome =
@@ -101,6 +132,7 @@ export function apply_enemy_shot(state: game_state, at: number): enemy_shot_outc
     ...state,
     player_board: response.board,
     turn: 'player',
+    power_ups: { ...state.power_ups, shots_left: 1, salvo_active: false },
     rng_seed: rng.state(),
     shots_history: add_shot(state, 'enemy', response.result),
   };

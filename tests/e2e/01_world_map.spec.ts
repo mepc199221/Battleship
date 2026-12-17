@@ -49,6 +49,7 @@ test.describe('Fase 1 · Mapa mundial', () => {
 
   test('despliegue manual: colocar los 5 buques habilita "Iniciar batalla"', async ({ page }) => {
     await page.goto('/'); // sin modo de prueba: el tablero comienza vacío
+    await page.getByTestId('home-start-cpu').click(); // la portada aparece fuera del modo de prueba
     await page.getByTestId('country-brazil').click();
     await page.getByTestId('deploy-fleet-button').click();
     await expect(page.getByTestId('start-battle-button')).toBeDisabled();

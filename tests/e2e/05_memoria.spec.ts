@@ -29,12 +29,12 @@ async function ganar_partida(page: Page, url: string) {
 }
 
 test.describe('Memoria y bitácora de partidas', () => {
-  test('al ganar se envía la partida a memoria.json y aparece en la bitácora', async ({ page }) => {
+  test('al ganar se guarda la partida en la memoria y aparece en la bitácora', async ({ page }) => {
     const api = await simular_api_memoria(page);
     await ganar_partida(page, url_con_memoria);
 
     await expect(page.getByTestId('victory-modal')).toBeVisible();
-    await expect(page.getByTestId('memoria-status')).toHaveText('Partida registrada en memoria.json');
+    await expect(page.getByTestId('memoria-status')).toHaveText('Partida guardada en la memoria para futuros ataques');
 
     expect(api.publicadas).toHaveLength(1);
     const partida = api.publicadas[0];
@@ -50,7 +50,7 @@ test.describe('Memoria y bitácora de partidas', () => {
     await expect(page.getByTestId('bitacora-panel')).toBeVisible();
     await expect(page.getByTestId('memoria-total')).toHaveText('1');
     await expect(page.getByTestId('memoria-confianza')).toHaveText('10 %');
-    await expect(page.getByTestId('memoria-origen')).toContainText('memoria.json');
+    await expect(page.getByTestId('memoria-origen')).toHaveText('Memoria para futuros ataques');
     await expect(page.getByTestId('bitacora-row')).toHaveCount(1);
     await expect(page.getByTestId('bitacora-row')).toHaveAttribute('data-resultado', 'victoria');
     await expect(page.getByTestId('heatmap-barcos')).toBeVisible();
@@ -86,7 +86,7 @@ test.describe('Memoria y bitácora de partidas', () => {
   test('sin API (build estático) la partida se guarda en el navegador y sobrevive a recargar', async ({ page }) => {
     await page.route('**/api/memoria', (route) => route.abort());
     await ganar_partida(page, url_con_memoria);
-    await expect(page.getByTestId('memoria-status')).toHaveText('Partida registrada en el navegador');
+    await expect(page.getByTestId('memoria-status')).toHaveText('Partida guardada en la memoria para futuros ataques');
 
     await page.reload();
     await page.getByTestId('bitacora-button').click();

@@ -11,8 +11,8 @@ interface bitacora_panel_props {
 const pct = (v: number) => `${Math.round(v * 100)} %`;
 
 const origen_texto: Record<origen_memoria, string> = {
-  archivo: 'memoria.json (repositorio)',
-  navegador: 'navegador (localStorage)',
+  archivo: 'Memoria para futuros ataques',
+  navegador: 'Memoria para futuros ataques (este navegador)',
   nueva: 'sin partidas todavía',
 };
 

@@ -41,3 +41,26 @@ body {
   border-radius: 9999px;
   mix-blend-mode: screen;
 }
+
+/* Fondo de mar de los tableros: degradado azul con oleaje suave */
+.sea {
+  background-color: #075985;
+  background-image:
+    radial-gradient(ellipse at 18% 8%, rgba(186, 230, 253, 0.22), transparent 55%),
+    repeating-linear-gradient(115deg, rgba(186, 230, 253, 0.07) 0 12px, transparent 12px 30px),
+    linear-gradient(160deg, #0c4a6e 0%, #075985 45%, #0369a1 100%);
+  background-size: 100% 100%, 240px 240px, 100% 100%;
+  animation: sea-drift 14s linear infinite;
+}
+
+@keyframes sea-drift {
+  to {
+    background-position: 0 0, 240px 0, 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sea {
+    animation: none;
+  }
+}

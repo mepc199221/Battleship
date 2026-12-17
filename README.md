@@ -4,10 +4,10 @@ Juego web de estrategia militar: elige un país enemigo en el mapa mundial y dir
 
 | | |
 |---|---|
-| **Versión** | 1.1.0 |
+| **Versión** | 1.4.0 |
 | **Autor** | Miguel Pérez ([@mepc199221](https://github.com/mepc199221)) |
 | **Repositorio** | https://github.com/mepc199221/Battleship |
-| **Stack** | React 18 · TypeScript · Vite · Tailwind · Playwright |
+| **Stack** | React 18 · TypeScript · Vite · Tailwind · Playwright · PWA · Electron · Capacitor |
 
 ### Historial de versiones
 
@@ -15,6 +15,68 @@ Juego web de estrategia militar: elige un país enemigo en el mapa mundial y dir
 |---|---|
 | **1.0.0** | Primera versión: mapa mundial interactivo, despliegue de flota, combate por clic y por voz en español, IA enemiga con tres niveles, bitácora de partidas y memoria de la IA (`memoria.json`), skill `memoria-batalla` y suite de pruebas con Playwright. |
 | **1.1.0** | Banda sonora con 3 pistas seleccionables, sonido de disparo (propio y enemigo), alarma de casco alcanzado y efectos visuales (destello, explosión, onda en el agua y sacudida al hundir un barco). |
+| **1.2.0** | Flota en 3D (three.js) con modelos por tipo de buque, rotación con tecla R / clic derecho / selector, colocación de buques por voz con confirmación («¿Confirma, General?»), confirmación de los ataques por voz con la posición marcada en el radar y marcador de los últimos disparos. |
+| **1.3.0** | Menú de modo (computadora o versus local de 2 a 4 jugadores), fondo de agua en los tableros, barcos hundidos en llamas, potenciador «Ráfaga» (3 disparos seguidos) con recompensas por jugar y entre partidas, y textos de memoria como «memoria para futuros ataques». |
+| **1.4.0** | Instalable como aplicación: PWA (Windows, macOS, Linux, Android e iOS desde el navegador), instaladores de escritorio con Electron (.exe, .dmg, AppImage), APK de Android con Capacitor, workflows de GitHub Actions para publicarlos, página de inicio, generales por país y diseño adaptado a móvil. |
+
+## Instalación
+
+Requisitos: **Node.js 24 o superior** (los scripts `scripts/*.mjs` ejecutan TypeScript directamente) y Git.
+
+```bash
+git clone https://github.com/mepc199221/Battleship.git
+cd Battleship
+npm install
+npx playwright install chromium   # opcional: solo para las pruebas y para regenerar iconos
+npm run dev                       # http://localhost:5173
+```
+
+Versión de producción: `npm run build` genera `dist/` (rutas relativas: se puede servir desde cualquier carpeta o desde `file://`).
+
+## Instalar la aplicación en Windows, macOS, Linux, Android e iOS
+
+Hay tres caminos. **Si quieres control por voz, usa el primero.**
+
+### 1. Como PWA desde el navegador (todas las plataformas, con voz)
+
+Abre el juego (`npm run preview` tras compilar, o la URL de GitHub Pages `https://mepc199221.github.io/Battleship/` una vez activado *Settings → Pages → Source: GitHub Actions*) y:
+
+| Plataforma | Cómo |
+|---|---|
+| Windows / macOS / Linux (Chrome o Edge) | Botón **Instalar aplicación** del juego, o el icono de instalar en la barra de direcciones. |
+| Android (Chrome) | Menú ⋮ → **Instalar aplicación** / **Añadir a pantalla de inicio**. |
+| iPhone / iPad (Safari) | **Compartir → Añadir a pantalla de inicio**. |
+
+Tras la primera visita funciona sin conexión.
+
+### 2. Instaladores listos (pestaña *Releases* de GitHub)
+
+Se generan solos al subir una etiqueta `v*` (workflow `.github/workflows/release.yml`):
+
+| Sistema | Archivo | Nota |
+|---|---|---|
+| Windows | `BatallaNaval-…-win-x64.exe` (instalador y versión portable) | SmartScreen avisará de «editor desconocido» porque no está firmado: *Más información → Ejecutar de todas formas*. |
+| macOS | `.dmg` / `.zip` | Sin firmar: clic derecho → *Abrir* la primera vez (Gatekeeper). |
+| Linux | `.AppImage` | `chmod +x` y ejecutar. |
+| Android | `.apk` (debug) | Hay que permitir «instalar apps de orígenes desconocidos». |
+
+### 3. Compilarlos tú mismo
+
+```bash
+npm run desktop:build:win     # Windows  -> release/*.exe   (necesita Windows)
+npm run desktop:build:mac     # macOS    -> release/*.dmg   (solo se puede en macOS)
+npm run desktop:build:linux   # Linux    -> release/*.AppImage
+npm run desktop:dev           # abre la app de escritorio sin empaquetar (tras npm run build)
+npm run android:build         # APK     -> android/app/build/outputs/apk/debug/
+```
+
+El APK necesita **JDK 21** y el **Android SDK** (`ANDROID_HOME`). Los iconos salen de `public/favicon.svg` con `npm run iconos`.
+
+### Limitaciones (honestas)
+
+- **La voz solo funciona en el navegador** (Chrome/Edge/Safari, es decir, la PWA). Dentro de Electron y del WebView de Android la API de reconocimiento de voz no está disponible: allí se juega por clic y por texto.
+- La memoria de la IA se guarda en el almacenamiento local de cada instalación; el archivo `memoria.json` y el hook de la bitácora solo existen con `npm run dev`.
+- Verificado en esta máquina (Windows): compilación web, instalador `.exe` de Windows. **No probado aquí**: `.dmg` (requiere macOS), AppImage, APK (no hay Android SDK local; se compila en GitHub Actions) ni la instalación PWA en iOS.
 
 ## Comandos
 
@@ -30,8 +92,9 @@ npm run test:e2e:ui
 ## Órdenes de voz (Chrome / Edge)
 
 - Mapa: `Atacar Japón`, `Seleccionar Brasil`, `Desplegar flota`
-- Despliegue: `Iniciar batalla`
+- Despliegue: `Coloca el portaaviones en B3 vertical`, `Acorazado en C4 horizontal`, `Pon el submarino en F7`, `Coloca en G2` (el siguiente buque de la lista), `Vertical`, `Rotar`, `Despliegue automático`, `Iniciar batalla`
 - Combate: `Fuego en B4`, `Lanzar misil a C diez`, `Atacar Alfa 5`, `Disparar en D-7`, `ce diez`, `be cuatro`
+- Confirmación: `Sí` / `Confirmo` / `Ejecutar` / `Adelante` / `Fuego` ejecutan la orden pendiente; `No` / `Cancelar` / `Negativo` la anulan.
 - Sin soporte de voz o sin permiso de micrófono: el cuadro "Orden escrita" usa el mismo parser.
 
 ## Modo determinista (pruebas)
@@ -50,6 +113,7 @@ npm run test:e2e:ui
 - `src/components/` — WorldMap, TacticalBoard, BattleLog, VoiceControls, etc.
 - `scripts/` — plugin de Vite para `memoria.json` y CLI `memoria.mjs`.
 - `memoria.json` — bitácora y aprendizaje de la IA (versionado).
+- `vault/` — bóveda de Obsidian con la documentación y la bitácora de partidas.
 - `.claude/skills/memoria-batalla/` — skill de Claude Code.
 - `tests/e2e/` — Playwright E2E; `tests/unit/` — parser, motor y memoria.
 
@@ -88,6 +152,55 @@ Decisiones de diseño: el estado del juego es inmutable y los reducers son puros
 la suite completa (E2E + unitarias; ver `npm run test:e2e`): selección en el mapa, ataque por clic, órdenes de voz simuladas con `page.addInitScript()`, flujo de victoria, despliegue manual, error de permiso del micrófono y navegador sin voz. Además se comprueba que la IA de nivel 3 necesita menos disparos que la de nivel 1.
 
 ---
+
+## Flota en 3D y órdenes de voz con confirmación
+
+**Flota en 3D.** Los buques se dibujan con [three.js](https://threejs.org/) como una capa transparente exactamente encima de las casillas (los clics siguen llegando a ellas). Los modelos son procedurales, sin archivos externos: portaaviones con cubierta de vuelo, isla y aviones; acorazado con torretas; crucero; submarino y destructor. Tienen sombras y balanceo; si un buque es alcanzado arde, y al hundirse se oscurece y escora (en el radar enemigo solo aparecen los hundidos). `three` se carga aparte y bajo demanda, y si el navegador no tiene WebGL se usa el tablero 2D de siempre. Código: `src/services/ship_models.ts` y `src/components/Fleet3D.tsx`.
+
+**Orientación al desplegar.** Selector *↔ Horizontal / ↕ Vertical*, tecla **R**, **clic derecho** sobre el tablero o la orden de voz `Rotar`. Al pasar el ratón se ve el buque fantasma en 3D (verde si cabe, rojo si no).
+
+**Confirmación por voz.** Cuando se da una orden por voz (no al escribirla ni al hacer clic), el HQ repite lo que escuchó y espera la respuesta antes de ejecutarla:
+
+| Orden | Qué se muestra antes de ejecutar |
+|---|---|
+| `Coloca el portaaviones en B3 vertical` | «Entendí: Portaaviones en B3, vertical. ¿Confirma?» + buque fantasma en 3D en esa posición |
+| `Fuego en C4` | «Fuego en C4. ¿Confirma?» + casilla C4 marcada (⌖) en el radar enemigo |
+
+Se responde con la voz (`sí`, `confirmo` / `no`, `cancelar`) o con los botones *Ejecutar* y *Cancelar*. Una orden nueva reemplaza a la pendiente y caduca a los 20 s. Si el buque se sale del tablero o choca con otro, avisa en el acto sin pedir confirmación. El interruptor **Confirmar voz: ON/OFF** la desactiva. El marcador del panel derecho muestra siempre el *último disparo propio* y el *disparo enemigo* (también resaltado en el tablero).
+
+> En `?test_mode=true` la confirmación está desactivada para que las pruebas sean deterministas (`&confirmar=on` la activa).
+
+## Modos de juego
+
+El menú **Modo de juego** (arriba, en la fase del mapa) permite elegir:
+
+- **Contra la computadora:** el flujo de siempre (país enemigo en el mapa, IA con memoria, ráfagas y control por voz).
+- **Versus · 2 a 4 jugadores (local):** todos en el mismo equipo, por turnos. Se elige el número de jugadores y sus nombres; cada uno despliega su flota en secreto (pantalla de relevo «Pase el dispositivo»). En cada turno el jugador elige **un solo tablero rival** y dispara **una vez** en él; después aparece el relevo con el resultado del disparo para el siguiente jugador. Quien se queda sin buques queda **eliminado** (sale del turno y ya no es objetivo) y gana el último con flota. Código: `src/engine/versus.ts` (motor puro) y `src/components/VersusGame.tsx`.
+
+> El versus es local (mismo dispositivo). Una partida en red necesitaría un servidor (WebSocket) y no está incluida. En el versus no hay ráfagas ni control por voz.
+
+## Potenciadores: la Ráfaga
+
+La **Ráfaga** permite **3 disparos seguidos** en un turno antes de que responda el enemigo (el enemigo no tiene potenciadores). Se activa con el botón del panel *Arsenal* o diciendo `Ráfaga`. El arsenal guarda hasta 3.
+
+| Cómo se gana | Recompensa |
+|---|---|
+| Hundir un buque | +1 ráfaga |
+| 3 aciertos seguidos (se reinicia al fallar) | +1 ráfaga |
+| Ganar una partida | +1 ráfaga para la siguiente (las sobrantes también se conservan) |
+| Ganar sin perder ningún buque | +2 ráfagas para la siguiente |
+
+Las cifras están en `src/engine/power_ups.ts` para equilibrarlas. Las ráfagas entre partidas se guardan en el navegador (en `?test_mode=true` no, salvo `&arsenal=on`).
+
+## Aspecto
+
+Los tableros tienen **fondo de mar** azul con oleaje suave (se detiene con «reducir movimiento» del sistema). Un buque **hundido** aparece en el tablero en llamas, oscurecido y escorado, con humo; un buque alcanzado muestra fuego en la casilla dañada.
+
+## Bóveda de Obsidian
+
+La carpeta [`vault/`](vault/) es una **bóveda de [Obsidian](https://obsidian.md/)** con todo lo referente al juego (reglas, diseño, arquitectura, calidad, proyecto y hoja de ruta) y la **bitácora del historial de partidas**. Para abrirla: Obsidian → *Abrir carpeta como bóveda* → `vault/`, y empieza por `00 - Inicio`.
+
+La bitácora (`vault/05 - Bitácora/`) se **genera desde `memoria.json`**, es decir, con las partidas reales: un índice, las estadísticas de la IA con sus mapas de calor y una nota por partida (propiedades, flotas, tableros y cronología de disparos). Se actualiza sola al terminar una partida con `npm run dev`, o a mano con `npm run vault:bitacora`. Esas notas no se editan (se regeneran); el resto de la bóveda sí. Código: `scripts/vault_bitacora.ts` y `scripts/vault.mjs`.
 
 ## Banda sonora y efectos de disparo
 

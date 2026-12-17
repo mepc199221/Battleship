@@ -1,5 +1,6 @@
 import { level_descriptions, level_labels, type country_info } from '../services/countries';
 import { fleet_specs, total_fleet_cells } from '../engine/fleet';
+import { GeneralCard } from './GeneralAvatar';
 
 interface target_briefing_props {
   country: country_info | null;
@@ -23,6 +24,7 @@ export default function TargetBriefing({ country, on_deploy, on_clear }: target_
     <aside data-testid="target-panel" className="panel text-sm">
       <div className="panel-title">Resumen táctico</div>
       <div className="space-y-3 p-4">
+        <GeneralCard testid="briefing-general" seed={country.name_en} level={country.level} title={`General de ${country.name_es}`} subtitle="Comandante enemigo" size={80} />
         <div>
           <div className="text-xs uppercase text-radar-400">Objetivo enemigo</div>
           <div data-testid="target-country-name" className="text-2xl font-bold uppercase text-alert-400">

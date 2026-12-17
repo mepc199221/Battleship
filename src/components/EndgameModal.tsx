@@ -5,9 +5,11 @@ interface endgame_modal_props {
   on_back_to_map: () => void;
   on_rematch: () => void;
   memoria_estado?: string;
+  /** Recompensa de ráfagas para la siguiente partida. */
+  recompensa?: string;
 }
 
-export default function EndgameModal({ result, country_name, shots_fired, on_back_to_map, on_rematch, memoria_estado }: endgame_modal_props) {
+export default function EndgameModal({ result, country_name, shots_fired, on_back_to_map, on_rematch, memoria_estado, recompensa }: endgame_modal_props) {
   const victory = result === 'victory';
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
@@ -29,6 +31,11 @@ export default function EndgameModal({ result, country_name, shots_fired, on_bac
         <p className="mt-1 text-xs text-radar-400">
           Misiles lanzados: <b data-testid="endgame-shots">{shots_fired}</b>
         </p>
+        {recompensa && (
+          <p data-testid="endgame-reward" className="mt-2 text-sm font-bold text-amber-400">
+            {recompensa}
+          </p>
+        )}
         {memoria_estado && (
           <p data-testid="memoria-status" className="mt-1 text-xs text-amber-400">
             {memoria_estado}

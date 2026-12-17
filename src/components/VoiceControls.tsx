@@ -11,6 +11,8 @@ interface voice_controls_props {
   on_toggle_tts: () => void;
   sound_enabled: boolean;
   on_toggle_sound: () => void;
+  confirm_enabled: boolean;
+  on_toggle_confirm: () => void;
 }
 
 export default function VoiceControls({
@@ -23,6 +25,8 @@ export default function VoiceControls({
   on_toggle_tts,
   sound_enabled,
   on_toggle_sound,
+  confirm_enabled,
+  on_toggle_confirm,
 }: voice_controls_props) {
   const [text, set_text] = useState('');
 
@@ -71,6 +75,9 @@ export default function VoiceControls({
         <div className="ml-auto flex gap-2 text-xs">
           <button type="button" data-testid="tts-toggle" aria-pressed={tts_enabled} className="btn px-2 py-1" onClick={on_toggle_tts}>
             Voz HQ: {tts_enabled ? 'ON' : 'OFF'}
+          </button>
+          <button type="button" data-testid="confirm-toggle" aria-pressed={confirm_enabled} className="btn px-2 py-1" onClick={on_toggle_confirm} title="Pedir confirmación antes de ejecutar una orden de voz">
+            Confirmar voz: {confirm_enabled ? 'ON' : 'OFF'}
           </button>
           <button type="button" data-testid="sound-toggle" aria-pressed={sound_enabled} className="btn px-2 py-1" onClick={on_toggle_sound}>
             Sonido: {sound_enabled ? 'ON' : 'OFF'}

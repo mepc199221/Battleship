@@ -79,6 +79,19 @@ export interface ai_learning {
   confidence: number;
 }
 
+/** Potenciadores del jugador durante la partida. */
+export interface power_ups_state {
+  /** Ráfagas disponibles en el arsenal. */
+  salvo: number;
+  /** Disparos que le quedan al jugador en este turno (1 normal; más con una ráfaga activa). */
+  shots_left: number;
+  salvo_active: boolean;
+  /** Aciertos seguidos actuales (se reinicia al fallar). */
+  streak: number;
+  /** Ráfagas ganadas en esta partida. */
+  earned: number;
+}
+
 export interface game_state {
   phase: game_phase;
   turn: turn_owner;
@@ -93,4 +106,5 @@ export interface game_state {
   started_at: number;
   shots_history: shot_entry[];
   learning: ai_learning | null;
+  power_ups: power_ups_state;
 }

@@ -3,6 +3,7 @@ import path from 'node:path';
 import type { Plugin } from 'vite';
 import { crear_memoria_vacia, es_memoria_valida, es_partida_valida, registrar_partida, serializar_memoria } from '../src/engine/memory';
 import type { memoria } from '../src/engine/memory';
+import { generar_bitacora } from './vault_bitacora';
 
 const limite_cuerpo_bytes = 256 * 1024;
 
@@ -73,6 +74,15 @@ export function memoria_plugin(): Plugin {
             }
             const nueva = registrar_partida(actual.memoria, partida);
             fs.writeFileSync(archivo, serializar_memoria(nueva), 'utf-8');
+            // Mantiene al día la bitácora de la bóveda de Obsidian (si existe). Un fallo aquí no debe perder la partida.
+            const vault = path.resolve(server.config.root, 'vault');
+            if (fs.existsSync(vault)) {
+              try {
+                generar_bitacora(nueva, vault);
+              } catch (error) {
+                server.config.logger.warn(`No se pudo actualizar la bitácora de la bóveda: ${(error as Error).message}`);
+              }
+            }
             responder(res, 200, { ok: true, archivo: 'memoria.json', partidas_totales: nueva.aprendizaje.partidas_totales });
           } catch {
             responder(res, 400, { ok: false, error: 'JSON inválido' });

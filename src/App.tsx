@@ -409,6 +409,7 @@ export default function App() {
       </header>
 
       <VoiceControls
+        help_context={screen === 'battle' ? 'battle' : screen === 'map' ? 'map' : null}
         voice={voice}
         lang={lang}
         on_lang_change={set_lang}

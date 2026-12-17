@@ -58,6 +58,6 @@ test.describe('parser · orientación, despliegue automático, confirmar y cance
   test('frases largas que contienen "sí", "no" o "confirmado" no cuentan como respuesta', () => {
     expect(parse_voice_command('impacto confirmado').type).toBe('unknown');
     expect(parse_voice_command('no entiendo nada').type).toBe('unknown');
-    expect(parse_voice_command('sí claro que sí').type).toBe('unknown');
+    expect(parse_voice_command('sí pero primero dime algo más').type).toBe('unknown');
   });
 });

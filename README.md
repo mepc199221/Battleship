@@ -2,6 +2,20 @@
 
 Juego web de estrategia militar: elige un país enemigo en el mapa mundial y dirige el ataque por **clics** o por **órdenes de voz** en español.
 
+| | |
+|---|---|
+| **Versión** | 1.1.0 |
+| **Autor** | Miguel Pérez ([@mepc199221](https://github.com/mepc199221)) |
+| **Repositorio** | https://github.com/mepc199221/Battleship |
+| **Stack** | React 18 · TypeScript · Vite · Tailwind · Playwright |
+
+### Historial de versiones
+
+| Versión | Contenido |
+|---|---|
+| **1.0.0** | Primera versión: mapa mundial interactivo, despliegue de flota, combate por clic y por voz en español, IA enemiga con tres niveles, bitácora de partidas y memoria de la IA (`memoria.json`), skill `memoria-batalla` y suite de pruebas con Playwright. |
+| **1.1.0** | Banda sonora con 3 pistas seleccionables, sonido de disparo (propio y enemigo), alarma de casco alcanzado y efectos visuales (destello, explosión, onda en el agua y sacudida al hundir un barco). |
+
 ## Comandos
 
 ```bash
@@ -74,6 +88,22 @@ Decisiones de diseño: el estado del juego es inmutable y los reducers son puros
 la suite completa (E2E + unitarias; ver `npm run test:e2e`): selección en el mapa, ataque por clic, órdenes de voz simuladas con `page.addInitScript()`, flujo de victoria, despliegue manual, error de permiso del micrófono y navegador sin voz. Además se comprueba que la IA de nivel 3 necesita menos disparos que la de nivel 1.
 
 ---
+
+## Banda sonora y efectos de disparo
+
+Durante la batalla suena música de fondo y se puede cambiar entre **3 canciones** desde el panel *Banda sonora* (elegir una, «Siguiente», pausar y volumen). La elección y el volumen se recuerdan al recargar. «Sonido: OFF» silencia música y efectos, y la música se detiene al terminar la batalla.
+
+| Pista | Estilo |
+|---|---|
+| Trueno de Acero | Hard rock (riff de guitarra distorsionada) |
+| Marcha de Guerra | Épico militar (caja de marcha y melodía) |
+| Radar Nocturno | Synthwave (bajo en corcheas y arpegio) |
+
+> **Sobre las canciones:** no se incluyen temas de artistas como AC/DC porque están protegidos por derechos de autor. Las tres pistas son **composiciones originales generadas con Web Audio** (sin archivos de audio). Para usar tus propios MP3 con licencia, copia el archivo a `public/music/` y cambia una entrada de `src/data/music_tracks.ts` por `{ kind: 'file', id, title, style, src: '/music/mi_cancion.mp3' }`.
+
+**Efectos:** estampido y silbido del misil al disparar (el enemigo suena más lejano y sordo), chapoteo en agua, explosión en impacto, alarma cuando te alcanzan; en pantalla, destello y explosión en el impacto, onda en el agua y sacudida del tablero al hundir un barco.
+
+**Pruebas:** en `?test_mode=true` la música no arranca sola (`&musica=on` la activa). `tests/unit/music_tracks.spec.ts` valida las pistas y `tests/e2e/06_musica_efectos.spec.ts` cubre el reproductor, el cambio de canción, la persistencia y los efectos.
 
 ## Memoria de la IA y bitácora de partidas
 

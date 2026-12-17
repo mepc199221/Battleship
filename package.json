@@ -1,7 +1,9 @@
 {
   "name": "battleship-general",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
+  "author": "Miguel Pérez (https://github.com/mepc199221)",
+  "repository": { "type": "git", "url": "https://github.com/mepc199221/Battleship.git" },
   "description": "Batalla Naval estilo centro de comando: mapa mundial interactivo, control por voz y clics.",
   "type": "module",
   "scripts": {

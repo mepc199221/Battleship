@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, useEffect, useRef } from 'react';
 import { board_size, column_letters, type board, type cell_view, type coord } from '../engine/types';
 import { coord_key, coord_to_label, count_ships_remaining, get_cell_view } from '../engine/board';
 
@@ -72,9 +72,26 @@ export default function TacticalBoard({
 }: tactical_board_props) {
   const remaining = count_ships_remaining(board);
   const last_key = last_shot ? coord_key(last_shot) : null;
+  const last_view = last_shot ? get_cell_view(board, last_shot, reveal_ships) : null;
+  const section_ref = useRef<HTMLElement>(null);
+
+  // Sacudida del tablero cuando se hunde un barco (Web Animations: no remonta las celdas).
+  useEffect(() => {
+    if (last_view !== 'sunk') return;
+    section_ref.current?.animate?.(
+      [
+        { transform: 'translate(0, 0)' },
+        { transform: 'translate(-5px, 2px)' },
+        { transform: 'translate(5px, -2px)' },
+        { transform: 'translate(-3px, -2px)' },
+        { transform: 'translate(0, 0)' },
+      ],
+      { duration: 380 },
+    );
+  }, [last_key, last_view]);
 
   return (
-    <section data-testid={`${variant}-board`} className="panel relative">
+    <section ref={section_ref} data-testid={`${variant}-board`} className="panel relative">
       <div className="panel-title flex items-center justify-between">
         <span>{title}</span>
         {show_counter && board.ships.length > 0 && (
@@ -89,6 +106,15 @@ export default function TacticalBoard({
           <div aria-hidden className="pointer-events-none absolute inset-3 overflow-hidden">
             <div className="radar-sweep absolute left-1/2 top-1/2 aspect-square w-[150%] -translate-x-1/2 -translate-y-1/2 animate-sweep opacity-40" />
           </div>
+        )}
+
+        {(last_view === 'hit' || last_view === 'sunk') && (
+          <div
+            key={`flash-${last_key}`}
+            aria-hidden
+            data-testid={`${variant}-flash`}
+            className={`pointer-events-none absolute inset-0 z-10 animate-flash ${last_view === 'sunk' ? 'bg-red-600/40' : 'bg-alert-500/20'}`}
+          />
         )}
 
         <div
@@ -135,13 +161,19 @@ export default function TacticalBoard({
               onMouseEnter={() => on_cell_hover?.(c)}
               onFocus={() => on_cell_hover?.(c)}
               className={[
-                'flex aspect-square items-center justify-center border border-radar-600/60 transition-colors',
+                'relative flex aspect-square items-center justify-center border border-radar-600/60 transition-colors',
                 view_classes[view],
                 in_highlight ? (highlight?.valid ? 'ring-2 ring-inset ring-radar-400 bg-radar-500/40' : 'ring-2 ring-inset ring-alert-500 bg-alert-500/30') : '',
                 last_key === key ? 'outline outline-2 outline-amber-400' : '',
                 clickable && variant === 'enemy' ? 'cursor-crosshair' : '',
               ].join(' ')}
             >
+              {last_key === key && (view === 'hit' || view === 'sunk') && (
+                <span aria-hidden className="pointer-events-none absolute inset-0 animate-explode rounded-full bg-amber-400/70" />
+              )}
+              {last_key === key && view === 'water' && (
+                <span aria-hidden className="pointer-events-none absolute inset-0 animate-ripple rounded-full border border-sky-300" />
+              )}
               <CellGlyph view={view} />
             </button>
           );

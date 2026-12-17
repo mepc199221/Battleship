@@ -14,8 +14,9 @@ export function is_sound_enabled(): boolean {
   return sound_enabled;
 }
 
-function get_context(): AudioContext | null {
-  if (!sound_enabled || typeof window === 'undefined') return null;
+/** Contexto de audio compartido (efectos y música). No depende del interruptor de efectos. */
+export function ensure_audio_context(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
   try {
     if (!audio_context) {
       const ctor: typeof AudioContext | undefined =
@@ -28,6 +29,10 @@ function get_context(): AudioContext | null {
   } catch {
     return null;
   }
+}
+
+function get_context(): AudioContext | null {
+  return sound_enabled ? ensure_audio_context() : null;
 }
 
 function tone(ctx: AudioContext, opts: { freq: number; end_freq?: number; start?: number; duration: number; type?: OscillatorType; gain?: number }): void {
@@ -114,4 +119,29 @@ export function play_ui_click(): void {
   const ctx = get_context();
   if (!ctx) return;
   tone(ctx, { freq: 800, duration: 0.06, type: 'square', gain: 0.04 });
+}
+
+/** Disparo propio: estampido grave, chasquido y silbido del misil en vuelo. */
+export function play_fire_shot(): void {
+  const ctx = get_context();
+  if (!ctx) return;
+  tone(ctx, { freq: 160, end_freq: 38, duration: 0.3, type: 'triangle', gain: 0.4 });
+  noise(ctx, { duration: 0.18, gain: 0.35, filter_freq: 5000, filter_end: 400 });
+  tone(ctx, { freq: 1900, end_freq: 480, start: 0.05, duration: 0.4, type: 'sine', gain: 0.05 });
+}
+
+/** Disparo enemigo: más lejano y sordo, para distinguirlo del propio. */
+export function play_enemy_fire(): void {
+  const ctx = get_context();
+  if (!ctx) return;
+  noise(ctx, { duration: 0.3, gain: 0.2, filter_freq: 900, filter_end: 150 });
+  tone(ctx, { freq: 90, end_freq: 35, duration: 0.35, type: 'triangle', gain: 0.25 });
+  tone(ctx, { freq: 900, end_freq: 300, start: 0.1, duration: 0.4, type: 'sine', gain: 0.03 });
+}
+
+/** Alarma de casco alcanzado (dos pitidos tras el impacto). */
+export function play_alarm(): void {
+  const ctx = get_context();
+  if (!ctx) return;
+  [0, 0.22, 0.44].forEach((delay, i) => tone(ctx, { freq: i % 2 ? 740 : 988, start: 0.9 + delay, duration: 0.16, type: 'square', gain: 0.045 }));
 }

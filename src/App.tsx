@@ -7,8 +7,10 @@ import BattleLog from './components/BattleLog';
 import VoiceControls from './components/VoiceControls';
 import EndgameModal from './components/EndgameModal';
 import BitacoraPanel from './components/BitacoraPanel';
+import MusicPlayer from './components/MusicPlayer';
 import { use_voice_control } from './hooks/use_voice_control';
 import { use_battle_game } from './hooks/use_battle_game';
+import { use_music } from './hooks/use_music';
 import { create_empty_board } from './engine/board';
 import { create_fixed_player_fleet, fleet_specs } from './engine/fleet';
 import type { board } from './engine/types';
@@ -43,6 +45,7 @@ export default function App() {
 
   const battle = use_battle_game();
   const { game } = battle;
+  const music = use_music(screen === 'battle' && game?.phase === 'battle' && sound_enabled);
 
   // Carga la memoria (memoria.json vía /api/memoria, o el navegador) al abrir el juego.
   useEffect(() => {
@@ -244,6 +247,7 @@ export default function App() {
             >
               {game.phase !== 'battle' ? 'Combate finalizado' : game.turn === 'player' ? 'Su turno, General' : 'El enemigo maniobra…'}
             </div>
+            <MusicPlayer music={music} />
             <BattleLog entries={game.log} />
           </div>
         </main>

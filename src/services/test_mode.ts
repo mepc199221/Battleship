@@ -38,3 +38,13 @@ export function is_memory_enabled(): boolean {
     return false;
   }
 }
+
+/** La música de batalla arranca sola salvo en modo de prueba (`&musica=on` la activa). */
+export function is_music_default_on(): boolean {
+  if (!is_test_mode()) return true;
+  try {
+    return new URLSearchParams(window.location.search).get('musica') === 'on';
+  } catch {
+    return false;
+  }
+}

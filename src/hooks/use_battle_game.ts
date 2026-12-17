@@ -9,7 +9,9 @@ import { speak_es } from '../services/radio_speech';
 import {
   play_defeat,
   play_hit,
-  play_missile_launch,
+  play_alarm,
+  play_enemy_fire,
+  play_fire_shot,
   play_radar_ping,
   play_splash,
   play_sunk,
@@ -97,7 +99,7 @@ export function use_battle_game() {
       }
       commit(outcome.state);
       set_last_shots((prev) => ({ ...prev, player: target }));
-      play_missile_launch();
+      play_fire_shot();
       play_outcome_sound(outcome.result.outcome);
       speak_es(outcome.state.phase === 'victory' ? `${outcome.message.speech}. ¡Victoria, General!` : outcome.message.speech);
       if (outcome.state.phase === 'victory') setTimeout(play_victory, 900);
@@ -118,7 +120,8 @@ export function use_battle_game() {
       if (!outcome.ok) return;
       commit(outcome.state);
       set_last_shots((prev) => ({ ...prev, enemy: outcome.result.coord }));
-      play_missile_launch();
+      play_enemy_fire();
+      if (outcome.result.outcome !== 'water') play_alarm();
       play_outcome_sound(outcome.result.outcome);
       speak_es(outcome.state.phase === 'defeat' ? `${outcome.message.speech}. Hemos perdido la batalla.` : outcome.message.speech);
       if (outcome.state.phase === 'defeat') setTimeout(play_defeat, 900);

@@ -1,0 +1,130 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { board, coord, difficulty, game_state, log_kind } from '../engine/types';
+import { create_fixed_fleet, create_learned_fleet, create_random_fleet } from '../engine/fleet';
+import { confianza_ia, crear_aprendizaje_ia, prior_defensa, type memoria } from '../engine/memory';
+import { append_log, apply_enemy_shot, apply_player_shot, create_game, describe_fire_error } from '../engine/game';
+import { create_rng, random_seed } from '../engine/rng';
+import { get_enemy_delay_ms, is_test_mode, test_mode_seed } from '../services/test_mode';
+import { speak_es } from '../services/radio_speech';
+import {
+  play_defeat,
+  play_hit,
+  play_missile_launch,
+  play_radar_ping,
+  play_splash,
+  play_sunk,
+  play_victory,
+} from '../services/sound_engine';
+import type { shot_outcome } from '../engine/types';
+
+export interface start_game_options {
+  country_name: string;
+  difficulty: difficulty;
+  player_board: board;
+  /** Memoria de partidas anteriores (null = la IA juega sin experiencia). */
+  memoria?: memoria | null;
+}
+
+function play_outcome_sound(outcome: shot_outcome): void {
+  if (outcome === 'water') play_splash();
+  else if (outcome === 'hit') play_hit();
+  else play_sunk();
+}
+
+/**
+ * Orquesta una partida: estado (puro, del motor), turnos del enemigo con retardo,
+ * y efectos secundarios (sonido y voz de radio).
+ */
+export function use_battle_game() {
+  const [game, set_game] = useState<game_state | null>(null);
+  const game_ref = useRef<game_state | null>(null);
+  const [last_shots, set_last_shots] = useState<{ player: coord | null; enemy: coord | null }>({ player: null, enemy: null });
+
+  const commit = useCallback((next: game_state | null) => {
+    game_ref.current = next;
+    set_game(next);
+  }, []);
+
+  const start_game = useCallback(
+    (options: start_game_options) => {
+      const test = is_test_mode();
+      const rng = create_rng(test ? test_mode_seed : random_seed());
+      const shot_heat = options.memoria ? prior_defensa(options.memoria) : null;
+      const enemy_board = test
+        ? create_fixed_fleet()
+        : options.memoria && shot_heat ? create_learned_fleet(rng, shot_heat, confianza_ia(options.memoria)) : create_random_fleet(rng);
+      commit(
+        create_game({
+          country_name: options.country_name,
+          difficulty: options.difficulty,
+          player_board: options.player_board,
+          enemy_board,
+          rng_seed: rng.state(),
+          at: Date.now(),
+          learning: crear_aprendizaje_ia(options.memoria ?? null),
+        }),
+      );
+      play_radar_ping();
+    },
+    [commit],
+  );
+
+  const reset = useCallback(() => {
+    commit(null);
+    set_last_shots({ player: null, enemy: null });
+  }, [commit]);
+
+  const log_message = useCallback(
+    (kind: log_kind, text: string) => {
+      const current = game_ref.current;
+      if (!current) return;
+      commit(append_log(current, kind, text, Date.now()));
+    },
+    [commit],
+  );
+
+  /** Dispara un misil del jugador. Devuelve true si el disparo se ejecutó. */
+  const fire = useCallback(
+    (target: coord): boolean => {
+      const current = game_ref.current;
+      if (!current) return false;
+      const outcome = apply_player_shot(current, target, Date.now());
+      if (!outcome.ok) {
+        const text = describe_fire_error(outcome.error, target);
+        commit(append_log(current, 'system', text, Date.now()));
+        speak_es(text);
+        return false;
+      }
+      commit(outcome.state);
+      set_last_shots((prev) => ({ ...prev, player: target }));
+      play_missile_launch();
+      play_outcome_sound(outcome.result.outcome);
+      speak_es(outcome.state.phase === 'victory' ? `${outcome.message.speech}. ¡Victoria, General!` : outcome.message.speech);
+      if (outcome.state.phase === 'victory') setTimeout(play_victory, 900);
+      return true;
+    },
+    [commit],
+  );
+
+  // Turno automático del enemigo.
+  const phase = game?.phase;
+  const turn = game?.turn;
+  useEffect(() => {
+    if (phase !== 'battle' || turn !== 'enemy') return;
+    const timer = setTimeout(() => {
+      const current = game_ref.current;
+      if (!current) return;
+      const outcome = apply_enemy_shot(current, Date.now());
+      if (!outcome.ok) return;
+      commit(outcome.state);
+      set_last_shots((prev) => ({ ...prev, enemy: outcome.result.coord }));
+      play_missile_launch();
+      play_outcome_sound(outcome.result.outcome);
+      speak_es(outcome.state.phase === 'defeat' ? `${outcome.message.speech}. Hemos perdido la batalla.` : outcome.message.speech);
+      if (outcome.state.phase === 'defeat') setTimeout(play_defeat, 900);
+    }, get_enemy_delay_ms());
+    return () => clearTimeout(timer);
+  }, [phase, turn, commit]);
+
+  return { game, last_shots, start_game, reset, fire, log_message };
+}

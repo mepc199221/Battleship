@@ -33,7 +33,7 @@ const features = [
   { icon: '📱', title: 'En cualquier pantalla', text: 'Diseño adaptable a móvil, con tableros táctiles. Se puede instalar como aplicación.' },
 ];
 
-const examples = ['Atacar Japón', 'Coloca el portaaviones en B3 vertical', 'Fuego en C4', 'Ráfaga', 'Sí / Confirmo', 'No / Cancelar'];
+const examples = ['Atacar Japón', 'Coloca el portaaviones en B3 horizontal', 'Acomoda el crucero en C4 parado', 'Fuego en C4', 'Mándale a D3', 'Ráfaga', 'Sí · Confirmo · Dale', 'No · Mejor no · Cancelar'];
 
 export default function HomePage({ on_start_cpu, on_start_versus, in_progress, on_continue, extra_actions }: home_page_props) {
   const generals = sample_countries.map((name_en) => country_catalog.find((c) => c.name_en === name_en)).filter((c) => c !== undefined);

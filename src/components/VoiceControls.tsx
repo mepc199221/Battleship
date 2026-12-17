@@ -1,7 +1,10 @@
 import { useState, type FormEvent } from 'react';
+import VoiceHelp from './VoiceHelp';
 import { voice_languages, type voice_control } from '../hooks/use_voice_control';
 
 interface voice_controls_props {
+  /** Ayuda con ejemplos de órdenes; null = no mostrarla (p. ej. el despliegue ya trae la suya). */
+  help_context?: 'battle' | 'map' | null;
   voice: voice_control;
   lang: string;
   on_lang_change: (lang: string) => void;
@@ -27,6 +30,7 @@ export default function VoiceControls({
   on_toggle_sound,
   confirm_enabled,
   on_toggle_confirm,
+  help_context = null,
 }: voice_controls_props) {
   const [text, set_text] = useState('');
 
@@ -118,6 +122,11 @@ export default function VoiceControls({
           </button>
         </form>
       </div>
+      {help_context && (
+        <div className="mt-2">
+          <VoiceHelp context={help_context} />
+        </div>
+      )}
     </section>
   );
 }

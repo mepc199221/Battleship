@@ -85,3 +85,24 @@ test.describe('Móvil', () => {
     await expect(celda).toHaveAttribute('data-state', 'hit');
   });
 });
+
+test.describe('Ayuda de voz', () => {
+  test('el despliegue muestra cómo colocar un buque y la batalla cómo disparar', async ({ page }) => {
+    await page.goto('/?test_mode=true');
+    await expect(page.getByTestId('voice-help-map')).toBeVisible();
+    await page.getByTestId('country-brazil').click();
+    await page.getByTestId('deploy-fleet-button').click();
+    const ayuda = page.getByTestId('voice-help-placement');
+    await expect(ayuda).toContainText('Coloca el portaaviones en B3 horizontal');
+    await expect(ayuda).toContainText('acostado');
+    await expect(page.getByTestId('voice-help-map')).toHaveCount(0);
+  });
+
+  test('en la batalla se explica cómo disparar y hay más variantes de español', async ({ page }) => {
+    await start_battle_by_clicks(page);
+    await expect(page.getByTestId('voice-help-battle')).toContainText('Fuego en B4');
+    const opciones = await page.getByTestId('voice-lang-select').locator('option').allTextContents();
+    expect(opciones.join('|')).toContain('Colombia');
+    expect(opciones.length).toBeGreaterThanOrEqual(9);
+  });
+});

@@ -19,43 +19,77 @@ export type voice_command =
 
 /** Nombres hablados de columnas: letras en español, errores típicos del reconocedor y alfabeto fonético. */
 const letter_words: Record<string, string> = {
-  a: 'A', alfa: 'A', alpha: 'A',
-  b: 'B', be: 'B', ve: 'B', bravo: 'B',
-  c: 'C', ce: 'C', se: 'C', charlie: 'C', charly: 'C', carlos: 'C',
+  a: 'A', ah: 'A', alfa: 'A', alpha: 'A',
+  b: 'B', be: 'B', ve: 'B', uve: 'B', bee: 'B', bravo: 'B',
+  c: 'C', ce: 'C', se: 'C', ze: 'C', charlie: 'C', charly: 'C', carlos: 'C',
   d: 'D', de: 'D', delta: 'D',
-  e: 'E', eco: 'E', echo: 'E',
-  f: 'F', efe: 'F', foxtrot: 'F', fox: 'F',
-  g: 'G', ge: 'G', golf: 'G', golfo: 'G',
-  h: 'H', hache: 'H', ache: 'H', hotel: 'H',
-  i: 'I', india: 'I',
-  j: 'J', jota: 'J', juliet: 'J', juliett: 'J', julieta: 'J',
+  e: 'E', eh: 'E', eco: 'E', echo: 'E',
+  f: 'F', efe: 'F', ef: 'F', foxtrot: 'F', fox: 'F',
+  g: 'G', ge: 'G', je: 'G', gue: 'G', golf: 'G', golfo: 'G',
+  h: 'H', hache: 'H', ache: 'H', atche: 'H', hatche: 'H', hotel: 'H',
+  i: 'I', ii: 'I', india: 'I',
+  j: 'J', jota: 'J', jot: 'J', yota: 'J', jotta: 'J', juliet: 'J', juliett: 'J', julieta: 'J',
 };
 
 const number_words: Record<string, number> = {
   un: 1, uno: 1, una: 1,
   dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10,
+  // errores típicos del reconocedor y seseo
+  sinco: 5, sies: 6, ciete: 7, nuebe: 9, dies: 10, cuatrp: 4, kuatro: 4,
 };
 
-const fire_verb_pattern = /\b(fuego|dispar\w*|lanz\w*|lance\w*|atac\w*|misil\w*|bombarde\w*|tira\w*)\b/;
+const fire_verb_pattern = /\b(fuego|dispar\w*|lanz\w*|lance\w*|atac\w*|misil\w*|bombarde\w*|tira\w*|mand\w*|peg\w*|golpe\w*|apunt\w*|hund\w*|dale\w*|tirale|cañon\w*|canon\w*)\b/;
 const deploy_pattern = /\b(desplegar|despliega\w*|desplieg\w*)\b.*\bflota\b|\bflota\b.*\bdesplegar\b|\bconfirm(ar|a)\b.*\b(objetivo|despliegue)\b/;
 const start_battle_pattern = /\b(iniciar|inicia|comenzar|comienza|empezar|empieza)\b.*\b(batalla|combate|ataque)\b/;
 
 const ship_patterns: [ship_id, RegExp][] = [
-  ['carrier', /\bporta ?avi\w*/],
+  ['carrier', /\bporta ?a?vi\w*|\bportaaviones\b/],
   ['battleship', /\bacorazad\w*/],
   ['cruiser', /\bcruc\w*/],
-  ['submarine', /\bsubmarin\w*/],
-  ['destroyer', /\bdestructor\w*/],
+  ['submarine', /\bs?ub ?marin\w*|\bsumarin\w*/],
+  ['destroyer', /\bdestructor\w*|\bdestroyer\w*/],
 ];
 
-const place_verb_pattern = /\b(coloc\w*|pon|pone|poner|ubic\w*|situ\w*|posicion\w*|mueve|mover|desplieg\w*)\b/;
-const direction_pattern = /\b(horizontal|vertical)\w*/;
+const place_verb_pattern = /\b(coloc\w*|pon|pone|poner|ponga\w*|ponlo\w*|ponla\w*|ubic\w*|situ\w*|posicion\w*|mueve|mover|muev\w*|desplieg\w*|acomod\w*|instal\w*|met\w*|dej\w*|emplaz\w*|llev\w*|traslad\w*)\b/;
+/** Dirección dicha de muchas maneras: "horizontal", "acostado", "de lado", "parado", "hacia abajo"… */
+const horizontal_pattern = /\b(h?orizontal\w*|horisontal\w*|acostad\w*|tumbad\w*|echad\w*|de lado|a lo ancho|de izquierda a derecha|hacia (la )?derecha|a la derecha|de este a oeste)\b/;
+const vertical_pattern = /\b(vertical\w*|vertikal\w*|parad\w*|de pie|derecho|erguid\w*|hacia abajo|para abajo|hacia arriba|de arriba (a|hacia) abajo|a lo alto|a lo largo)\b/;
+
+export function detect_direction(normalized: string): orientation | null {
+  const h = horizontal_pattern.exec(normalized);
+  const v = vertical_pattern.exec(normalized);
+  if (h && v) return h.index < v.index ? 'horizontal' : 'vertical';
+  return h ? 'horizontal' : v ? 'vertical' : null;
+}
 const rotate_pattern = /\b(rotar|rota|girar|gira|voltear|voltea)\b|\bcambi\w* (la )?(orientacion|direccion)\b/;
 const auto_pattern = /\b(automatic\w*|aleatori\w*|al azar)\b/;
 const auto_context_pattern = /\b(desplieg\w*|despliegue|flota|coloc\w*)\b/;
-const salvo_pattern = /\b(rafaga\w*|salva|salvas|triple|ametralladora)\b|\btres disparos\b/;
-const confirm_pattern = /^(si|confirmo|confirmar|confirma|confirmado|afirmativo|correcto|ejecutar|ejecuta|ejecutalo|adelante|dale|fuego|ok|okay|de acuerdo|exacto|eso es|asi es)( (general|senor))?$/;
-const cancel_pattern = /^(no|cancelar|cancela|cancelado|negativo|anular|anula|abortar|aborta|detener|alto|espera|esperen|olvidalo)( (general|senor))?$/;
+const salvo_pattern = /\b(rafaga\w*|salva|salvas|triple\w*|ametralladora)\b|\btres disparos\b/;
+/** Respuestas a una orden pendiente. Cada palabra de la frase debe ser conocida; así «Impacto confirmado» no cuenta como «sí». */
+const confirm_words = new Set([
+  'si', 'confirmo', 'confirmar', 'confirma', 'confirmado', 'afirmativo', 'positivo', 'correcto', 'exacto', 'perfecto',
+  'ejecutar', 'ejecuta', 'ejecutalo', 'ejecuten', 'adelante', 'procede', 'proceda', 'hazlo', 'hagalo', 'apruebo', 'aprobado',
+  'dale', 'sale', 'orale', 'vale', 'listo', 'claro', 'ok', 'okay', 'fuego', 'bien', 'asi', 'eso', 'es', 'de', 'acuerdo', 'que', 'va', 'una',
+]);
+const cancel_words = new Set([
+  'no', 'nel', 'nones', 'cancelar', 'cancela', 'cancelado', 'negativo', 'anular', 'anula', 'abortar', 'aborta', 'detener', 'detente',
+  'alto', 'espera', 'esperen', 'para', 'pare', 'olvidalo', 'incorrecto', 'equivocado', 'mal', 'nunca', 'ni', 'modo',
+]);
+const answer_filler = new Set(['general', 'senor', 'senora', 'capitan', 'comandante', 'mi', 'por', 'favor', 'pues', 'bueno', 'ya', 'mejor', 'eso', 'lo', 'hazlo']);
+
+function parse_answer(tokens: string[]): 'confirm' | 'cancel' | null {
+  if (tokens.length === 0 || tokens.length > 5) return null;
+  let yes = false;
+  let no = false;
+  for (const t of tokens) {
+    if (cancel_words.has(t)) no = true;
+    else if (confirm_words.has(t)) yes = yes || !['es', 'de', 'que', 'va', 'una', 'eso', 'asi'].includes(t);
+    else if (!answer_filler.has(t)) return null;
+  }
+  if (no) return 'cancel';
+  // "de acuerdo", "eso es", "asi es", "claro que si", "va que va" también son afirmaciones.
+  return yes || /^(de acuerdo|eso es|asi es|va que va)( |$)/.test(tokens.join(' ')) ? 'confirm' : null;
+}
 /** Palabras que suelen preceder a la coordenada: "en B3", "a la casilla B3". */
 const coordinate_lead_words = new Set(['en', 'a', 'casilla', 'posicion', 'sobre', 'hacia']);
 
@@ -116,11 +150,14 @@ function pick_placement_coordinate(tokens: string[]): { coord: coord } | null {
 export function parse_voice_command(transcript: string): voice_command {
   const normalized = normalize_text(transcript);
   if (!normalized) return { type: 'unknown' };
-  const tokens = normalized.split(' ');
+  // "i latina" -> "i"
+  const tokens = normalized.replace(/\bi latina\b/g, 'i').split(' ');
 
-  // Respuestas cortas a una orden pendiente ("sí", "confirmo", "no", "cancelar").
-  if (confirm_pattern.test(normalized)) return { type: 'confirm' };
-  if (cancel_pattern.test(normalized)) return { type: 'cancel' };
+  // Respuestas cortas a una orden pendiente ("sí", "confirmo", "dale", "no", "mejor no", "cancelar").
+  if (!find_coordinate(tokens)) {
+    const answer = parse_answer(tokens);
+    if (answer) return { type: answer };
+  }
 
   const found = find_coordinate(tokens);
   const has_fire_verb = fire_verb_pattern.test(normalized);
@@ -131,13 +168,12 @@ export function parse_voice_command(transcript: string): voice_command {
   if (found && (ship || place_verb_pattern.test(normalized))) {
     const placed = pick_placement_coordinate(tokens);
     if (placed) {
-      const direction = direction_pattern.exec(normalized)?.[1];
       return {
         type: 'place_ship',
         ship_id: ship,
         coord: placed.coord,
         label: coord_to_label(placed.coord),
-        direction: direction === 'horizontal' || direction === 'vertical' ? direction : null,
+        direction: detect_direction(normalized),
       };
     }
   }
@@ -147,8 +183,8 @@ export function parse_voice_command(transcript: string): voice_command {
   if (!found && !ship) {
     if (auto_pattern.test(normalized) && auto_context_pattern.test(normalized)) return { type: 'auto_deploy' };
     if (rotate_pattern.test(normalized)) return { type: 'orientation', direction: 'toggle' };
-    const direction = direction_pattern.exec(normalized)?.[1];
-    if ((direction === 'horizontal' || direction === 'vertical') && tokens.length <= 4) return { type: 'orientation', direction };
+    const direction = detect_direction(normalized);
+    if (direction && tokens.length <= 5) return { type: 'orientation', direction };
   }
 
   if (!found && start_battle_pattern.test(normalized)) return { type: 'start_battle' };

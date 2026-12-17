@@ -3,6 +3,7 @@ import type { board, coord, orientation, ship_id } from '../engine/types';
 import { can_place_ship, coord_key, create_empty_board, place_ship, remove_ship, ship_cells_for } from '../engine/board';
 import { create_random_fleet, fleet_specs, total_fleet_cells } from '../engine/fleet';
 import { create_rng, random_seed } from '../engine/rng';
+import VoiceHelp from './VoiceHelp';
 import TacticalBoard, { type placement_highlight } from './TacticalBoard';
 import type { ship_preview } from './Fleet3D';
 
@@ -116,6 +117,9 @@ export default function FleetPlacement({ board, on_change, on_start, on_back, co
           toggle_direction();
         }}
       >
+      <div className="mb-3">
+        <VoiceHelp context="placement" />
+      </div>
       <TacticalBoard
         variant="ally"
         title={board_title ?? 'Despliegue de flota aliada'}

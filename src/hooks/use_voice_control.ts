@@ -44,6 +44,11 @@ export const voice_languages = [
   { code: 'es-ES', label: 'Español (España)' },
   { code: 'es-MX', label: 'Español (México)' },
   { code: 'es-AR', label: 'Español (Argentina)' },
+  { code: 'es-CO', label: 'Español (Colombia)' },
+  { code: 'es-CL', label: 'Español (Chile)' },
+  { code: 'es-PE', label: 'Español (Perú)' },
+  { code: 'es-VE', label: 'Español (Venezuela)' },
+  { code: 'es-US', label: 'Español (Estados Unidos)' },
   { code: 'es-419', label: 'Español (Latinoamérica)' },
 ] as const;
 

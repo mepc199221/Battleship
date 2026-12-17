@@ -34,3 +34,12 @@ Se responde con la voz o con los botones *Ejecutar* / *Cancelar*. Una orden nuev
 - En el [[Modo versus]] la voz no está disponible.
 
 Ver [[Decisiones de diseño]] y [[Pruebas]].
+
+## Variantes del español y ayuda en pantalla
+- **Letras** (`be/ve/uve`, `ge/je`, `hache/ache`, `i latina`, `jota/yota`, alfabeto militar) y **números** con errores típicos del reconocedor (`dies`, `sinco`, `uno cero`).
+- **Disparar:** «Fuego en B4», «Dispara a C 7», «Mándale a D3», «Tira a A1», «Pégale a F5», «Hunde en H8», «Dale a B9».
+- **Colocar:** «Coloca / Pon / Acomoda / Mete / Instala / Ubica…» + buque + casilla + dirección.
+- **Dirección:** horizontal = «acostado», «de lado», «de izquierda a derecha»; vertical = «parado», «de pie», «hacia abajo».
+- **Sí:** «sí», «confirmo», «dale», «órale», «sale», «vale», «listo», «claro que sí», «de acuerdo». **No:** «no», «mejor no», «nel», «ni modo», «cancelar».
+- Selector de idioma con España, México, Argentina, Colombia, Chile, Perú, Venezuela, EE. UU. y Latinoamérica.
+- La interfaz muestra una guía plegable con ejemplos al desplegar la flota (`VoiceHelp`), en el mapa y en la batalla.

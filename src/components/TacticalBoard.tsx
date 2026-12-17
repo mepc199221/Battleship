@@ -1,6 +1,11 @@
-import { Fragment, useEffect, useRef } from 'react';
+import { Fragment, Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { board_size, column_letters, type board, type cell_view, type coord } from '../engine/types';
+import { supports_webgl } from '../services/ship_models';
+import type { fleet_area, ship_preview } from './Fleet3D';
 import { coord_key, coord_to_label, count_ships_remaining, get_cell_view } from '../engine/board';
+
+// three.js se descarga aparte, solo cuando hay un tablero que dibujar.
+const Fleet3D = lazy(() => import('./Fleet3D'));
 
 export type board_variant = 'enemy' | 'ally';
 
@@ -18,7 +23,11 @@ interface tactical_board_props {
   /** Permite hacer clic en celdas aún no disparadas. */
   interactive: boolean;
   last_shot?: coord | null;
+  /** Posición ordenada por voz que espera confirmación. */
+  target?: coord | null;
   highlight?: placement_highlight | null;
+  /** Buque fantasma en 3D (colocación manual). */
+  ship_preview?: ship_preview | null;
   /** Habilita clic también en celdas ya usadas (colocación manual). */
   allow_any_cell?: boolean;
   show_counter?: boolean;
@@ -27,11 +36,11 @@ interface tactical_board_props {
 }
 
 const view_classes: Record<cell_view, string> = {
-  unknown: 'bg-radar-800/80 hover:bg-radar-600/70',
-  water: 'bg-sky-950/80',
+  unknown: 'bg-sky-950/20 hover:bg-sky-200/25',
+  water: 'bg-sky-200/20',
   hit: 'bg-alert-500/40',
-  sunk: 'bg-red-950',
-  ship: 'bg-slate-500/60',
+  sunk: 'bg-red-950/70',
+  ship: 'bg-sky-950/30',
 };
 
 const view_labels: Record<cell_view, string> = {
@@ -42,15 +51,16 @@ const view_labels: Record<cell_view, string> = {
   ship: 'barco aliado',
 };
 
-function CellGlyph({ view }: { view: cell_view }) {
+function CellGlyph({ view, flat_ships }: { view: cell_view; flat_ships: boolean }) {
   switch (view) {
     case 'water':
-      return <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />;
+      return <span className="h-1.5 w-1.5 rounded-full bg-sky-100" />;
     case 'hit':
       return <span className="animate-pop text-lg font-bold leading-none text-alert-400">✕</span>;
     case 'sunk':
-      return <span className="animate-pop text-lg font-bold leading-none text-red-500">☠</span>;
+      return <span className="animate-pop text-lg leading-none">🔥</span>;
     case 'ship':
+      if (!flat_ships) return null; // con 3D el buque ya está dibujado encima
       return <span className="h-3/5 w-3/5 rounded-sm bg-slate-300/70" />;
     default:
       return null;
@@ -64,7 +74,9 @@ export default function TacticalBoard({
   reveal_ships,
   interactive,
   last_shot,
+  target = null,
   highlight,
+  ship_preview = null,
   allow_any_cell = false,
   show_counter = true,
   on_cell_click,
@@ -72,8 +84,34 @@ export default function TacticalBoard({
 }: tactical_board_props) {
   const remaining = count_ships_remaining(board);
   const last_key = last_shot ? coord_key(last_shot) : null;
+  const target_key = target ? coord_key(target) : null;
   const last_view = last_shot ? get_cell_view(board, last_shot, reveal_ships) : null;
   const section_ref = useRef<HTMLElement>(null);
+  const grid_ref = useRef<HTMLDivElement>(null);
+  const [webgl_ok] = useState(supports_webgl);
+  const [area, set_area] = useState<fleet_area | null>(null);
+
+  // Rectángulo que ocupan las casillas, para alinear la capa 3D exactamente encima.
+  useLayoutEffect(() => {
+    const grid = grid_ref.current;
+    if (!grid || !webgl_ok) return;
+    const measure = () => {
+      const first = grid.querySelector<HTMLElement>(`[data-testid="${variant}-cell-A1"]`);
+      const last = grid.querySelector<HTMLElement>(`[data-testid="${variant}-cell-J${board_size}"]`);
+      if (!first || !last) return;
+      const next = {
+        left: first.offsetLeft,
+        top: first.offsetTop,
+        width: last.offsetLeft + last.offsetWidth - first.offsetLeft,
+        height: last.offsetTop + last.offsetHeight - first.offsetTop,
+      };
+      set_area((prev) => (prev && prev.left === next.left && prev.top === next.top && prev.width === next.width && prev.height === next.height ? prev : next));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(grid);
+    return () => observer.disconnect();
+  }, [variant, webgl_ok]);
 
   // Sacudida del tablero cuando se hunde un barco (Web Animations: no remonta las celdas).
   useEffect(() => {
@@ -101,7 +139,7 @@ export default function TacticalBoard({
         )}
       </div>
 
-      <div className="relative p-3">
+      <div className="sea relative rounded-b-md p-3">
         {variant === 'enemy' && (
           <div aria-hidden className="pointer-events-none absolute inset-3 overflow-hidden">
             <div className="radar-sweep absolute left-1/2 top-1/2 aspect-square w-[150%] -translate-x-1/2 -translate-y-1/2 animate-sweep opacity-40" />
@@ -118,18 +156,25 @@ export default function TacticalBoard({
         )}
 
         <div
+          ref={grid_ref}
           className="relative grid gap-px"
           style={{ gridTemplateColumns: `1.5rem repeat(${board_size}, minmax(0, 1fr))` }}
           onMouseLeave={() => on_cell_hover?.(null)}
         >
           <span />
           {column_letters.map((letter) => (
-            <span key={letter} className="text-center text-xs text-radar-400">
+            <span key={letter} className="text-center text-xs text-sky-100">
               {letter}
             </span>
           ))}
 
           {Array.from({ length: board_size }, (_, row) => render_row(row))}
+
+          {webgl_ok && area && (
+            <Suspense fallback={null}>
+              <Fleet3D board={board} mode={reveal_ships ? 'all' : 'sunk'} preview={ship_preview} area={area} variant={variant} />
+            </Suspense>
+          )}
         </div>
       </div>
     </section>
@@ -139,7 +184,7 @@ export default function TacticalBoard({
   function render_row(row: number) {
     return (
       <Fragment key={row}>
-        <span className="flex items-center justify-center text-xs text-radar-400">{row + 1}</span>
+        <span className="flex items-center justify-center text-xs text-sky-100">{row + 1}</span>
         {Array.from({ length: board_size }, (_, col) => {
           const c: coord = { row, col };
           const label = coord_to_label(c);
@@ -155,16 +200,18 @@ export default function TacticalBoard({
               data-testid={`${variant}-cell-${label}`}
               data-state={view}
               data-last-shot={last_key === key ? 'true' : 'false'}
+              data-target={target_key === key ? 'true' : 'false'}
               aria-label={`${label}: ${view_labels[view]}`}
               disabled={!clickable}
               onClick={() => on_cell_click?.(c)}
               onMouseEnter={() => on_cell_hover?.(c)}
               onFocus={() => on_cell_hover?.(c)}
               className={[
-                'relative flex aspect-square items-center justify-center border border-radar-600/60 transition-colors',
+                'relative flex aspect-square items-center justify-center border border-sky-200/20 transition-colors',
                 view_classes[view],
                 in_highlight ? (highlight?.valid ? 'ring-2 ring-inset ring-radar-400 bg-radar-500/40' : 'ring-2 ring-inset ring-alert-500 bg-alert-500/30') : '',
                 last_key === key ? 'outline outline-2 outline-amber-400' : '',
+                target_key === key ? 'z-10 animate-pulse bg-amber-400/25 ring-2 ring-inset ring-amber-300' : '',
                 clickable && variant === 'enemy' ? 'cursor-crosshair' : '',
               ].join(' ')}
             >
@@ -174,7 +221,12 @@ export default function TacticalBoard({
               {last_key === key && view === 'water' && (
                 <span aria-hidden className="pointer-events-none absolute inset-0 animate-ripple rounded-full border border-sky-300" />
               )}
-              <CellGlyph view={view} />
+              {target_key === key && (
+                <span aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-center text-lg font-bold text-amber-300">
+                  ⌖
+                </span>
+              )}
+              <CellGlyph view={view} flat_ships={!webgl_ok} />
             </button>
           );
         })}

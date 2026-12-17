@@ -48,3 +48,33 @@ export function is_music_default_on(): boolean {
     return false;
   }
 }
+
+/** Las órdenes de voz piden confirmación antes de ejecutarse, salvo en modo de prueba (`&confirmar=on` la activa). */
+export function is_voice_confirm_default_on(): boolean {
+  if (!is_test_mode()) return true;
+  try {
+    return new URLSearchParams(window.location.search).get('confirmar') === 'on';
+  } catch {
+    return false;
+  }
+}
+
+/** El arsenal se guarda entre partidas salvo en modo de prueba (`&arsenal=on` lo activa). */
+export function is_arsenal_enabled(): boolean {
+  if (!is_test_mode()) return true;
+  try {
+    return new URLSearchParams(window.location.search).get('arsenal') === 'on';
+  } catch {
+    return false;
+  }
+}
+
+/** La página de inicio se muestra al abrir el juego, salvo en modo de prueba (`&inicio=on` la activa). */
+export function is_home_enabled(): boolean {
+  if (!is_test_mode()) return true;
+  try {
+    return new URLSearchParams(window.location.search).get('inicio') === 'on';
+  } catch {
+    return false;
+  }
+}

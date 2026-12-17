@@ -1,0 +1,145 @@
+import GeneralAvatar from './GeneralAvatar';
+import { country_catalog } from '../data/country_catalog';
+import { general_profile } from '../services/general_avatar';
+import { level_labels } from '../services/countries';
+import pkg from '../../package.json';
+
+interface home_page_props {
+  on_start_cpu: () => void;
+  on_start_versus: () => void;
+  /** Hay una partida o un despliegue a medias: se ofrece continuar. */
+  in_progress: boolean;
+  on_continue: () => void;
+  /** Contenido extra junto a los botones principales (p. ej. «Instalar aplicación»). */
+  extra_actions?: React.ReactNode;
+}
+
+const sample_countries = ['Brazil', 'Japan', 'France', 'Egypt', 'Canada', 'Australia'];
+
+const steps = [
+  { n: 1, title: 'Elija al enemigo', text: 'Toque un país en el mapa mundial o diga «Atacar Japón». Cada país tiene su propio general y un nivel de flota: Recluta, Veterano o Élite.' },
+  { n: 2, title: 'Despliegue su flota', text: 'Coloque 5 buques (de 5, 4, 3, 3 y 2 casillas) en un tablero de 10×10, o use el despliegue automático. Gire con R, clic derecho o el selector.' },
+  { n: 3, title: 'Ataque hasta hundirlos', text: 'Dispare por clic o por voz: «Fuego en B4». Hunda sus 5 buques antes de que el enemigo hunda los suyos.' },
+];
+
+const features = [
+  { icon: '🌍', title: 'Mapa mundial', text: '177 países con un general distinto cada uno y tres niveles de dificultad.' },
+  { icon: '🎙', title: 'Control por voz', text: 'Dé órdenes en español; el cuartel confirma lo que entendió antes de ejecutarlas.' },
+  { icon: '🧠', title: 'IA que aprende', text: 'La IA recuerda dónde esconde sus barcos y dónde dispara, y se adapta a usted partida a partida.' },
+  { icon: '🚢', title: 'Flota en 3D', text: 'Portaaviones, acorazado, crucero, submarino y destructor; los hundidos arden en llamas.' },
+  { icon: '⚡', title: 'Ráfagas', text: 'Gane potenciadores de 3 disparos seguidos hundiendo buques y encadenando aciertos.' },
+  { icon: '⚔', title: 'Versus de 2 a 4', text: 'Juegue con amigos en el mismo dispositivo: un tablero rival por turno; gana el último.' },
+  { icon: '🎵', title: 'Banda sonora', text: 'Tres temas originales y efectos de combate sintetizados.' },
+  { icon: '📱', title: 'En cualquier pantalla', text: 'Diseño adaptable a móvil, con tableros táctiles. Se puede instalar como aplicación.' },
+];
+
+const examples = ['Atacar Japón', 'Coloca el portaaviones en B3 vertical', 'Fuego en C4', 'Ráfaga', 'Sí / Confirmo', 'No / Cancelar'];
+
+export default function HomePage({ on_start_cpu, on_start_versus, in_progress, on_continue, extra_actions }: home_page_props) {
+  const generals = sample_countries.map((name_en) => country_catalog.find((c) => c.name_en === name_en)).filter((c) => c !== undefined);
+
+  return (
+    <div data-testid="home-page" className="mx-auto flex min-h-screen max-w-5xl flex-col gap-8 p-4 sm:p-6">
+      <section className="panel relative overflow-hidden px-5 py-8 text-center sm:px-10 sm:py-12">
+        <div aria-hidden className="radar-sweep pointer-events-none absolute left-1/2 top-1/2 aspect-square w-[140%] -translate-x-1/2 -translate-y-1/2 animate-sweep opacity-20" />
+        <div className="relative">
+          <img src="./favicon.svg" alt="" width={84} height={84} className="mx-auto mb-3" data-testid="home-logo" />
+          <p className="text-xs uppercase tracking-[0.4em] text-radar-400">Centro de mando</p>
+          <h1 className="mt-1 text-3xl font-bold uppercase tracking-[0.2em] text-radar-300 sm:text-5xl">Batalla Naval</h1>
+          <p className="mx-auto mt-4 max-w-2xl text-sm text-radar-300/90 sm:text-base">
+            Usted es el <b className="text-amber-400">General de Guerra</b>. Elija un país enemigo en el mapa mundial, despliegue su flota y ataque por clic, toque o <b>por voz en español</b>.
+            El enemigo tiene su propio general… y una IA que aprende de cada partida.
+          </p>
+
+          <div className="mt-6 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
+            {in_progress && (
+              <button type="button" data-testid="home-continue" className="btn border-amber-400 px-6 py-3 text-amber-400" onClick={on_continue}>
+                ▶ Continuar partida
+              </button>
+            )}
+            <button type="button" data-testid="home-start-cpu" className="btn px-6 py-3" onClick={on_start_cpu}>
+              🤖 Jugar contra la computadora
+            </button>
+            <button type="button" data-testid="home-start-versus" className="btn px-6 py-3" onClick={on_start_versus}>
+              ⚔ Versus · 2 a 4 jugadores
+            </button>
+          </div>
+          {extra_actions && <div className="mt-3 flex justify-center">{extra_actions}</div>}
+          <p className="mt-4 text-xs text-radar-400">
+            v{pkg.version} · por Miguel Pérez
+          </p>
+        </div>
+      </section>
+
+      <section aria-labelledby="home-generales">
+        <h2 id="home-generales" className="mb-3 text-center text-xs uppercase tracking-[0.3em] text-radar-400">
+          Un general por país
+        </h2>
+        <ul data-testid="home-generals" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {generals.map((c) => (
+            <li key={c.name_en} className="panel flex flex-col items-center gap-2 p-3 text-center">
+              <GeneralAvatar seed={c.name_en} level={c.level} label={`General de ${c.name_es}`} size={84} testid="home-general-avatar" />
+              <div className="text-sm font-bold uppercase tracking-wider text-radar-300">{c.name_es}</div>
+              <div className="text-xs text-amber-400">
+                {'★'.repeat(general_profile(c.name_en, c.level).stars)} {level_labels[c.level]}
+              </div>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-2 text-center text-xs text-radar-400">Más estrellas, más peligroso. Los retratos son ficticios.</p>
+      </section>
+
+      <section aria-labelledby="home-como" data-testid="home-how-it-works">
+        <h2 id="home-como" className="mb-3 text-center text-xs uppercase tracking-[0.3em] text-radar-400">
+          Cómo se juega
+        </h2>
+        <ol className="grid gap-3 md:grid-cols-3">
+          {steps.map((s) => (
+            <li key={s.n} className="panel p-4">
+              <div className="flex items-center gap-3">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-amber-400 font-bold text-amber-400">{s.n}</span>
+                <h3 className="font-bold uppercase tracking-wider text-radar-300">{s.title}</h3>
+              </div>
+              <p className="mt-2 text-sm text-radar-300/80">{s.text}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section aria-labelledby="home-caracteristicas" data-testid="home-features">
+        <h2 id="home-caracteristicas" className="mb-3 text-center text-xs uppercase tracking-[0.3em] text-radar-400">
+          Qué incluye
+        </h2>
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {features.map((f) => (
+            <li key={f.title} className="panel p-4">
+              <div className="text-2xl" aria-hidden>
+                {f.icon}
+              </div>
+              <h3 className="mt-1 font-bold uppercase tracking-wider text-radar-300">{f.title}</h3>
+              <p className="mt-1 text-sm text-radar-300/80">{f.text}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="panel p-4 sm:p-6" aria-labelledby="home-voz">
+        <h2 id="home-voz" className="text-xs uppercase tracking-[0.3em] text-radar-400">
+          Ejemplos de órdenes por voz
+        </h2>
+        <ul className="mt-3 flex flex-wrap gap-2">
+          {examples.map((e) => (
+            <li key={e} className="rounded border border-radar-600 bg-radar-950/60 px-3 py-1 text-sm text-radar-300">
+              «{e}»
+            </li>
+          ))}
+        </ul>
+        <p className="mt-3 text-xs text-radar-400">
+          La voz funciona en Chrome, Edge y Safari. Si su navegador no la admite, escriba las órdenes en el cuadro de texto: usan el mismo reconocedor.
+        </p>
+      </section>
+
+      <footer className="pb-6 text-center text-xs text-radar-400">Batalla Naval · {pkg.version} · Miguel Pérez</footer>
+    </div>
+  );
+}

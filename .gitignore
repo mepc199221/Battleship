@@ -7,3 +7,17 @@ test-results
 tsconfig.tsbuildinfo
 memoria.respaldo-*.json
 memoria.corrupta-*.json
+
+# Bóveda de Obsidian: estado personal de la interfaz
+vault/.obsidian/workspace*.json
+vault/.obsidian/cache
+vault/.trash/
+
+# Empaquetado
+release/
+android/app/build/
+android/build/
+android/.gradle/
+android/local.properties
+android/app/src/main/assets/public/
+android/capacitor-cordova-android-plugins/

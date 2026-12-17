@@ -145,3 +145,10 @@ export function play_alarm(): void {
   if (!ctx) return;
   [0, 0.22, 0.44].forEach((delay, i) => tone(ctx, { freq: i % 2 ? 740 : 988, start: 0.9 + delay, duration: 0.16, type: 'square', gain: 0.045 }));
 }
+
+/** Arpegio ascendente al ganar un potenciador. */
+export function play_powerup(): void {
+  const ctx = get_context();
+  if (!ctx) return;
+  [523, 659, 784, 1047].forEach((freq, i) => tone(ctx, { freq, start: i * 0.08, duration: 0.18, type: 'square', gain: 0.06 }));
+}

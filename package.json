@@ -1,9 +1,12 @@
 {
   "name": "battleship-general",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.4.0",
   "author": "Miguel Pérez (https://github.com/mepc199221)",
-  "repository": { "type": "git", "url": "https://github.com/mepc199221/Battleship.git" },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mepc199221/Battleship.git"
+  },
   "description": "Batalla Naval estilo centro de comando: mapa mundial interactivo, control por voz y clics.",
   "type": "module",
   "scripts": {
@@ -16,25 +19,88 @@
     "memoria:resumen": "node --disable-warning=ExperimentalWarning scripts/memoria.mjs resumen",
     "memoria:validar": "node --disable-warning=ExperimentalWarning scripts/memoria.mjs validar",
     "memoria:consolidar": "node --disable-warning=ExperimentalWarning scripts/memoria.mjs consolidar",
-    "memoria:reiniciar": "node --disable-warning=ExperimentalWarning scripts/memoria.mjs reiniciar"
+    "vault:bitacora": "node --disable-warning=ExperimentalWarning scripts/vault.mjs bitacora",
+    "memoria:reiniciar": "node --disable-warning=ExperimentalWarning scripts/memoria.mjs reiniciar",
+    "desktop:dev": "electron .",
+    "desktop:build:win": "npm run build && electron-builder --win --publish never",
+    "desktop:build:mac": "npm run build && electron-builder --mac --publish never",
+    "desktop:build:linux": "npm run build && electron-builder --linux --publish never",
+    "android:sync": "npm run build && cap sync android",
+    "android:build": "npm run android:sync && cd android && gradlew assembleDebug",
+    "iconos": "node scripts/generar_iconos.mjs"
   },
   "dependencies": {
+    "@capacitor/core": "^9.2.0",
+    "@fontsource/share-tech-mono": "^5.3.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-simple-maps": "^3.0.0",
+    "three": "^0.170.0",
     "world-atlas": "^2.0.2"
   },
   "devDependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/cli": "^9.2.0",
     "@playwright/test": "^1.66.0",
     "@types/node": "^26.6.12",
     "@types/react": "^18.3.33",
     "@types/react-dom": "^18.3.7",
     "@types/react-simple-maps": "^3.0.6",
+    "@types/three": "^0.170.0",
     "@vitejs/plugin-react": "^4.7.0",
     "autoprefixer": "^10.7.1",
+    "electron": "^45.8.0",
+    "electron-builder": "^26.18.0",
     "postcss": "^8.5.35",
     "tailwindcss": "^3.4.19",
     "typescript": "^5.9.3",
     "vite": "^5.4.21"
+  },
+  "main": "electron/main.cjs",
+  "build": {
+    "appId": "com.batallanaval.app",
+    "productName": "Batalla Naval",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "icon": "build/icon.png",
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "BatallaNaval-Setup-${version}-${arch}.${ext}"
+    },
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "category": "public.app-category.games",
+      "icon": "build/icon.png"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Game",
+      "icon": "build/icon.png"
+    },
+    "artifactName": "BatallaNaval-${version}-${os}-${arch}.${ext}",
+    "portable": {
+      "artifactName": "BatallaNaval-Portable-${version}-${arch}.${ext}"
+    },
+    "compression": "normal"
   }
 }

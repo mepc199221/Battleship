@@ -4,11 +4,13 @@ import { create_fixed_fleet, create_learned_fleet, create_random_fleet } from '.
 import { confianza_ia, crear_aprendizaje_ia, prior_defensa, type memoria } from '../engine/memory';
 import { append_log, apply_enemy_shot, apply_player_shot, create_game, describe_fire_error } from '../engine/game';
 import { create_rng, random_seed } from '../engine/rng';
+import { activate_salvo, describe_activate_error } from '../engine/power_ups';
 import { get_enemy_delay_ms, is_test_mode, test_mode_seed } from '../services/test_mode';
 import { speak_es } from '../services/radio_speech';
 import {
   play_defeat,
   play_hit,
+  play_powerup,
   play_alarm,
   play_enemy_fire,
   play_fire_shot,
@@ -25,6 +27,8 @@ export interface start_game_options {
   player_board: board;
   /** Memoria de partidas anteriores (null = la IA juega sin experiencia). */
   memoria?: memoria | null;
+  /** Ráfagas con las que empieza el jugador (ganadas en partidas anteriores). */
+  starting_salvos?: number;
 }
 
 function play_outcome_sound(outcome: shot_outcome): void {
@@ -64,6 +68,7 @@ export function use_battle_game() {
           rng_seed: rng.state(),
           at: Date.now(),
           learning: crear_aprendizaje_ia(options.memoria ?? null),
+          starting_salvos: options.starting_salvos ?? 0,
         }),
       );
       play_radar_ping();
@@ -103,10 +108,31 @@ export function use_battle_game() {
       play_outcome_sound(outcome.result.outcome);
       speak_es(outcome.state.phase === 'victory' ? `${outcome.message.speech}. ¡Victoria, General!` : outcome.message.speech);
       if (outcome.state.phase === 'victory') setTimeout(play_victory, 900);
+      if (outcome.rewards.length > 0) {
+        setTimeout(play_powerup, 700);
+        setTimeout(() => speak_es('Ráfaga obtenida, General.'), 1800);
+      }
       return true;
     },
     [commit],
   );
+
+  /** Activa una ráfaga (3 disparos seguidos). Devuelve true si se activó. */
+  const use_salvo = useCallback((): boolean => {
+    const current = game_ref.current;
+    if (!current) return false;
+    const result = activate_salvo(current, Date.now());
+    if (!result.ok) {
+      const text = describe_activate_error(result.error);
+      commit(append_log(current, 'system', text, Date.now()));
+      speak_es(text);
+      return false;
+    }
+    commit(result.state);
+    play_powerup();
+    speak_es('Ráfaga activada. Tres disparos seguidos, General.');
+    return true;
+  }, [commit]);
 
   // Turno automático del enemigo.
   const phase = game?.phase;
@@ -129,5 +155,5 @@ export function use_battle_game() {
     return () => clearTimeout(timer);
   }, [phase, turn, commit]);
 
-  return { game, last_shots, start_game, reset, fire, log_message };
+  return { game, last_shots, start_game, reset, fire, log_message, use_salvo };
 }

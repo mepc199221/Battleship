@@ -3,10 +3,27 @@
 Fuente de verdad compartida por las specs de OpenSpec y los agentes. Cambiar un contrato = actualizar este archivo y las specs afectadas.
 
 ## Stack
-Cliente React (Vercel) · Supabase (Postgres + Auth Google + Realtime) · funciones serverless en `api/` (Vercel, Node/TypeScript) que reutilizan `src/engine/` · Sentry (`@sentry/react` y `@sentry/node`). Entornos: `qa` (rama `main-online`) y `production` (rama `main`).
+Cliente React (Vercel) · Supabase (Postgres + Auth por usuario y clave + Realtime; Google solo como vínculo de segunda etapa) · funciones serverless en `api/` (Vercel, Node/TypeScript) que reutilizan `src/engine/` · Sentry (`@sentry/react` y `@sentry/node`). Entornos: `qa` (rama `main-online`) y `production` (rama `main`).
+
+## Autenticación (MVP: usuario y clave; Gmail vinculable después)
+- Supabase Auth exige correo: la cuenta interna usa el **correo técnico** `<usuario>@jugadores.interno` (dominio configurable en `AUTH_EMAIL_DOMAIN`; se verifica en el prototipo del día 1). Nunca se muestra ni recibe mensajes.
+- Usuario: `^[a-z0-9_]{3,14}$`, normalizado a minúsculas, único sin distinguir mayúsculas; es el `profiles.nickname` y no cambia en el MVP. Clave: 8-72 caracteres, sin claves comunes.
+- El alta pública de Supabase está **desactivada**: las cuentas se crean solo con `POST /api/auth/register` (Turnstile + límite de registros por IP).
+- Límite de intentos con espera exponencial (máx. 15 min) por usuario e IP (hash con sal) y error único `credenciales_invalidas`.
+- `POST /api/auth/register` `{ usuario, clave, turnstile_token }` → sesión
+- `POST /api/auth/login` `{ usuario, clave }` → `{ access_token, refresh_token }`
+- `POST /api/auth/change-password` `{ clave_actual, clave_nueva }` (cierra las demás sesiones)
+- `POST /api/auth/logout-all` (cierra todas las sesiones)
+- `DELETE /api/account` `{ usuario, clave_actual }` (borra cuenta y datos en cascada)
+- Respuestas: `register` → `201 { access_token, refresh_token }`; `login` → `200 { access_token, refresh_token }`; el resto → `200 { ok: true }`. `register`, `login` y `change-password`/`account` aceptan solo `POST`/`DELETE` según la ruta (405 en otro caso).
+- Errores propios de auth (`{ error: { code, message } }`): `credenciales_invalidas` (401, «Usuario o clave incorrectos», idéntico para usuario inexistente y clave incorrecta, también en `change-password` y `DELETE /api/account`), `usuario_invalido` y `clave_invalida` (400, con la regla incumplida), `usuario_en_uso` (409, «Ese usuario ya está en uso»), `antibot_invalido` (400), `confirmacion_invalida` (400, el usuario escrito no coincide), `demasiados_intentos` (429, con `error.reintentar_en` en segundos; bloqueo tras 3 fallos seguidos por usuario —2^(n-2) s hasta 900 s— y 10 por IP; registros: 5 por hora por IP).
+- `profiles` se consulta desde el cliente con la vista `public_profiles(id, nickname, friend_code, general_seed)` (RLS: lectura para autenticados; `select *` sobre `profiles` falla a propósito); el cliente solo puede hacer `update profiles set general_seed = …` de su propia fila. Sin `insert`/`delete`. La IP en `auth_attempts` se guarda como `sha256(ip + AUTH_IP_SALT)`.
+- Variables: `AUTH_EMAIL_DOMAIN`, `TURNSTILE_SECRET_KEY`, `VITE_TURNSTILE_SITE_KEY`, `AUTH_IP_SALT`.
+- **Segunda etapa (`online-vinculo-gmail`):** `linkIdentity` de Google a la cuenta existente (vinculación manual activada), entrar con Google a la misma cuenta, recuperar clave con `POST /api/auth/set-password` (solo tras acceso con Google de menos de 10 minutos). El ID y secreto de OAuth de Google solo se necesitan en esa etapa y viven en Supabase.
+- Tabla interna `auth_attempts(key, kind, failed, locked_until, updated_at)`: solo accesible con la clave de servicio.
 
 ## Tablas (esquema `public`, todas con RLS activo)
-- `profiles(id uuid pk = auth.users.id, nickname text unique 3-14, friend_code text unique, general_seed text, created_at, last_seen_at)`
+- `profiles(id uuid pk = auth.users.id, nickname text unique (= usuario, 3-14), friend_code text unique, general_seed text, created_at, last_seen_at)`
 - `friendships(id, requester_id, addressee_id, status 'pending'|'accepted'|'blocked', created_at)` · par único
 - `rooms(id, code text unique, host_id, guest_id null, status 'waiting'|'placing'|'battle'|'finished'|'abandoned', turn_player_id null, turn_deadline timestamptz null, winner_id null, created_at, finished_at null)`
 - Columnas adicionales de `rooms` (diseño de `online-salas-partida`): `invited_id`, `shot_count`, `host_seen_at`, `guest_seen_at`, `last_activity_at`, banderas de revancha y `end_reason`.
@@ -36,3 +53,6 @@ Cliente React (Vercel) · Supabase (Postgres + Auth Google + Realtime) · funcio
 ## Realtime
 - Presencia: canal `presence:global`, carga `{ user_id, status: 'online'|'in_game'|'away' }`.
 - Sala: canal `room:<code>`; eventos `player_joined`, `player_ready`, `battle_started`, `shot_resolved`, `turn_changed`, `game_over`, `chat`.
+
+## Convención de nombres de agentes
+`<área>-BS-<rol>`: **BS** = Battleship (Batalla Naval). Rol `dev` para quienes escriben código y `tester-qa` para quienes prueban. Agentes: `online-backend-BS-dev`, `online-frontend-BS-dev`, `online-e2e-BS-tester-qa`, `online-seguridad-BS-tester-qa` (los `tester-qa` están inactivos por ahora).

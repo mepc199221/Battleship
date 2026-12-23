@@ -36,6 +36,6 @@ El modo online necesita una base común antes de construir funciones: bases de d
 
 ### Fuera de alcance
 
-- Login con Google, perfiles, amigos, salas, chat y ranking (cambios posteriores).
+- Acceso por usuario y clave, perfiles, amigos, salas, chat y ranking (cambios posteriores). La vinculación de Gmail y Google OAuth son opcionales y de segunda etapa (`online-vinculo-gmail`); no hacen falta para el MVP.
 - Dominio propio, alertas avanzadas de Sentry y monitoreo de costos.
 - Soporte de la app de escritorio y Android contra el backend.

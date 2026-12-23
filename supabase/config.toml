@@ -28,7 +28,13 @@ enabled = true
 site_url = "http://localhost:5173"
 additional_redirect_urls = ["http://localhost:5173", "http://localhost:5273"]
 jwt_expiry = 3600
-enable_signup = true
+# Alta pública cerrada: las cuentas se crean solo con POST /api/auth/register (Turnstile + límites),
+# que usa auth.admin.createUser (el panel de administración no depende de este ajuste).
+enable_signup = false
+
+[auth.email]
+# Sin confirmación de correo: el correo técnico usuario@jugadores.interno no recibe mensajes.
+enable_confirmations = false
 
 # Segunda etapa (opcional): inicio de sesión con Google. Se activa con las credenciales de
 # Google Cloud en variables de entorno del panel, nunca en este archivo.

@@ -1,32 +1,32 @@
 ## 1. Base de datos
 
-- [ ] 1.1 Migración `0003_friendships.sql`: tabla, restricciones, índice único de par y `check` de no auto-amistad (agente: online-backend-dev). Criterio: rechaza pares duplicados en cualquier orden. Verificación: pruebas SQL en `supabase/tests/friendships.sql`.
-- [ ] 1.2 Políticas RLS de lectura solo para participantes y sin escrituras directas (agente: online-backend-dev). Criterio: un tercero no lee filas y el cliente no inserta. Verificación: pruebas SQL con tres identidades.
-- [ ] 1.3 RPC `send_friend_request` por código o apodo con límite de 20 pendientes, bloqueos y respuesta uniforme ante inexistente (agente: online-backend-dev). Criterio: cubre los escenarios de la spec. Verificación: pruebas SQL por escenario.
-- [ ] 1.4 RPC `respond_friend_request` y `cancel_friend_request` con validación de autoría (agente: online-backend-dev). Criterio: solo el destinatario acepta y solo el remitente cancela. Verificación: pruebas SQL.
-- [ ] 1.5 RPC `remove_friend`, `block_user` y `unblock_user` (agente: online-backend-dev). Criterio: bloquear elimina la amistad y el bloqueado no ve el bloqueo. Verificación: pruebas SQL.
-- [ ] 1.6 Resolver solicitudes cruzadas simultáneas como aceptación (agente: online-backend-dev). Criterio: nunca quedan dos filas. Verificación: prueba SQL de concurrencia.
+- [ ] 1.1 Migración `0003_friendships.sql`: tabla, restricciones, índice único de par y `check` de no auto-amistad (agente: online-backend-BS-dev). Criterio: rechaza pares duplicados en cualquier orden. Verificación: pruebas SQL en `supabase/tests/friendships.sql`.
+- [ ] 1.2 Políticas RLS de lectura solo para participantes y sin escrituras directas (agente: online-backend-BS-dev). Criterio: un tercero no lee filas y el cliente no inserta. Verificación: pruebas SQL con tres identidades.
+- [ ] 1.3 RPC `send_friend_request` por código o apodo con límite de 20 pendientes, bloqueos y respuesta uniforme ante inexistente (agente: online-backend-BS-dev). Criterio: cubre los escenarios de la spec. Verificación: pruebas SQL por escenario.
+- [ ] 1.4 RPC `respond_friend_request` y `cancel_friend_request` con validación de autoría (agente: online-backend-BS-dev). Criterio: solo el destinatario acepta y solo el remitente cancela. Verificación: pruebas SQL.
+- [ ] 1.5 RPC `remove_friend`, `block_user` y `unblock_user` (agente: online-backend-BS-dev). Criterio: bloquear elimina la amistad y el bloqueado no ve el bloqueo. Verificación: pruebas SQL.
+- [ ] 1.6 Resolver solicitudes cruzadas simultáneas como aceptación (agente: online-backend-BS-dev). Criterio: nunca quedan dos filas. Verificación: prueba SQL de concurrencia.
 
 ## 2. Presencia
 
-- [ ] 2.1 Decidir y documentar el modelo de canal privado frente a canal por persona según los límites de Realtime (agente: online-backend-dev). Criterio: decisión con prueba de concepto en QA. Verificación: nota en `design.md` y demostración de que un no-amigo no recibe presencia.
-- [ ] 2.2 Políticas de autorización de Realtime para que solo los amigos aceptados reciban la presencia (agente: online-backend-dev). Criterio: no amigos y bloqueados no reciben nada. Verificación: pruebas con tres clientes Realtime.
-- [ ] 2.3 Servicio `presence.ts`: publicar `online`, `away` por inactividad/visibilidad y `in_game` desde la sala (agente: online-frontend-dev). Criterio: transiciones y expiración dentro de 60 s. Verificación: prueba unitaria con temporizadores simulados.
-- [ ] 2.4 Garantizar que la carga contiene solo `user_id` y `status` (agente: online-qa-seguridad). Criterio: no hay otros campos. Verificación: prueba que inspecciona la carga publicada.
-- [ ] 2.5 Degradación sin tiempo real: lista sin estados y juego intacto (agente: online-frontend-dev). Criterio: sin errores visibles. Verificación: prueba E2E con Realtime bloqueado.
+- [ ] 2.1 Decidir y documentar el modelo de canal privado frente a canal por persona según los límites de Realtime (agente: online-backend-BS-dev). Criterio: decisión con prueba de concepto en QA. Verificación: nota en `design.md` y demostración de que un no-amigo no recibe presencia.
+- [ ] 2.2 Políticas de autorización de Realtime para que solo los amigos aceptados reciban la presencia (agente: online-backend-BS-dev). Criterio: no amigos y bloqueados no reciben nada. Verificación: pruebas con tres clientes Realtime.
+- [ ] 2.3 Servicio `presence.ts`: publicar `online`, `away` por inactividad/visibilidad y `in_game` desde la sala (agente: online-frontend-BS-dev). Criterio: transiciones y expiración dentro de 60 s. Verificación: prueba unitaria con temporizadores simulados.
+- [ ] 2.4 Garantizar que la carga contiene solo `user_id` y `status` (agente: online-seguridad-BS-tester-qa). Criterio: no hay otros campos. Verificación: prueba que inspecciona la carga publicada.
+- [ ] 2.5 Degradación sin tiempo real: lista sin estados y juego intacto (agente: online-frontend-BS-dev). Criterio: sin errores visibles. Verificación: prueba E2E con Realtime bloqueado.
 
 ## 3. Cliente de amistades
 
-- [ ] 3.1 Servicio `friends.ts` con las llamadas RPC y errores en español (agente: online-frontend-dev). Criterio: mapea cada error del servidor a un mensaje claro. Verificación: pruebas unitarias con cliente simulado.
-- [ ] 3.2 Pantalla `FriendsPage` con lista, estados y solicitudes recibidas/enviadas (agente: online-frontend-dev). Criterio: accesible y usable en móvil. Verificación: prueba E2E y revisión con `/ux-review`.
-- [ ] 3.3 Formulario «Agregar amigo» por código o apodo con validación y mensajes (agente: online-frontend-dev). Criterio: cubre auto-amistad, duplicado e inexistente. Verificación: prueba E2E por escenario.
-- [ ] 3.4 Ruta `/invitar/<código>` y botón «Copiar enlace de invitación» con el flujo de login intermedio (agente: online-frontend-dev). Criterio: sin sesión inicia sesión y regresa a la invitación. Verificación: prueba E2E con el doble de auth.
-- [ ] 3.5 Aceptar, rechazar, cancelar, eliminar y bloquear con confirmación en las acciones destructivas (agente: online-frontend-dev). Criterio: la lista se actualiza sin recargar. Verificación: prueba E2E.
+- [ ] 3.1 Servicio `friends.ts` con las llamadas RPC y errores en español (agente: online-frontend-BS-dev). Criterio: mapea cada error del servidor a un mensaje claro. Verificación: pruebas unitarias con cliente simulado.
+- [ ] 3.2 Pantalla `FriendsPage` con lista, estados y solicitudes recibidas/enviadas (agente: online-frontend-BS-dev). Criterio: accesible y usable en móvil. Verificación: prueba E2E y revisión con `/ux-review`.
+- [ ] 3.3 Formulario «Agregar amigo» por código o apodo con validación y mensajes (agente: online-frontend-BS-dev). Criterio: cubre auto-amistad, duplicado e inexistente. Verificación: prueba E2E por escenario.
+- [ ] 3.4 Ruta `/invitar/<código>` y botón «Copiar enlace de invitación» con el flujo intermedio de inicio de sesión (agente: online-frontend-BS-dev). Criterio: sin sesión inicia sesión y regresa a la invitación. Verificación: prueba E2E con el doble de auth.
+- [ ] 3.5 Aceptar, rechazar, cancelar, eliminar y bloquear con confirmación en las acciones destructivas (agente: online-frontend-BS-dev). Criterio: la lista se actualiza sin recargar. Verificación: prueba E2E.
 
 ## 4. QA y seguridad
 
-- [ ] 4.1 Prueba E2E con dos navegadores: A invita, B acepta y ambos se ven con estado en línea (agente: online-qa-e2e). Criterio: estado actualizado en menos de 5 s. Verificación: ejecución con evidencia.
-- [ ] 4.2 Prueba E2E de desconexión: B cierra la pestaña y A lo ve desconectado en 60 s (agente: online-qa-e2e). Criterio: se cumple el límite. Verificación: ejecución con evidencia.
-- [ ] 4.3 Pruebas de abuso: spam de solicitudes, solicitud a quien bloqueó, enumeración de códigos (agente: online-qa-seguridad). Criterio: límites y respuestas uniformes. Verificación: pruebas automáticas y reporte.
-- [ ] 4.4 Verificar que un tercero no puede leer amistades ni presencia ajenas por API ni Realtime (agente: online-qa-seguridad). Criterio: ningún acceso. Verificación: pruebas con identidades distintas.
-- [ ] 4.5 Confirmar que la suite de 255 pruebas sigue en verde y que el juego local no cambia (agente: online-qa-e2e). Criterio: todo en verde. Verificación: suite completa.
+- [ ] 4.1 Prueba E2E con dos navegadores: A invita, B acepta y ambos se ven con estado en línea (agente: online-e2e-BS-tester-qa). Criterio: estado actualizado en menos de 5 s. Verificación: ejecución con evidencia.
+- [ ] 4.2 Prueba E2E de desconexión: B cierra la pestaña y A lo ve desconectado en 60 s (agente: online-e2e-BS-tester-qa). Criterio: se cumple el límite. Verificación: ejecución con evidencia.
+- [ ] 4.3 Pruebas de abuso: spam de solicitudes, solicitud a quien bloqueó, enumeración de códigos (agente: online-seguridad-BS-tester-qa). Criterio: límites y respuestas uniformes. Verificación: pruebas automáticas y reporte.
+- [ ] 4.4 Verificar que un tercero no puede leer amistades ni presencia ajenas por API ni Realtime (agente: online-seguridad-BS-tester-qa). Criterio: ningún acceso. Verificación: pruebas con identidades distintas.
+- [ ] 4.5 Confirmar que la suite de 255 pruebas sigue en verde y que el juego local no cambia (agente: online-e2e-BS-tester-qa). Criterio: todo en verde. Verificación: suite completa.

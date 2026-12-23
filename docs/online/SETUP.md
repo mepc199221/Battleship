@@ -27,7 +27,7 @@ Pasos manuales del dueño del proyecto. Nada de esto se hace desde el código ni
    - Producción (Production): las del proyecto Supabase `production` y el Sentry de producción.
    - QA (Preview, todas las ramas): las del proyecto Supabase `qa`. Nunca pongas claves de `production` en Preview.
    - Públicas: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_SENTRY_DSN`, `VITE_APP_ENV` (`production` o `qa`), `VITE_TURNSTILE_SITE_KEY`.
-   - Secretas: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_JWT_SECRET`, `SENTRY_DSN`, `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT`, `TURNSTILE_SECRET_KEY`.
+   - Secretas: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_JWT_SECRET`, `SENTRY_DSN`, `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT`, `TURNSTILE_SECRET_KEY`, `AUTH_EMAIL_DOMAIN`, `AUTH_IP_SALT`.
 4. Comprobación: tras el primer despliegue, `GET https://<dominio>/api/salud` con `Authorization: Bearer <token de un usuario>` devuelve `{ "ok": true, "user_id": "...", "entorno": "qa" }`. Verifica que `entorno` coincide con el dominio.
 
 ## 3. Sentry
@@ -51,6 +51,17 @@ Pasos manuales del dueño del proyecto. Nada de esto se hace desde el código ni
 4. **Aplicar a QA:** al fusionar el PR en `main-online`, el job `Aplicar migraciones a QA` ejecuta `supabase db push` contra el proyecto `qa`.
 5. **Aplicar a producción:** al fusionar `main-online` en `main`, el job de producción espera la aprobación manual y ejecuta `supabase db push` contra `production`.
 6. **Rollback manual:** las migraciones no se editan una vez aplicadas. Para deshacer, escribe una migración nueva que revierta el cambio (`0003_revertir_0002.sql`) y aplícala por el mismo flujo. En emergencia, en el SQL Editor del panel de Supabase del entorno afectado ejecuta la reversión y registra la migración correspondiente; haz antes una copia (Database > Backups). Nunca reviertas producción sin haberlo ensayado en QA.
+
+## 6. Acceso por usuario y clave (cambio `online-auth-perfil`)
+
+Pasos manuales del dueño; el código ya está en `api/auth/*` y `api/account.ts`. Las funciones leen `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `VITE_SUPABASE_ANON_KEY` (para `signInWithPassword` en el servidor), `SUPABASE_JWT_SECRET`, `TURNSTILE_SECRET_KEY`, `AUTH_IP_SALT` y `AUTH_EMAIL_DOMAIN` (opcional; por defecto `jugadores.interno`).
+
+1. **Migraciones:** `0002_profiles.sql` y `0003_auth_attempts.sql` (flujo de la sección 5). Para consultar a otros jugadores el cliente usa la vista `public_profiles`; la tabla `profiles` solo expone `id, nickname, friend_code, general_seed` y solo permite actualizar `general_seed` del propio perfil.
+2. **Desactivar el alta pública y la confirmación de correo** (en cada proyecto): Authentication > Sign In / Providers > Email: *Confirm email* = desactivado; Authentication > Sign In / Providers (ajustes generales): *Allow new users to sign up* = desactivado. En local ya está en `supabase/config.toml` (`enable_signup = false`). Comprobación: `node scripts/prueba_signup_bloqueado.mjs` (pega la salida aquí).
+3. **Prototipo del día 1 (dominio técnico):** con las variables `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` y `VITE_SUPABASE_ANON_KEY` del proyecto **QA** exportadas, ejecuta `node scripts/prototipo_auth.mjs`. Si Supabase acepta `prueba_dia1@jugadores.interno`, deja `AUTH_EMAIL_DOMAIN=jugadores.interno`; si lo rechaza, anota el error aquí y elige un dominio propio (`AUTH_EMAIL_DOMAIN=tu-dominio.example`). Salida real del script: _pendiente (requiere el proyecto QA)_.
+4. **Turnstile:** en dash.cloudflare.com > Turnstile crea un sitio para QA y otro para producción (modo *Managed*, dominios del entorno y `localhost`). La *Site key* es `VITE_TURNSTILE_SITE_KEY` y la *Secret key* es `TURNSTILE_SECRET_KEY`. Para pruebas locales Cloudflare ofrece claves de prueba documentadas. Si Turnstile cae, el registro se bloquea (falla cerrado); el acceso no.
+5. **`AUTH_IP_SALT`:** genera una cadena aleatoria larga distinta por entorno (`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`). Cambiarla reinicia los contadores de IP.
+6. Variables nuevas en Vercel (Production y Preview): `AUTH_EMAIL_DOMAIN`, `AUTH_IP_SALT`, `TURNSTILE_SECRET_KEY` (secretas) y `VITE_TURNSTILE_SITE_KEY` (pública).
 
 ## Límites gratuitos a vigilar
 

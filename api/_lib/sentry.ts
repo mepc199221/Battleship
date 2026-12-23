@@ -1,6 +1,6 @@
 import * as Sentry from '@sentry/node';
 import { resolver_entorno } from '../../src/services/entorno_app.js';
-import { limpiar_evento } from '../../src/services/sentry_privacidad.js';
+import { limpiar_evento_servidor } from './privacidad_auth.js';
 
 let iniciado = false;
 
@@ -17,8 +17,8 @@ export function iniciar_sentry_servidor(env: Record<string, string | undefined> 
     environment: resolver_entorno({ app_env: env.VITE_APP_ENV, vercel_env: env.VERCEL_ENV, rama: env.VERCEL_GIT_COMMIT_REF }),
     release: env.VERCEL_GIT_COMMIT_SHA,
     tracesSampleRate: 0.2,
-    beforeSend: (evento) => limpiar_evento(evento),
-    beforeSendTransaction: (evento) => limpiar_evento(evento),
+    beforeSend: (evento) => limpiar_evento_servidor(evento),
+    beforeSendTransaction: (evento) => limpiar_evento_servidor(evento),
   });
   iniciado = true;
   return true;

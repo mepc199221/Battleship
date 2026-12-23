@@ -42,7 +42,7 @@ El sistema SHALL calcular la precisión como los impactos propios entre los disp
 - **THEN** su precisión es 0,0 % y no hay error por división entre cero
 
 ### Requirement: Privacidad del ranking
-El sistema SHALL mostrar en el ranking únicamente apodo, general y cifras; SHALL NOT exponer correos ni identificadores de Google.
+El sistema SHALL mostrar en el ranking únicamente apodo, general y cifras; SHALL NOT exponer correos ni identificadores de proveedores de identidad.
 
 #### Scenario: Contenido de la respuesta
 - **WHEN** el cliente pide el ranking

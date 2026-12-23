@@ -23,12 +23,12 @@
 - [ ] 4.2 Verificar que Sentry está desactivado en Playwright (variable de entorno). Aceptación: ninguna prueba E2E envía eventos. Prueba: `tests/unit/sentry_sin_pii.spec.ts` (online-qa-seguridad).
 - [ ] 4.3 Verificar CORS por entorno y atributos `Secure`/`HttpOnly`/`SameSite` de las cookies. Aceptación: un origen no listado no recibe cabeceras permisivas; QA no admite el dominio de producción. Prueba: `tests/unit/cors_cookies_security.spec.ts` (online-qa-seguridad).
 
-## 5. Matriz y pruebas con dos navegadores (online-qa-e2e)
+## 5. Matriz y pruebas con dos navegadores (online-e2e-BS-tester-qa)
 
-- [ ] 5.1 Crear `docs/online/MATRIZ_E2E.md` con escenario, spec, prueba y estado, enlazando los escenarios de los seis cambios online. Aceptación: cada escenario crítico tiene una prueba o figura como pendiente. Prueba: `tests/unit/matriz_e2e.spec.ts` verifica que los archivos citados existen (online-qa-e2e).
-- [ ] 5.2 Pruebas de desconexión, reconexión, abandono y turno agotado con dos contextos. Aceptación: cumple los escenarios de «Escenarios de desconexión y tiempos». Prueba: `tests/e2e/online_desconexion.spec.ts` (online-qa-e2e).
-- [ ] 5.3 Partida completa 1 contra 1 con chat y ranking como prueba de humo de punta a punta. Aceptación: se juega, termina y aparece en ranking e historial de ambos. Prueba: `tests/e2e/online_humo.spec.ts` (online-qa-e2e).
-- [ ] 5.4 Regresión: la suite existente (255 pruebas) y el juego local sin cuenta siguen en verde. Aceptación: todas pasan sin Supabase. Prueba: `npx playwright test` completo (online-qa-e2e).
+- [ ] 5.1 Crear `docs/online/MATRIZ_E2E.md` con escenario, spec, prueba y estado, enlazando los escenarios de los seis cambios online. Aceptación: cada escenario crítico tiene una prueba o figura como pendiente. Prueba: `tests/unit/matriz_e2e.spec.ts` verifica que los archivos citados existen (online-e2e-BS-tester-qa).
+- [ ] 5.2 Pruebas de desconexión, reconexión, abandono y turno agotado con dos contextos. Aceptación: cumple los escenarios de «Escenarios de desconexión y tiempos». Prueba: `tests/e2e/online_desconexion.spec.ts` (online-e2e-BS-tester-qa).
+- [ ] 5.3 Partida completa 1 contra 1 con chat y ranking como prueba de humo de punta a punta. Aceptación: se juega, termina y aparece en ranking e historial de ambos. Prueba: `tests/e2e/online_humo.spec.ts` (online-e2e-BS-tester-qa).
+- [ ] 5.4 Regresión: la suite existente (255 pruebas) y el juego local sin cuenta siguen en verde. Aceptación: todas pasan sin Supabase. Prueba: `npx playwright test` completo (online-e2e-BS-tester-qa).
 
 ## 6. Informe y criterios de promoción (online-qa-seguridad)
 

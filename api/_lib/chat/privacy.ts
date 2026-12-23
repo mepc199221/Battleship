@@ -18,7 +18,7 @@ function scrub_deep(value: unknown, texts: readonly string[]): unknown {
  * Devuelve una copia del evento sin el cuerpo de `/api/rooms/chat` (datos, cookies y cabeceras de la
  * petición, y datos de breadcrumbs HTTP a esa ruta) y con cualquier aparición de `known_texts` redactada.
  */
-export function scrub_chat_event<T extends loose>(event: T, known_texts: readonly string[] = []): T {
+export function scrub_chat_event<T extends object>(event: T, known_texts: readonly string[] = []): T {
   const copy = scrub_deep(event, known_texts) as loose;
   const request = copy.request as loose | undefined;
   if (request && typeof request.url === 'string' && chat_path.test(request.url)) {

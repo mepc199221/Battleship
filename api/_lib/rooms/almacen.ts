@@ -27,9 +27,15 @@ export interface almacen_salas {
   guardar(op: operacion_guardado): Promise<boolean>;
 }
 
+/** Evento `chat` de `room:<code>`: el mensaje ya filtrado (fecha ISO). */
+export interface evento_chat {
+  type: 'chat';
+  message: { id: string; sender_id: string; body: string; created_at: string };
+}
+
 /** Emisor de eventos públicos (Supabase Realtime Broadcast en producción). */
 export interface emisor_salas {
-  emitir(code: string, eventos: room_event[]): Promise<void>;
+  emitir(code: string, eventos: Array<room_event | evento_chat>): Promise<void>;
   /** Aviso privado a un usuario (invitación de reto) en su canal personal. */
   notificar(user_id: string, aviso: { type: 'challenge_received'; code: string; from_id: string }): Promise<void>;
 }

@@ -5,7 +5,7 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import type { PGlite } from '@electric-sql/pglite';
 import { create_rng } from '../../src/engine/rng';
-import { almacen_por_rpc, type emisor_salas, type estado_amistad, type friendship_lookup } from '../../api/_lib/rooms/almacen';
+import { almacen_por_rpc, type emisor_salas, type estado_amistad, type evento_chat, type friendship_lookup } from '../../api/_lib/rooms/almacen';
 import { crear_handlers_salas, type dependencias_salas } from '../../api/_lib/rooms/servicio';
 import type { peticion_api, respuesta_api } from '../../api/_lib/handler';
 import type { room_event } from '../../api/_lib/rooms/types';
@@ -28,7 +28,7 @@ export interface entorno_salas {
   db: PGlite;
   handlers: ReturnType<typeof crear_handlers_salas>;
   reloj: { ahora: number };
-  eventos: Array<{ canal: string; evento: room_event | Record<string, unknown> }>;
+  eventos: Array<{ canal: string; evento: room_event | evento_chat | Record<string, unknown> }>;
   amistades: Map<string, estado_amistad>;
   llamar(handler: keyof ReturnType<typeof crear_handlers_salas>, quien: string | null, cuerpo?: unknown, query?: Record<string, string>): Promise<{ estado: number; cuerpo: any }>;
 }

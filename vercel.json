@@ -4,7 +4,12 @@
   "installCommand": "npm ci",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
-  "rewrites": [{ "source": "/api/friends", "destination": "/api/friends/list" }],
+  "rewrites": [
+    { "source": "/api/friends", "destination": "/api/friends/list" },
+    { "source": "/api/rooms/chat", "destination": "/api/rooms/chat/mensajes" },
+    { "source": "/api/ranking", "destination": "/api/matches/ranking" },
+    { "source": "/api/matches", "destination": "/api/matches/list" }
+  ],
   "functions": {
     "api/**/*.ts": { "maxDuration": 10 }
   },

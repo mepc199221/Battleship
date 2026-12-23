@@ -23,7 +23,7 @@ export function encode_cursor(r: Pick<match_result_record, 'finished_at' | 'room
   return Buffer.from(`${r.finished_at}|${r.room_id}`, 'utf8').toString('base64url');
 }
 
-function decode_cursor(cursor: string): { finished_at: number; room_id: string } | null {
+export function decode_cursor(cursor: string): { finished_at: number; room_id: string } | null {
   const text = Buffer.from(cursor, 'base64url').toString('utf8');
   const i = text.indexOf('|');
   if (i < 1) return null;

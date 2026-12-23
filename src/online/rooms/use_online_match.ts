@@ -1,0 +1,208 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { board } from '../../engine/types';
+import { board_to_ships } from './fleet_codec';
+import { error_code, error_message, fatal_room_errors, is_network_error } from './errors';
+import type { room_client } from './room_client';
+import type { room_event, room_events_source } from './room_events';
+import type { room_shot, room_state } from './types';
+
+export interface online_match_options {
+  code: string;
+  client: room_client;
+  events: room_events_source;
+  /** Intervalo del latido (20 s en producción). */
+  heartbeat_ms?: number;
+  /** Espera entre reintentos tras perder la conexión. */
+  retry_ms?: number;
+}
+
+export type match_phase = 'loading' | 'ready' | 'error';
+export type match_connection = 'online' | 'reconnecting';
+
+/**
+ * Aplica un disparo recibido por evento al estado, solo si es el siguiente número (`n`).
+ * Duplicados y eventos viejos se descartan; los saltos obligan a pedir el estado completo (devuelve null).
+ */
+export function apply_shot_event(state: room_state, shot: room_shot): room_state | null {
+  const last = state.shots.length ? state.shots[state.shots.length - 1].n : 0;
+  if (shot.n <= last) return state;
+  if (shot.n !== last + 1) return null;
+  return { ...state, shots: [...state.shots, shot] };
+}
+
+/**
+ * Estado de la partida online: se reconcilia con `GET /api/rooms/state` y se acelera con los eventos
+ * de Realtime. Gestiona latido, reloj sincronizado con el servidor, reconexión y empuje de `tick`.
+ */
+export function use_online_match({ code, client, events, heartbeat_ms = 20_000, retry_ms = 1500 }: online_match_options) {
+  const [phase, set_phase] = useState<match_phase>('loading');
+  const [state, set_state] = useState<room_state | null>(null);
+  const [error, set_error] = useState<{ code: string; message: string } | null>(null);
+  const [connection, set_connection] = useState<match_connection>('online');
+  const [busy, set_busy] = useState(false);
+  const [action_error, set_action_error] = useState<string | null>(null);
+  const [tick_now, set_tick_now] = useState(() => Date.now());
+  const skew = useRef(0);
+  const state_ref = useRef<room_state | null>(null);
+  const in_flight = useRef(false);
+  const queued = useRef(false);
+  const alive = useRef(true);
+  const ticked_for = useRef<string | null>(null);
+
+  const apply = useCallback((next: room_state) => {
+    skew.current = Date.parse(next.server_time) - Date.now();
+    state_ref.current = next;
+    set_state(next);
+    set_phase('ready');
+    set_error(null);
+    set_connection('online');
+  }, []);
+
+  const refresh = useCallback(async (): Promise<void> => {
+    if (in_flight.current) {
+      queued.current = true;
+      return;
+    }
+    in_flight.current = true;
+    try {
+      apply(await client.get_state(code));
+    } catch (e) {
+      if (!alive.current) return;
+      if (is_network_error(e)) set_connection('reconnecting');
+      else if (fatal_room_errors.has(error_code(e)) || !state_ref.current) {
+        set_error({ code: error_code(e), message: error_message(e) });
+        set_phase('error');
+      }
+    } finally {
+      in_flight.current = false;
+      if (queued.current && alive.current) {
+        queued.current = false;
+        void refresh();
+      }
+    }
+  }, [apply, client, code]);
+
+  // Carga inicial y suscripción a eventos.
+  useEffect(() => {
+    alive.current = true;
+    void refresh();
+    const unsubscribe = events.subscribe(code, (event: room_event) => {
+      if (event.type === 'chat') return;
+      if (event.type === 'shot_resolved' && state_ref.current) {
+        const next = apply_shot_event(state_ref.current, event.shot);
+        if (next && next !== state_ref.current) {
+          state_ref.current = next;
+          set_state(next);
+        }
+      }
+      void refresh();
+    });
+    return () => {
+      alive.current = false;
+      unsubscribe();
+    };
+  }, [code, events, refresh]);
+
+  // Reintento mientras no hay conexión.
+  useEffect(() => {
+    if (connection !== 'reconnecting') return;
+    const timer = setInterval(() => void refresh(), retry_ms);
+    return () => clearInterval(timer);
+  }, [connection, refresh, retry_ms]);
+
+  // Latido (detección de desconexión en el servidor).
+  const live_status = state?.status;
+  const heartbeat_on = live_status === 'waiting' || live_status === 'placing' || live_status === 'battle';
+  useEffect(() => {
+    if (!heartbeat_on) return;
+    const beat = () => {
+      client.heartbeat(code).catch((e) => {
+        if (alive.current && is_network_error(e)) set_connection('reconnecting');
+      });
+    };
+    beat();
+    const timer = setInterval(beat, heartbeat_ms);
+    return () => clearInterval(timer);
+  }, [client, code, heartbeat_ms, heartbeat_on]);
+
+  // Cambios de red del navegador.
+  useEffect(() => {
+    const on_offline = () => set_connection('reconnecting');
+    const on_online = () => void refresh();
+    window.addEventListener('offline', on_offline);
+    window.addEventListener('online', on_online);
+    return () => {
+      window.removeEventListener('offline', on_offline);
+      window.removeEventListener('online', on_online);
+    };
+  }, [refresh]);
+
+  // Reloj visual (el servidor decide; esto solo pinta la cuenta atrás).
+  useEffect(() => {
+    const timer = setInterval(() => set_tick_now(Date.now()), 250);
+    return () => clearInterval(timer);
+  }, []);
+
+  const server_now = tick_now + skew.current;
+  const deadline_ms = state?.turn_deadline ? Date.parse(state.turn_deadline) : null;
+  const seconds_left = state?.status === 'battle' && deadline_ms !== null ? Math.max(0, Math.ceil((deadline_ms - server_now) / 1000)) : null;
+  const abandon_ms = state?.opponent_abandon_at ? Date.parse(state.opponent_abandon_at) : null;
+  const abandon_seconds_left = !state?.opponent_connected && abandon_ms !== null ? Math.max(0, Math.ceil((abandon_ms - server_now) / 1000)) : null;
+
+  // Al llegar a cero, empuja el cambio de turno (idempotente en el servidor).
+  useEffect(() => {
+    if (seconds_left !== 0 || !state?.turn_deadline || ticked_for.current === state.turn_deadline) return;
+    const deadline = state.turn_deadline;
+    ticked_for.current = deadline;
+    client
+      .tick(code)
+      .catch(() => {
+        if (ticked_for.current === deadline) ticked_for.current = null;
+      })
+      .finally(() => void refresh());
+  }, [seconds_left, state?.turn_deadline, client, code, refresh]);
+
+  const act = useCallback(
+    async (run: () => Promise<unknown>): Promise<boolean> => {
+      set_busy(true);
+      set_action_error(null);
+      try {
+        await run();
+        await refresh();
+        return true;
+      } catch (e) {
+        set_action_error(error_message(e));
+        if (is_network_error(e)) set_connection('reconnecting');
+        else void refresh();
+        return false;
+      } finally {
+        if (alive.current) set_busy(false);
+      }
+    },
+    [refresh],
+  );
+
+  const actions = useMemo(
+    () => ({
+      mark_ready: (b: board) => act(() => client.submit_fleet(code, board_to_ships(b))),
+      shoot: (cell: string) => act(() => client.shoot(code, cell)),
+      abandon: () => act(() => client.abandon(code)),
+      rematch: () => act(() => client.rematch(code)),
+      clear_action_error: () => set_action_error(null),
+    }),
+    [act, client, code],
+  );
+
+  return {
+    phase,
+    state,
+    error,
+    connection,
+    busy,
+    action_error,
+    seconds_left,
+    abandon_seconds_left,
+    refresh,
+    ...actions,
+  };
+}

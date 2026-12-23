@@ -15,12 +15,12 @@
 
 ## 3. Interfaz (online-frontend-BS-dev)
 
-- [ ] 3.1 Componente `RoomChat`: lista de mensajes, caja de texto con contador de 280 y envío con Enter, con `data-testid` (`chat-panel`, `chat-input`, `chat-send`, `chat-message`). Aceptación: muestra el texto siempre escapado. Prueba: E2E 5.1 y 5.3 (online-frontend-BS-dev).
-- [ ] 3.2 Mensajes rápidos y selector de emojis. Aceptación: un toque envía el mensaje y respeta el límite de frecuencia con aviso visible. Prueba: E2E 5.2 (online-frontend-BS-dev).
-- [ ] 3.3 Silenciar y quitar silencio por sala, guardado en `localStorage`. Aceptación: los mensajes del silenciado se ocultan solo en esa vista. Prueba: E2E 5.4 (online-frontend-BS-dev).
-- [ ] 3.4 Reportar un mensaje desde su menú con motivo y confirmación. Aceptación: se llama a la API y se muestra la confirmación; no aparece en mensajes propios. Prueba: E2E 5.4 (online-frontend-BS-dev).
-- [ ] 3.5 Estados de carga, error, desconexión y reconexión con recuperación del historial. Aceptación: tras reconectar se ven los últimos 50 mensajes. Prueba: E2E 5.5 (online-frontend-BS-dev).
-- [ ] 3.6 Diseño móvil del panel de chat (390 px sin desborde, plegable durante la batalla). Aceptación: sin scroll horizontal y el tablero sigue usable. Prueba: E2E 5.6 (online-frontend-BS-dev).
+- [x] 3.1 Componente `RoomChat`: lista de mensajes, caja de texto con contador de 280 y envío con Enter, con `data-testid` (`chat-panel`, `chat-input`, `chat-send`, `chat-message`). Aceptación: muestra el texto siempre escapado. Prueba: E2E 5.1 y 5.3 (online-frontend-BS-dev). _(Hecho y verificado contra el servidor simulado; pruebas en `tests/e2e/online_chat.spec.ts`; falta repetir contra el backend real.)_
+- [x] 3.2 Mensajes rápidos y selector de emojis. Aceptación: un toque envía el mensaje y respeta el límite de frecuencia con aviso visible. Prueba: E2E 5.2 (online-frontend-BS-dev). _(Hecho y verificado contra el servidor simulado; pruebas en `tests/e2e/online_chat.spec.ts`; falta repetir contra el backend real.)_
+- [x] 3.3 Silenciar y quitar silencio por sala, guardado en `localStorage`. Aceptación: los mensajes del silenciado se ocultan solo en esa vista. Prueba: E2E 5.4 (online-frontend-BS-dev). _(Hecho y verificado contra el servidor simulado; pruebas en `tests/e2e/online_chat.spec.ts`; falta repetir contra el backend real.)_
+- [x] 3.4 Reportar un mensaje desde su menú con motivo y confirmación. Aceptación: se llama a la API y se muestra la confirmación; no aparece en mensajes propios. Prueba: E2E 5.4 (online-frontend-BS-dev). _(Hecho y verificado contra el servidor simulado; pruebas en `tests/e2e/online_chat.spec.ts`; falta repetir contra el backend real.)_
+- [x] 3.5 Estados de carga, error, desconexión y reconexión con recuperación del historial. Aceptación: tras reconectar se ven los últimos 50 mensajes. Prueba: E2E 5.5 (online-frontend-BS-dev). _(Hecho y verificado contra el servidor simulado; pruebas en `tests/e2e/online_chat.spec.ts`; falta repetir contra el backend real.)_
+- [x] 3.6 Diseño móvil del panel de chat (390 px sin desborde, plegable durante la batalla). Aceptación: sin scroll horizontal y el tablero sigue usable. Prueba: E2E 5.6 (online-frontend-BS-dev). _(Hecho y verificado contra el servidor simulado; pruebas en `tests/e2e/online_chat.spec.ts`; falta repetir contra el backend real.)_
 
 ## 4. Privacidad y observabilidad (online-backend-BS-dev)
 

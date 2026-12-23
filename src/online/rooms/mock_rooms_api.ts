@@ -317,8 +317,10 @@ export function create_mock_rooms_server(options: mock_options = {}): mock_rooms
       created_at: iso(t),
     };
     room.messages.push(message);
-    const { room_code: _unused, ...public_message } = message;
+    // Forma real (CONTRATOS.md): { id, sender_id, body, created_at }; el servidor no manda el apodo.
+    const { room_code: _unused, sender_nickname: _nick, ...public_message } = message;
     void _unused;
+    void _nick;
     emit({ type: 'chat', code: room.code, message: public_message });
     return { message: public_message };
   }
@@ -399,7 +401,7 @@ export function create_mock_rooms_server(options: mock_options = {}): mock_rooms
         return { rematch_code: room.rematch_code };
       }
       case 'GET /api/rooms/chat':
-        return { messages: room.messages.slice(-history_limit).map(({ room_code: _r, ...m }) => (void _r, m)) };
+        return { messages: room.messages.slice(-history_limit).map(({ room_code: _r, sender_nickname: _n, ...m }) => (void _r, void _n, m)) };
       case 'POST /api/rooms/chat':
         return do_chat(room, user, input.body);
       case 'POST /api/rooms/chat/report': {

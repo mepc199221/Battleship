@@ -14,10 +14,12 @@ const page_size = 20;
 export function sample_matches(count: number): match_item[] {
   return Array.from({ length: count }, (_, i) => ({
     id: `m${count - i}`,
+    opponent_id: `u_${['lucia', 'marco', 'sofia'][i % 3]}`,
     opponent_nickname: ['lucia', 'marco', 'sofia'][i % 3],
     result: (i % 2 === 0 ? 'win' : 'loss') as 'win' | 'loss',
     shots: 30 + (i % 9),
     hits: 10 + (i % 7),
+    accuracy: accuracy_of(10 + (i % 7), 30 + (i % 9)),
     finished_at: new Date(Date.UTC(2026, 11, 20, 12, 0) - i * 3_600_000).toISOString(),
   }));
 }

@@ -91,13 +91,6 @@ export class mock_auth_api implements http_transport {
     if (method === 'POST' && path === '/api/auth/login') return this.login(body);
     const user = this.current_user();
     if (method === 'GET' && path === '/api/profile') return this.profile_of(this.require(user));
-    if (method === 'POST' && path === '/api/profile/general') {
-      const u = this.require(user);
-      const seed = typeof body.general_seed === 'string' ? body.general_seed.trim() : '';
-      if (seed.length < 1 || seed.length > 40) throw new api_error('semilla_invalida', 'Semilla no válida', 400);
-      u.general_seed = seed;
-      return this.profile_of(u);
-    }
     if (method === 'POST' && path === '/api/auth/change-password') return this.change_password(this.require(user), body);
     if (method === 'POST' && path === '/api/auth/logout-all') {
       const u = this.require(user);

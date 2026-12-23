@@ -19,7 +19,6 @@ export interface auth_session {
   sign_out_everywhere(): Promise<action_result>;
   change_password(clave_actual: string, clave_nueva: string): Promise<action_result>;
   delete_account(usuario: string, clave_actual: string): Promise<action_result>;
-  save_general_seed(seed: string): Promise<action_result>;
 }
 
 const session_context = createContext<auth_session | null>(null);
@@ -130,10 +129,6 @@ export function AuthProvider({ children, transport, turnstile_token = 'pendiente
         }
         return result;
       },
-      save_general_seed: (seed) =>
-        run('general', async () => {
-          set_profile(await service.save_general_seed(seed.trim()));
-        }),
     }),
     [status, profile, profile_incomplete, run, service, start, turnstile_token],
   );

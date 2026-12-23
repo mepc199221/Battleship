@@ -186,7 +186,7 @@ export function create_sim_backend(options: sim_options = {}): sim_backend {
     return {
       rows: ids.map((id) => {
         const u = users.find((x) => x.id === id)!;
-        return { nickname: u.usuario, general_seed: u.general_seed, ...stats_of(id), is_self: id === user.id };
+        return { user_id: u.id, nickname: u.usuario, general_seed: u.general_seed, ...stats_of(id), is_self: id === user.id };
       }),
     };
   }
@@ -195,19 +195,22 @@ export function create_sim_backend(options: sim_options = {}): sim_backend {
     const mine = matches.filter((m) => m.winner === user.id || m.loser === user.id).sort((a, b) => b.finished_at - a.finished_at);
     const start = cursor ? Number(cursor) : 0;
     if (!Number.isInteger(start) || start < 0) fail(400, 'invalid_cursor', 'El cursor de paginación no es válido.');
-    const items = mine.slice(start, start + page_size).map((m) => {
+    const matches_page = mine.slice(start, start + page_size).map((m) => {
       const opponent = m.winner === user.id ? m.loser : m.winner;
+      const shots = m.shots[user.id] ?? 0;
+      const hits = m.hits[user.id] ?? 0;
       return {
-        room_id: m.room,
+        id: m.room,
         opponent_id: opponent,
-        opponent_nickname: nickname_of(opponent),
+        opponent_nickname: nickname_of(opponent) ?? 'rival',
         result: m.winner === user.id ? 'win' : 'loss',
-        own_shots: m.shots[user.id] ?? 0,
-        own_hits: m.hits[user.id] ?? 0,
-        finished_at: m.finished_at,
+        shots,
+        hits,
+        accuracy: shots === 0 ? 0 : Math.round((hits / shots) * 1000) / 10,
+        finished_at: new Date(m.finished_at).toISOString(),
       };
     });
-    return { items, next_cursor: start + page_size < mine.length ? String(start + page_size) : null };
+    return { matches: matches_page, next_cursor: start + page_size < mine.length ? String(start + page_size) : null };
   }
 
   function export_match(user: sim_user, id: string | null) {

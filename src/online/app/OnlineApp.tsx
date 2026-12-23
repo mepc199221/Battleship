@@ -208,6 +208,11 @@ function Signed({ view, set_view, leave }: { view: view; set_view: (v: view) => 
             set_in_room(code !== null);
           }}
           on_exit={back}
+          on_view_ranking={() => {
+            push_route(null);
+            set_in_room(false);
+            set_view({ name: 'ranking' });
+          }}
         />
       );
       break;

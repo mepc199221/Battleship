@@ -23,7 +23,7 @@ Cliente React (Vercel) · Supabase (Postgres + Auth por usuario y clave + Realti
 - `profiles(id uuid pk = auth.users.id, nickname text unique (= usuario, 3-14), friend_code text unique, general_seed text, created_at, last_seen_at)`
 - `friendships(id, requester_id, addressee_id, status 'pending'|'accepted'|'blocked', created_at)` · par único
 - `rooms(id, code text unique, host_id, guest_id null, status 'waiting'|'placing'|'battle'|'finished'|'abandoned', turn_player_id null, turn_deadline timestamptz null, winner_id null, created_at, finished_at null)`
-- Columnas adicionales de `rooms` (diseño de `online-salas-partida`): `invited_id`, `shot_count`, `host_seen_at`, `guest_seen_at`, `last_activity_at`, banderas de revancha y `end_reason`.
+- Columnas adicionales de `rooms` (diseño de `online-salas-partida`): `invited_id`, `shot_count`, `host_seen_at`, `guest_seen_at`, `last_activity_at`, banderas de revancha (`host_rematch`, `guest_rematch`), `rematch_code` (código de la sala de revancha cuando ya se creó) y `end_reason` (`victory`|`abandon`|`timeout_abandon`|`inactive`).
 - `room_boards(room_id, player_id, ships jsonb, ready bool)` · **SELECT solo del propio jugador**; el servidor (service role) lee ambos
 - `room_shots(id, room_id, n int, shooter_id, cell text 'A1'..'J10', result 'water'|'hit'|'sunk', ship_id text null, created_at)` · legible por los dos participantes, solo contiene resultados
 - `room_messages(id, room_id, sender_id, body text ≤280, created_at)` · legible y escribible solo por participantes
@@ -44,8 +44,9 @@ Cliente React (Vercel) · Supabase (Postgres + Auth por usuario y clave + Realti
 - `POST /api/rooms/abandon` `{ code }` · `POST /api/rooms/rematch` `{ code }`
 - Adicionales: `GET /api/rooms/state`, `POST /api/rooms/heartbeat`, `POST /api/rooms/tick` y `POST /api/rooms/challenge` (retar a un amigo).
 - Expiración de salas y abandonos: función SQL `expire_rooms()` programada con `pg_cron` de Supabase (no Vercel Cron: el plan gratuito solo permite ejecuciones diarias).
-- Chat: `POST /api/rooms/chat` y `POST /api/rooms/chat/report` (tabla `chat_reports`). Ranking: `GET /api/ranking`, `GET /api/matches`, `GET /api/matches/export`; `match_results` añade el campo de impactos.
-- Errores: `{ error: { code, message } }` con códigos estables (`not_your_turn`, `invalid_fleet`, `cell_already_shot`, `room_full`, …).
+- Chat: `POST /api/rooms/chat` y `POST /api/rooms/chat/report` (tabla `chat_reports`). Ranking: `GET /api/ranking`, `GET /api/matches`, `GET /api/matches/export`; `match_results` añade los impactos de cada jugador: `winner_hits` y `loser_hits` (la precisión es impactos entre disparos propios).
+- Errores: `{ error: { code, message } }` con códigos estables (`not_your_turn`, `invalid_fleet`, `cell_already_shot`, `room_full`, …). Lista implementada en `api/_lib/errors.ts` (salas: `room_not_found`, `room_closed`, `cannot_join_own_room`, `not_invited`, `not_in_room`, `wrong_phase`, `already_ready`, `invalid_cell`, `game_not_over`; chat: `message_empty`, `message_too_long`, `rate_limited` con `retry_after_s`, `cannot_report_self`, `message_not_found`, `invalid_reason`; ranking: `unauthenticated`, `not_in_match`, `invalid_cursor`).
+- Lógica pura del servidor (sin red ni SQL) en `api/_lib/rooms/`, `api/_lib/chat/` y `api/_lib/ranking/`; los endpoints son envoltorios delgados sobre ella. Formato de flota enviado en `ready`: `ships: [{ id: 'carrier'|'battleship'|'cruiser'|'submarine'|'destroyer', cells: ['A1','B1',…] }]`.
 
 ## Realtime
 - Presencia: canal `presence:global`, carga `{ user_id, status: 'online'|'in_game'|'away' }`.

@@ -29,6 +29,8 @@ export interface invite_info {
   code: string;
   nickname: string;
   general_seed: string;
+  /** Contrato: el servidor indica si el código es el de quien consulta. */
+  is_self?: boolean;
 }
 
 export type add_result = 'sent' | 'accepted';

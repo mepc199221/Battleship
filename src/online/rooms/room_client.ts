@@ -1,4 +1,5 @@
 import { api, type http_transport } from '../http';
+import { adapt_state, type adapter_context } from './state_adapter';
 import type { fleet_payload_ship, room_state, shoot_response } from './types';
 
 /** Transporte por defecto: el cliente HTTP compartido (respeta `set_transport`). */
@@ -20,9 +21,12 @@ export interface room_client {
   get_state(code: string): Promise<room_state>;
   heartbeat(code: string): Promise<unknown>;
   tick(code: string): Promise<unknown>;
+  /** Reta a un amigo: crea una sala reservada a él (`POST /api/rooms/challenge`). */
+  challenge(friend_id: string): Promise<{ code: string }>;
 }
 
-export function create_room_client(transport: http_transport = shared_transport): room_client {
+/** `context` se lee en cada petición (apodos de sesión y amigos) para traducir el estado real. */
+export function create_room_client(transport: http_transport = shared_transport, context: () => adapter_context = () => ({})): room_client {
   const post = <T>(path: string, body: unknown) => transport.request<T>('POST', path, body);
   return {
     create_room: () => post('/api/rooms', {}),
@@ -31,9 +35,10 @@ export function create_room_client(transport: http_transport = shared_transport)
     shoot: (code, cell) => post('/api/rooms/shoot', { code, cell }),
     abandon: (code) => post('/api/rooms/abandon', { code }),
     rematch: (code) => post('/api/rooms/rematch', { code }),
-    get_state: (code) => transport.request('GET', `/api/rooms/state?code=${encodeURIComponent(code)}`),
+    get_state: async (code) => adapt_state(await transport.request<unknown>('GET', `/api/rooms/state?code=${encodeURIComponent(code)}`), context()),
     heartbeat: (code) => post('/api/rooms/heartbeat', { code }),
     tick: (code) => post('/api/rooms/tick', { code }),
+    challenge: (friend_id) => post('/api/rooms/challenge', { friend_id }),
   };
 }
 

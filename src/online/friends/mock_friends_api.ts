@@ -7,12 +7,13 @@ interface account {
   code: string;
   general_seed: string;
 }
-interface row {
+export interface mock_friend_row {
   id: string;
   requester: string;
   addressee: string;
   status: 'pending' | 'accepted' | 'blocked';
 }
+type row = mock_friend_row;
 
 export interface mock_friends_state {
   me: account;
@@ -55,21 +56,34 @@ const err = (code: string, status = 400) => new api_error(code, code, status);
  * bloqueo con respuesta uniforme, límite de 20 pendientes, solicitudes cruzadas = aceptación).
  */
 export function create_mock_friends_api(
-  initial?: { me?: account; accounts?: account[]; friends?: string[]; incoming?: string[]; outgoing?: string[] },
+  initial?: {
+    me?: account;
+    accounts?: account[];
+    friends?: string[];
+    incoming?: string[];
+    outgoing?: string[];
+    /** Filas compartidas entre varias identidades (servidor simulado multiusuario): no se siembran amistades. */
+    shared_rows?: mock_friend_row[];
+  },
 ): mock_friends_api {
   const accounts = initial?.accounts ?? mock_accounts;
   const me = initial?.me ?? accounts[0];
-  const rows: row[] = [];
-  let n = 0;
-  const add = (requester: string, addressee: string, status: row['status']) =>
-    rows.push({ id: `f${++n}`, requester, addressee, status });
+  const rows: row[] = initial?.shared_rows ?? [];
+  const next_id = () => `f${rows.reduce((max, r) => Math.max(max, Number(r.id.slice(1))), 0) + 1}`;
+  const add = (requester: string, addressee: string, status: row['status']): string => {
+    const id = next_id();
+    rows.push({ id, requester, addressee, status });
+    return id;
+  };
   const by_id = (id: string) => accounts.find((a) => a.user_id === id)!;
   const find_pair = (a: string, b: string) =>
     rows.find((r) => (r.requester === a && r.addressee === b) || (r.requester === b && r.addressee === a));
 
-  for (const id of initial?.friends ?? ['u_lucia', 'u_marco', 'u_sofia']) add(me.user_id, id, 'accepted');
-  for (const id of initial?.incoming ?? ['u_bruno']) add(id, me.user_id, 'pending');
-  for (const id of initial?.outgoing ?? []) add(me.user_id, id, 'pending');
+  if (!initial?.shared_rows) {
+    for (const id of initial?.friends ?? ['u_lucia', 'u_marco', 'u_sofia']) add(me.user_id, id, 'accepted');
+    for (const id of initial?.incoming ?? ['u_bruno']) add(id, me.user_id, 'pending');
+    for (const id of initial?.outgoing ?? []) add(me.user_id, id, 'pending');
+  }
 
   let next_failure: string | null | undefined;
 
@@ -99,13 +113,12 @@ export function create_mock_friends_api(
     if (pair?.status === 'pending') {
       if (pair.addressee === me.user_id) {
         pair.status = 'accepted'; // solicitudes cruzadas = aceptación, nunca dos filas
-        return { result: 'accepted' as const };
+        return { result: 'accepted' as const, id: pair.id };
       }
       throw err('already_pending', 409);
     }
     if (rows.filter((r) => r.requester === me.user_id && r.status === 'pending').length >= 20) throw err('too_many_pending', 429);
-    add(me.user_id, found.user_id, 'pending');
-    return { result: 'sent' as const };
+    return { result: 'sent' as const, id: add(me.user_id, found.user_id, 'pending') };
   }
 
   const api_mock: mock_friends_api = {
@@ -136,41 +149,41 @@ export function create_mock_friends_api(
         case 'GET /api/friends/invite': {
           const a = accounts.find((x) => x.code === url.searchParams.get('code'));
           if (!a) throw err('not_found', 404);
-          const info: invite_info = { code: a.code, nickname: a.nickname, general_seed: a.general_seed };
+          const info: invite_info = { code: a.code, nickname: a.nickname, general_seed: a.general_seed, is_self: a.user_id === me.user_id };
           return info as T;
         }
         case 'POST /api/friends/request':
           return request(String(b.target ?? '')) as T;
         case 'POST /api/friends/respond': {
           const r = rows.find((x) => x.id === b.id);
-          if (!r || r.status !== 'pending') throw err('not_found', 404);
-          if (r.addressee !== me.user_id) throw err('not_addressee', 403);
+          // Contrato: inexistente o ajena es indistinguible (`request_not_found`).
+          if (!r || r.status !== 'pending' || r.addressee !== me.user_id) throw err('request_not_found', 404);
           if (b.accept) r.status = 'accepted';
           else rows.splice(rows.indexOf(r), 1);
-          return undefined as T;
+          return { ok: true } as T;
         }
         case 'POST /api/friends/cancel': {
           const r = rows.find((x) => x.id === b.id);
-          if (!r || r.status !== 'pending') throw err('not_found', 404);
-          if (r.requester !== me.user_id) throw err('not_requester', 403);
+          if (!r || r.status !== 'pending' || r.requester !== me.user_id) throw err('request_not_found', 404);
           rows.splice(rows.indexOf(r), 1);
-          return undefined as T;
+          return { ok: true } as T;
         }
         case 'POST /api/friends/remove': {
           const r = find_pair(me.user_id, String(b.user_id));
-          if (r?.status === 'accepted') rows.splice(rows.indexOf(r), 1);
-          return undefined as T;
+          if (r?.status !== 'accepted') throw err('friendship_not_found', 404);
+          rows.splice(rows.indexOf(r), 1);
+          return { ok: true } as T;
         }
         case 'POST /api/friends/block': {
           const r = find_pair(me.user_id, String(b.user_id));
           if (r) rows.splice(rows.indexOf(r), 1); // bloquear elimina la amistad previa
           add(me.user_id, String(b.user_id), 'blocked');
-          return undefined as T;
+          return { ok: true } as T;
         }
         case 'POST /api/friends/unblock': {
           const r = rows.find((x) => x.status === 'blocked' && x.requester === me.user_id && x.addressee === b.user_id);
           if (r) rows.splice(rows.indexOf(r), 1);
-          return undefined as T;
+          return { ok: true } as T;
         }
         default:
           throw err('not_found', 404);

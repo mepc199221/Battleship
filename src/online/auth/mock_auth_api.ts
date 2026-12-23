@@ -115,7 +115,7 @@ export class mock_auth_api implements http_transport {
   }
 
   private require(user: mock_user | null): mock_user {
-    if (!user) throw new api_error('no_autorizado', 'Sesión no válida', 401);
+    if (!user) throw new api_error('unauthenticated', 'Necesitas iniciar sesión.', 401);
     return user;
   }
 
@@ -167,7 +167,7 @@ export class mock_auth_api implements http_transport {
   }
 
   private change_password(u: mock_user, body: Record<string, unknown>) {
-    if (body.clave_actual !== u.clave) throw new api_error('clave_actual_incorrecta', 'Clave actual incorrecta', 400);
+    if (body.clave_actual !== u.clave) throw new api_error('credenciales_invalidas', 'Usuario o clave incorrectos', 401);
     const nueva = String(body.clave_nueva ?? '');
     if (!validate_clave(nueva, u.usuario).ok) throw new api_error('clave_invalida', 'Clave no válida', 400);
     u.clave = nueva;
@@ -179,7 +179,7 @@ export class mock_auth_api implements http_transport {
 
   private delete_account(u: mock_user, body: Record<string, unknown>) {
     if (normalize_usuario(String(body.usuario ?? '')) !== u.usuario) throw new api_error('confirmacion_invalida', 'Confirmación no válida', 400);
-    if (body.clave_actual !== u.clave) throw new api_error('clave_actual_incorrecta', 'Clave actual incorrecta', 400);
+    if (body.clave_actual !== u.clave) throw new api_error('credenciales_invalidas', 'Usuario o clave incorrectos', 401);
     this.db.users = this.db.users.filter((x) => x !== u);
     for (const [token, name] of Object.entries(this.db.sessions)) if (name === u.usuario) delete this.db.sessions[token];
     return {};

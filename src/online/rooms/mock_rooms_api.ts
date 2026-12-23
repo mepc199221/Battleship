@@ -75,8 +75,8 @@ const code_alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const insults = ['idiota', 'imbecil', 'estupido', 'basura'];
 const history_limit = 50;
 
-function fail(status: number, code: string, message: string): never {
-  throw new api_error(code, message, status);
+function fail(status: number, code: string, message: string, retry_after_s?: number): never {
+  throw new api_error(code, message, status, retry_after_s);
 }
 
 function strip_accents(text: string): string {
@@ -300,11 +300,11 @@ export function create_mock_rooms_server(options: mock_options = {}): mock_rooms
     const last = log[log.length - 1];
     if (last !== undefined && t - last < 1000) {
       const wait = Math.max(1, Math.ceil((1000 - (t - last)) / 1000));
-      fail(429, 'rate_limited', `Espere ${wait} s antes de enviar otro mensaje.`);
+      fail(429, 'rate_limited', `Espere ${wait} s antes de enviar otro mensaje.`, wait);
     }
     if (log.length >= 20) {
       const wait = Math.max(1, Math.ceil((60_000 - (t - log[0])) / 1000));
-      fail(429, 'rate_limited', `Espere ${wait} s antes de enviar otro mensaje.`);
+      fail(429, 'rate_limited', `Espere ${wait} s antes de enviar otro mensaje.`, wait);
     }
     log.push(t);
     room.chat_log.set(user.id, log);

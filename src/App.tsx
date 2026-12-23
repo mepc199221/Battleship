@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import WorldMap from './components/WorldMap';
 import TargetBriefing from './components/TargetBriefing';
 import FleetPlacement from './components/FleetPlacement';
@@ -31,6 +31,11 @@ import { cargar_memoria, guardar_partida, type origen_memoria } from './services
 import { construir_partida, crear_memoria_vacia, registrar_partida, type memoria as tipo_memoria } from './engine/memory';
 import { cancel_speech, set_voice_replies_enabled, speak_es } from './services/radio_speech';
 import { play_ui_click, set_sound_enabled } from './services/sound_engine';
+import { is_online_enabled } from './online/app/online_flag';
+import { parse_online_route } from './online/app/online_routes';
+
+// Modo online: solo se descarga si el interruptor está activo (VITE_ONLINE=on o ?online=on en pruebas).
+const OnlineApp = lazy(() => import('./online/app/OnlineApp'));
 
 type screen = 'map' | 'placement' | 'battle';
 
@@ -67,8 +72,10 @@ export default function App() {
   const [bitacora_abierta, set_bitacora_abierta] = useState(false);
   const [direction, set_direction] = useState<orientation>('horizontal');
   const [confirm_enabled, set_confirm_enabled] = useState(is_voice_confirm_default_on);
-  const [mode, set_mode] = useState<game_mode>('cpu');
-  const [show_home, set_show_home] = useState(is_home_enabled);
+  const online_enabled = is_online_enabled();
+  const [online_route] = useState(() => (online_enabled ? parse_online_route(window.location.pathname) : null));
+  const [mode, set_mode] = useState<game_mode>(online_route ? 'online' : 'cpu');
+  const [show_home, set_show_home] = useState(() => is_home_enabled() && !online_route);
   const [recompensa, set_recompensa] = useState('');
   const arsenal_guardado_ref = useRef<number | null>(null);
   const [pending, set_pending] = useState<pending_state | null>(null);
@@ -442,7 +449,15 @@ export default function App() {
         />
       )}
 
-      {screen === 'map' && <ModeMenu mode={mode} on_change={set_mode} />}
+      {screen === 'map' && mode !== 'online' && <ModeMenu mode={mode} on_change={set_mode} online_enabled={online_enabled} />}
+
+      {screen === 'map' && mode === 'online' && online_enabled && (
+        <main data-testid="screen-online">
+          <Suspense fallback={<p data-testid="online-loading" role="status" className="p-4 text-center text-sm text-radar-400">Cargando el modo online…</p>}>
+            <OnlineApp on_exit={() => set_mode('cpu')} initial_route={online_route} />
+          </Suspense>
+        </main>
+      )}
 
       {screen === 'map' && mode === 'versus' && (
         <main data-testid="screen-versus">

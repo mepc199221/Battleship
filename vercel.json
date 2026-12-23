@@ -4,7 +4,11 @@
   "installCommand": "npm ci",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
-  "rewrites": [{ "source": "/api/friends", "destination": "/api/friends/list" }],
+  "rewrites": [
+    { "source": "/api/friends", "destination": "/api/friends/list" },
+    { "source": "/sala/:code", "destination": "/index.html" },
+    { "source": "/invitar/:code", "destination": "/index.html" }
+  ],
   "functions": {
     "api/**/*.ts": { "maxDuration": 10 }
   },

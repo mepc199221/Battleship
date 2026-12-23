@@ -185,7 +185,7 @@ test.describe('chat: migración 0006 y endpoints', () => {
 
 test.describe('funciones serverless agrupadas', () => {
   test('[accion] despacha por ruta, exige JWT y responde 404 a rutas desconocidas', async () => {
-    const chat = (await import('../../api/rooms/chat/[accion]')).default;
+    const chat = (await import('../../api/chat/[accion]')).default;
     const matches = (await import('../../api/matches/[accion]')).default;
     const e = await montar_chat_ranking();
     const llamar = (h: typeof chat, accion: string, metodo = 'GET') => e.http(h, metodo, null, undefined, { accion });

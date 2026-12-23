@@ -113,7 +113,7 @@ export default function RoomChat({ code, me_id, client, events, opponent_name, d
         set_offline(true);
         set_notice('Sin conexión: el mensaje no se envió.');
       } else if (error_code(e) === 'rate_limited') {
-        set_notice(`Va demasiado rápido: espere ${wait_seconds((e as Error).message)} s.`);
+        set_notice(`Va demasiado rápido: espere ${(e as { retry_after_s?: number }).retry_after_s ?? wait_seconds((e as Error).message)} s.`);
       } else {
         set_notice(error_message(e));
       }

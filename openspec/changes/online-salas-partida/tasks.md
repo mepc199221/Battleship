@@ -28,7 +28,7 @@
 ## 4. Capa cliente
 
 - [ ] 4.1 (online-frontend-BS-dev) `online_client`: cliente de Supabase, funciones de API y suscripción tipada a `room:<code>`, con carga diferida para no afectar el juego local. Aceptación: el juego local arranca sin importar Supabase. Prueba: prueba E2E del modo local y comprobación del tamaño del paquete inicial.
-- [ ] 4.2 (online-frontend-BS-dev) Enrutado de `/sala/<código>` y reescritura en Vercel hacia `index.html`. Aceptación: abrir el enlace directamente carga la sala. Prueba: prueba E2E con navegación directa.
+- [x] 4.2 (online-frontend-BS-dev) Enrutado de `/sala/<código>` y reescritura en Vercel hacia `index.html`. Aceptación: abrir el enlace directamente carga la sala. Prueba: prueba E2E con navegación directa. _Verificado: `/sala/<código>` abre el modo online, pide acceso y entra a la sala (E2E `online_integracion.spec.ts`); reescritura añadida en `vercel.json` (no probada en Vercel real) y `base` absoluta solo en Vercel._
 - [x] 4.3 (online-frontend-BS-dev) Hook `use_online_match` que reconcilia estado y eventos por el número de disparo `n`, sincroniza el reloj con el servidor y gestiona latido y reconexión. Aceptación: eventos duplicados o desordenados no corrompen el estado. Prueba: prueba unitaria con secuencias de eventos simuladas. _(Hecho y verificado contra el servidor simulado `src/online/rooms/mock_rooms_api.ts`; falta repetir contra el backend real. Ver docs/online/INTEGRACION_UI_SALAS.md.)_
 
 ## 5. Pantallas

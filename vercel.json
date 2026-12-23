@@ -8,7 +8,9 @@
     { "source": "/api/friends", "destination": "/api/friends/list" },
     { "source": "/api/rooms/chat", "destination": "/api/rooms/chat/mensajes" },
     { "source": "/api/ranking", "destination": "/api/matches/ranking" },
-    { "source": "/api/matches", "destination": "/api/matches/list" }
+    { "source": "/api/matches", "destination": "/api/matches/list" },
+    { "source": "/sala/:code", "destination": "/index.html" },
+    { "source": "/invitar/:code", "destination": "/index.html" }
   ],
   "functions": {
     "api/**/*.ts": { "maxDuration": 10 }

@@ -1,4 +1,4 @@
-import { api, set_access_token, type http_transport } from '../http';
+import { api, api_error, set_access_token, type http_transport } from '../http';
 import type { player_profile, session_tokens, stored_session } from './types';
 
 /** Cliente de las rutas de autenticación. Se puede construir sobre cualquier `http_transport` (real o doble). */
@@ -33,7 +33,17 @@ export function create_auth_service(transport?: http_transport): auth_service {
     delete_account: async (usuario, clave_actual) => {
       await del('/api/account', { usuario, clave_actual });
     },
-    get_profile: () => get('/api/profile'),
+    get_profile: async () => {
+      try {
+        return await get<player_profile>('/api/profile');
+      } catch (error) {
+        // `GET /api/profile` no existe en el backend real (CONTRATOS.md): el perfil sale de la tarjeta de amistades
+        // (`GET /api/friends` → my_nickname, my_code). La semilla del general vive en `public_profiles`; hasta leerla se usa el usuario.
+        if (!(error instanceof api_error) || (error.status !== 404 && error.status !== 405)) throw error;
+        const card = await get<{ my_code: string; my_nickname: string }>('/api/friends');
+        return { usuario: card.my_nickname, friend_code: card.my_code, general_seed: card.my_nickname, gmail_enmascarado: null };
+      }
+    },
     save_general_seed: (general_seed) => post('/api/profile/general', { general_seed }),
   };
 }

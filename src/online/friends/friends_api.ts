@@ -20,6 +20,12 @@ const messages: Record<string, string> = {
   already_friends: 'Ya son amigos',
   already_pending: 'Ya hay una solicitud pendiente con esa persona',
   too_many_pending: 'Tienes demasiadas solicitudes pendientes',
+  user_blocked: 'Bloqueaste a esa persona: desbloquéala para agregarla',
+  request_not_found: 'Esa solicitud ya no existe',
+  friendship_not_found: 'Esa amistad ya no existe',
+  profile_required: 'Tu perfil aún no está listo. Cierra sesión y vuelve a entrar',
+  invalid_request: 'La solicitud no es válida',
+  // Antiguos: el backend los unificó en `request_not_found`; se conservan por compatibilidad.
   not_addressee: 'Solo quien recibió la solicitud puede responderla',
   not_requester: 'Solo quien la envió puede cancelarla',
   unauthenticated: 'Inicia sesión para continuar',

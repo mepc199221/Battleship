@@ -19,6 +19,8 @@ export default defineConfig({
   base: './',
   plugins: [
     react(),
+    // En Vercel las rutas /sala/<código> e /invitar/<código> se reescriben a index.html: los recursos deben ser absolutos.
+    { name: 'base_vercel', config: () => (process.env.VERCEL ? { base: '/' } : {}) },
     memoria_plugin(),
     ...(subir_source_maps
       ? [

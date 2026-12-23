@@ -3,7 +3,8 @@
  * Contrato: docs/online/CONTRATOS.md. Errores estables: `{ error: { code, message } }`.
  */
 export interface api_error_body {
-  error: { code: string; message: string };
+  /** `retry_after_s` (chat y salas) o `reintentar_en` (auth, en segundos) acompañan a los 429. */
+  error: { code: string; message: string; retry_after_s?: number; reintentar_en?: number };
 }
 
 export class api_error extends Error {
@@ -11,6 +12,8 @@ export class api_error extends Error {
     public readonly code: string,
     message: string,
     public readonly status: number,
+    /** Segundos de espera de un 429 (`retry_after_s` del servidor o `reintentar_en` de auth). */
+    public readonly retry_after_s?: number,
   ) {
     super(message);
     this.name = 'api_error';
@@ -50,10 +53,16 @@ export const fetch_transport: http_transport = {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     const text = await response.text();
-    const data = text ? (JSON.parse(text) as unknown) : undefined;
+    let data: unknown;
+    try {
+      data = text ? (JSON.parse(text) as unknown) : undefined;
+    } catch {
+      data = undefined; // cuerpo que no es JSON (p. ej. 502 de la plataforma): se informa por el estado
+    }
     if (!response.ok) {
       const error = (data as api_error_body | undefined)?.error;
-      throw new api_error(error?.code ?? 'unknown_error', error?.message ?? 'Error inesperado', response.status);
+      const wait = error?.retry_after_s ?? error?.reintentar_en;
+      throw new api_error(error?.code ?? 'unknown_error', error?.message ?? 'Error inesperado', response.status, typeof wait === 'number' ? wait : undefined);
     }
     return data as T;
   },

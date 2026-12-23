@@ -13,7 +13,16 @@ const messages: Record<string, string> = {
   wrong_phase: 'Esa acción no está disponible en esta fase de la sala.',
   already_ready: 'Su flota ya está confirmada.',
   not_in_battle: 'La batalla aún no ha comenzado o ya terminó.',
-  unauthorized: 'Su sesión caducó: vuelva a entrar.',
+  unauthenticated: 'Su sesión caducó: vuelva a entrar.',
+  unauthorized: 'Su sesión caducó: vuelva a entrar.', // antiguo; el backend real emite `unauthenticated`
+  room_closed: 'Esa sala ya está cerrada.',
+  not_invited: 'Esta sala es solo para el jugador invitado.',
+  game_not_over: 'La partida aún no terminó.',
+  not_friends: 'Solo puede retar a sus amigos aceptados.',
+  conflict: 'La sala está ocupada: inténtelo de nuevo.',
+  invalid_request: 'La petición no es válida.',
+  message_not_found: 'Ese mensaje ya no existe.',
+  invalid_reason: 'Indique un motivo (1 a 200 caracteres).',
   invalid_code: 'Escriba un código de sala válido (letras y números) o pegue el enlace completo.',
   message_empty: 'Escriba algo antes de enviar.',
   message_too_long: 'El mensaje supera los 280 caracteres.',
@@ -35,4 +44,4 @@ export function error_code(error: unknown): string {
 }
 
 /** Códigos tras los cuales la sala no se puede abrir (se muestra la pantalla de error con salida). */
-export const fatal_room_errors = new Set(['room_not_found', 'not_in_room', 'unauthorized']);
+export const fatal_room_errors = new Set(['room_not_found', 'not_in_room', 'unauthorized', 'unauthenticated', 'room_closed', 'not_invited']);

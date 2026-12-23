@@ -196,6 +196,25 @@ test.describe('Modo online integrado en la aplicación', () => {
     await dani.context.close();
   });
 
+  test('enlace /invitar/<código> sin sesión: inicia sesión, vuelve a la invitación y agrega al amigo', async ({ browser }) => {
+    const sim = create_sim_backend();
+    sim.seed_user('fede', clave);
+    const fede_token = ((await sim.handle(null, 'POST', '/api/auth/login', { usuario: 'fede', clave })) as { access_token: string }).access_token;
+    const card = (await sim.handle(fede_token, 'GET', '/api/friends')) as { my_code: string };
+
+    const gus = await open(browser, sim, `/invitar/${card.my_code}`);
+    await expect(gus.page.getByTestId('invite-login-required')).toBeVisible();
+    await gus.page.getByTestId('invite-login').click();
+    await gus.page.getByTestId('auth-tab-registro').click();
+    await gus.page.getByTestId('auth-usuario').fill('gus');
+    await gus.page.getByTestId('auth-clave').fill(clave);
+    await gus.page.getByTestId('auth-submit').click();
+    await expect(gus.page.getByTestId('invite-screen')).toContainText('fede');
+    await gus.page.getByTestId('invite-accept').click();
+    await expect(gus.page.getByTestId('invite-screen')).toContainText('Solicitud enviada');
+    await gus.context.close();
+  });
+
   test('errores reales: credenciales inválidas y espera de un 429 con retry_after_s', async ({ browser }) => {
     const sim = create_sim_backend();
     sim.seed_user('erika', clave);

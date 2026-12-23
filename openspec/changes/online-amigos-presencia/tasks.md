@@ -11,17 +11,17 @@
 
 - [ ] 2.1 Decidir y documentar el modelo de canal privado frente a canal por persona según los límites de Realtime (agente: online-backend-BS-dev). Criterio: decisión con prueba de concepto en QA. Verificación: nota en `design.md` y demostración de que un no-amigo no recibe presencia.
 - [ ] 2.2 Políticas de autorización de Realtime para que solo los amigos aceptados reciban la presencia (agente: online-backend-BS-dev). Criterio: no amigos y bloqueados no reciben nada. Verificación: pruebas con tres clientes Realtime.
-- [ ] 2.3 Servicio `presence.ts`: publicar `online`, `away` por inactividad/visibilidad y `in_game` desde la sala (agente: online-frontend-BS-dev). Criterio: transiciones y expiración dentro de 60 s. Verificación: prueba unitaria con temporizadores simulados.
+- [x] 2.3 Servicio `presence.ts`: publicar `online`, `away` por inactividad/visibilidad y `in_game` desde la sala (agente: online-frontend-BS-dev). Criterio: transiciones y expiración dentro de 60 s. Verificación: prueba unitaria con temporizadores simulados. _Nota: verificado con dobles (API y presencia simuladas)._
 - [ ] 2.4 Garantizar que la carga contiene solo `user_id` y `status` (agente: online-seguridad-BS-tester-qa). Criterio: no hay otros campos. Verificación: prueba que inspecciona la carga publicada.
-- [ ] 2.5 Degradación sin tiempo real: lista sin estados y juego intacto (agente: online-frontend-BS-dev). Criterio: sin errores visibles. Verificación: prueba E2E con Realtime bloqueado.
+- [x] 2.5 Degradación sin tiempo real: lista sin estados y juego intacto (agente: online-frontend-BS-dev). Criterio: sin errores visibles. Verificación: prueba E2E con Realtime bloqueado. _Nota: verificado con presencia simulada (`realtime=0`), no con Realtime real._
 
 ## 3. Cliente de amistades
 
-- [ ] 3.1 Servicio `friends.ts` con las llamadas RPC y errores en español (agente: online-frontend-BS-dev). Criterio: mapea cada error del servidor a un mensaje claro. Verificación: pruebas unitarias con cliente simulado.
-- [ ] 3.2 Pantalla `FriendsPage` con lista, estados y solicitudes recibidas/enviadas (agente: online-frontend-BS-dev). Criterio: accesible y usable en móvil. Verificación: prueba E2E y revisión con `/ux-review`.
-- [ ] 3.3 Formulario «Agregar amigo» por código o apodo con validación y mensajes (agente: online-frontend-BS-dev). Criterio: cubre auto-amistad, duplicado e inexistente. Verificación: prueba E2E por escenario.
-- [ ] 3.4 Ruta `/invitar/<código>` y botón «Copiar enlace de invitación» con el flujo intermedio de inicio de sesión (agente: online-frontend-BS-dev). Criterio: sin sesión inicia sesión y regresa a la invitación. Verificación: prueba E2E con el doble de auth.
-- [ ] 3.5 Aceptar, rechazar, cancelar, eliminar y bloquear con confirmación en las acciones destructivas (agente: online-frontend-BS-dev). Criterio: la lista se actualiza sin recargar. Verificación: prueba E2E.
+- [x] 3.1 Servicio `friends.ts` con las llamadas RPC y errores en español (agente: online-frontend-BS-dev). Criterio: mapea cada error del servidor a un mensaje claro. Verificación: pruebas unitarias con cliente simulado. _Nota: verificado con dobles (API y presencia simuladas)._
+- [ ] 3.2 Pantalla `FriendsPage` con lista, estados y solicitudes recibidas/enviadas (agente: online-frontend-BS-dev). Criterio: accesible y usable en móvil. Verificación: prueba E2E y revisión con `/ux-review`. _Nota: componente y E2E con dobles hechos (`tests/e2e/online_amigos.spec.ts`); falta `/ux-review` y montarlo en App.tsx._
+- [x] 3.3 Formulario «Agregar amigo» por código o apodo con validación y mensajes (agente: online-frontend-BS-dev). Criterio: cubre auto-amistad, duplicado e inexistente. Verificación: prueba E2E por escenario. _Nota: verificado con dobles (API y presencia simuladas)._
+- [ ] 3.4 Ruta `/invitar/<código>` y botón «Copiar enlace de invitación» con el flujo intermedio de inicio de sesión (agente: online-frontend-BS-dev). Criterio: sin sesión inicia sesión y regresa a la invitación. Verificación: prueba E2E con el doble de auth. _Nota: `InvitePage` y guardado del código listos y probados con doble; falta enrutar `/invitar/<código>` en App.tsx y la auth real._
+- [x] 3.5 Aceptar, rechazar, cancelar, eliminar y bloquear con confirmación en las acciones destructivas (agente: online-frontend-BS-dev). Criterio: la lista se actualiza sin recargar. Verificación: prueba E2E. _Nota: verificado con dobles (API y presencia simuladas)._
 
 ## 4. QA y seguridad
 

@@ -352,7 +352,7 @@ test.describe('salas: RLS con la sesión de cada rol', () => {
     await e.db.close();
   });
 
-  test('ajeno y anónimo no obtienen filas de rooms, room_boards ni room_shots; match_results es inaccesible', async () => {
+  test('ajeno y anónimo no obtienen filas de rooms, room_boards ni room_shots; match_results solo lo lee su participante', async () => {
     const { e } = await con_partida();
     for (const tabla of ['rooms', 'room_boards', 'room_shots']) {
       expect(await como(e.db, { rol: 'authenticated', user_id: caro }, `select * from public.${tabla}`), tabla).toHaveLength(0);
@@ -362,9 +362,9 @@ test.describe('salas: RLS con la sesión de cada rol', () => {
       });
       expect(anon, tabla).not.toBe('fuga');
     }
-    for (const q of [{ rol: 'authenticated' as const, user_id: ana }, { rol: 'anon' as const }]) {
-      expect(await error_de(() => como(e.db, q, 'select * from public.match_results'))).toMatch(/permission denied/);
-    }
+    // Desde 0007 (online-ranking-simple) un participante lee SOLO sus resultados; ajenos y anónimos, nada.
+    expect(await error_de(() => como(e.db, { rol: 'anon' }, 'select * from public.match_results'))).toMatch(/permission denied/);
+    expect(await como(e.db, { rol: 'authenticated', user_id: caro }, 'select * from public.match_results')).toHaveLength(0);
     await e.db.close();
   });
 

@@ -14,6 +14,22 @@ export const codigos_error = {
   antibot_invalido: 400,
   confirmacion_invalida: 400,
   demasiados_intentos: 429,
+  // Salas (online-salas-partida)
+  room_not_found: 404,
+  room_full: 409,
+  room_closed: 409,
+  cannot_join_own_room: 409,
+  not_invited: 403,
+  not_in_room: 403,
+  wrong_phase: 409,
+  already_ready: 409,
+  invalid_fleet: 400,
+  not_your_turn: 409,
+  cell_already_shot: 409,
+  invalid_cell: 400,
+  game_not_over: 409,
+  not_friends: 403,
+  conflict: 409,
 } as const;
 
 export type codigo_error = keyof typeof codigos_error;

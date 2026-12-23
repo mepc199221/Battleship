@@ -1,7 +1,7 @@
 ## 1. Cuentas, proyectos y variables (manual del dueño con apoyo del agente)
 
 - [ ] 1.1 Documentar en `docs/online/SETUP.md` los pasos para crear los proyectos Supabase `qa` y `production`, el proyecto Vercel y los proyectos Sentry (agente: online-backend-dev). Criterio: un tercero puede seguirlo sin preguntas. Verificación: revisión del documento contra el esquema de variables.
-- [ ] 1.2 Crear `.env.example` con todas las variables del diseño, separadas en públicas y secretas, sin valores (agente: online-backend-dev). Criterio: cada variable tiene descripción y entorno. Verificación: script `npm run env:check` que falla si falta alguna en `.env.example`.
+- [ ] 1.2 Crear `.env.example` con todas las variables del diseño (incluidas las de Turnstile y de acceso por usuario y clave; Google OAuth queda como opcional de segunda etapa), separadas en públicas y secretas, sin valores (agente: online-backend-dev). Criterio: cada variable tiene descripción y entorno. Verificación: script `npm run env:check` que falla si falta alguna en `.env.example`.
 - [ ] 1.3 Añadir `.env*` (excepto `.env.example`) a `.gitignore` y una prueba que busque patrones de secretos en el repo (agente: online-qa-seguridad). Criterio: la búsqueda no encuentra claves reales. Verificación: prueba unitaria `tests/unit/sin_secretos.spec.ts`.
 
 ## 2. Base de datos y migraciones

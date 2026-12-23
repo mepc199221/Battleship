@@ -32,4 +32,4 @@
 ## 6. Seguridad y cierre (online-qa-seguridad)
 
 - [ ] 6.1 Intentos de falsificar resultados: insertar o actualizar `match_results` y pedir historial o ranking ajenos. Aceptación: todos rechazados o sin datos ajenos. Prueba: `tests/unit/ranking_security.spec.ts` (online-qa-seguridad).
-- [ ] 6.2 Verificar que contrato, specs y API coinciden y que las respuestas no contienen correos ni identificadores de Google. Aceptación: informe sin hallazgos abiertos de gravedad alta. Prueba: entrada en el informe de `online-qa-seguridad` (online-qa-seguridad).
+- [ ] 6.2 Verificar que contrato, specs y API coinciden y que las respuestas no contienen correos ni identificadores de proveedores de identidad. Aceptación: informe sin hallazgos abiertos de gravedad alta. Prueba: entrada en el informe de `online-qa-seguridad` (online-qa-seguridad).

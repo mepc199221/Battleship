@@ -20,7 +20,7 @@
 - [ ] 3.1 Servicio `friends.ts` con las llamadas RPC y errores en español (agente: online-frontend-dev). Criterio: mapea cada error del servidor a un mensaje claro. Verificación: pruebas unitarias con cliente simulado.
 - [ ] 3.2 Pantalla `FriendsPage` con lista, estados y solicitudes recibidas/enviadas (agente: online-frontend-dev). Criterio: accesible y usable en móvil. Verificación: prueba E2E y revisión con `/ux-review`.
 - [ ] 3.3 Formulario «Agregar amigo» por código o apodo con validación y mensajes (agente: online-frontend-dev). Criterio: cubre auto-amistad, duplicado e inexistente. Verificación: prueba E2E por escenario.
-- [ ] 3.4 Ruta `/invitar/<código>` y botón «Copiar enlace de invitación» con el flujo de login intermedio (agente: online-frontend-dev). Criterio: sin sesión inicia sesión y regresa a la invitación. Verificación: prueba E2E con el doble de auth.
+- [ ] 3.4 Ruta `/invitar/<código>` y botón «Copiar enlace de invitación» con el flujo intermedio de inicio de sesión (agente: online-frontend-dev). Criterio: sin sesión inicia sesión y regresa a la invitación. Verificación: prueba E2E con el doble de auth.
 - [ ] 3.5 Aceptar, rechazar, cancelar, eliminar y bloquear con confirmación en las acciones destructivas (agente: online-frontend-dev). Criterio: la lista se actualiza sin recargar. Verificación: prueba E2E.
 
 ## 4. QA y seguridad

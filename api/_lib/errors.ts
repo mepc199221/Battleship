@@ -19,6 +19,7 @@ export const error_messages = {
   cell_already_shot: 'Ya disparaste a esa casilla.',
   invalid_cell: 'La casilla no es válida (usa A1–J10).',
   game_not_over: 'La partida aún no terminó.',
+  not_friends: 'Solo puedes retar a amigos.',
   // Chat
   message_empty: 'El mensaje está vacío.',
   message_too_long: 'El mensaje supera los 280 caracteres.',

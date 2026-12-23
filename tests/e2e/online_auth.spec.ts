@@ -135,17 +135,12 @@ test.describe('acceso y perfil online (doble de auth)', () => {
     await expect(page.getByTestId('harness-estado')).toHaveAttribute('data-status', 'anonimo');
   });
 
-  test('perfil: cambiar el general actualiza la vista previa y se guarda', async ({ page }) => {
+  test('perfil: el general se deriva del usuario y no hay edición', async ({ page }) => {
     await open_login(page);
     await register(page, 'capitan_7');
-    const before = await page.getByTestId('profile-general').innerHTML();
-    await page.getByTestId('profile-seed-random').click();
-    await expect.poll(() => page.getByTestId('profile-general').innerHTML()).not.toBe(before);
-    await page.getByTestId('profile-seed-save').click();
-    await expect(page.getByTestId('profile-seed-msg')).toHaveText('General guardado.');
-    await page.reload();
-    await page.getByTestId('account-btn').click();
-    await expect(page.getByTestId('profile-seed-input')).not.toHaveValue('capitan_7');
+    await expect(page.getByTestId('profile-general')).toBeVisible();
+    await expect(page.getByTestId('profile-seed-input')).toHaveCount(0);
+    await expect(page.getByTestId('profile-seed-save')).toHaveCount(0);
   });
 
   test('perfil: cambiar clave valida la actual y luego se entra con la nueva', async ({ page }) => {

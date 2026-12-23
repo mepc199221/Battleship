@@ -4,10 +4,6 @@ import { use_session } from './AuthProvider';
 import { Field, FormError, FormNotice, PasswordMeter, Spinner } from './ui_parts';
 import { normalize_usuario, validate_clave } from './validation';
 
-function random_seed(): string {
-  return `general-${Math.random().toString(36).slice(2, 8)}`;
-}
-
 /** Perfil del jugador: usuario, código de amigo, general, clave, cierre de sesión y borrado de cuenta. */
 export default function ProfilePage({ on_close }: { on_close?: () => void }) {
   const session = use_session();
@@ -77,45 +73,16 @@ function IdentityPanel({ usuario, friend_code, incomplete, on_close }: { usuario
 
 function GeneralPanel({ seed }: { seed: string }) {
   const session = use_session();
-  const [draft, set_draft] = useState(seed);
-  const [saving, set_saving] = useState(false);
-  const [msg, set_msg] = useState<{ ok: boolean; text: string } | null>(null);
-  const changed = draft.trim() !== seed && draft.trim() !== '';
-
-  async function save() {
-    set_saving(true);
-    const result = await session.save_general_seed(draft);
-    set_saving(false);
-    set_msg(result.ok ? { ok: true, text: 'General guardado.' } : { ok: false, text: result.message });
-  }
-
   return (
     <div className="panel">
       <h2 className="panel-title">Mi general</h2>
-      <div className="space-y-3 p-4">
+      <div className="space-y-2 p-4">
         <div className="flex justify-center">
-          <GeneralAvatar seed={draft.trim() || seed} level={2} label={`General de ${session.usuario ?? 'jugador'}`} size={110} testid="profile-general" />
+          <GeneralAvatar seed={seed} level={2} label={`General de ${session.usuario ?? 'jugador'}`} size={110} testid="profile-general" />
         </div>
-        <Field
-          id="profile-seed"
-          testid="profile-seed-input"
-          label="Semilla del general"
-          value={draft}
-          maxLength={40}
-          onChange={(e) => {
-            set_draft(e.target.value);
-            set_msg(null);
-          }}
-        />
-        <div className="grid grid-cols-2 gap-2">
-          <button type="button" data-testid="profile-seed-random" className="btn" onClick={() => set_draft(random_seed())}>
-            Aleatorio
-          </button>
-          <button type="button" data-testid="profile-seed-save" className="btn" disabled={!changed || saving} onClick={save}>
-            {saving ? <Spinner>Guardando…</Spinner> : 'Guardar'}
-          </button>
-        </div>
-        {msg && (msg.ok ? <FormNotice message={msg.text} testid="profile-seed-msg" /> : <FormError message={msg.text} testid="profile-seed-msg" />)}
+        <p data-testid="profile-general-nota" className="text-center text-xs text-slate-400">
+          Tu general se elige según tu usuario y es el mismo para tus amigos.
+        </p>
       </div>
     </div>
   );

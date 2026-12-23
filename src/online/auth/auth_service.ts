@@ -10,8 +10,6 @@ export interface auth_service {
   delete_account(usuario: string, clave_actual: string): Promise<void>;
   /** Perfil de la sesión actual. Ruta propuesta `GET /api/profile` (aún no está en CONTRATOS.md). */
   get_profile(): Promise<player_profile>;
-  /** Guarda la semilla del general. Ruta propuesta `POST /api/profile/general` (aún no está en CONTRATOS.md). */
-  save_general_seed(general_seed: string): Promise<player_profile>;
 }
 
 export function create_auth_service(transport?: http_transport): auth_service {
@@ -38,13 +36,12 @@ export function create_auth_service(transport?: http_transport): auth_service {
         return await get<player_profile>('/api/profile');
       } catch (error) {
         // `GET /api/profile` no existe en el backend real (CONTRATOS.md): el perfil sale de la tarjeta de amistades
-        // (`GET /api/friends` → my_nickname, my_code). La semilla del general vive en `public_profiles`; hasta leerla se usa el usuario.
+        // (`GET /api/friends` → my_nickname, my_code). El general se deriva del usuario (no hay `POST /api/profile/general`).
         if (!(error instanceof api_error) || (error.status !== 404 && error.status !== 405)) throw error;
         const card = await get<{ my_code: string; my_nickname: string }>('/api/friends');
         return { usuario: card.my_nickname, friend_code: card.my_code, general_seed: card.my_nickname, gmail_enmascarado: null };
       }
     },
-    save_general_seed: (general_seed) => post('/api/profile/general', { general_seed }),
   };
 }
 

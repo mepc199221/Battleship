@@ -50,3 +50,6 @@ Cliente React (Vercel) · Supabase (Postgres + Auth por usuario y clave + Realti
 ## Realtime
 - Presencia: canal `presence:global`, carga `{ user_id, status: 'online'|'in_game'|'away' }`.
 - Sala: canal `room:<code>`; eventos `player_joined`, `player_ready`, `battle_started`, `shot_resolved`, `turn_changed`, `game_over`, `chat`.
+
+## Convención de nombres de agentes
+`<área>-BS-<rol>`: **BS** = Battleship (Batalla Naval). Rol `dev` para quienes escriben código y `tester-qa` para quienes prueban. Agentes: `online-backend-BS-dev`, `online-frontend-BS-dev`, `online-e2e-BS-tester-qa`, `online-seguridad-BS-tester-qa` (los `tester-qa` están inactivos por ahora).

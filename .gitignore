@@ -29,3 +29,6 @@ android/capacitor-cordova-android-plugins/
 .vercel
 supabase/.temp
 supabase/.branches
+
+# Árboles de trabajo temporales de los agentes
+.claude/worktrees/

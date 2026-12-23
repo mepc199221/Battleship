@@ -1,5 +1,5 @@
 ---
-name: online-frontend-dev
+name: online-frontend-BS-dev
 description: "Frontend del modo online: login con Google, perfil, amigos, lobby, sala, chat y ranking con React y Tailwind, reutilizando tableros, 3D y generales."
 tools: Read, Glob, Grep, Write, Edit, Bash
 model: inherit

@@ -66,3 +66,17 @@ Pasos manuales del dueño; el código ya está en `api/auth/*` y `api/account.ts
 ## Límites gratuitos a vigilar
 
 Supabase (plan gratuito): base de 500 MB, 200 conexiones Realtime simultáneas, pausa por inactividad de 7 días. Vercel (Hobby): funciones de hasta 10 s en este proyecto, sin WebSockets propios y sin cron frecuente (por eso la expiración de salas usará `pg_cron` de Supabase). Sentry gratuito: cuota mensual de eventos; la muestra de trazas es del 20 %.
+
+
+## 7. Estado real del proyecto Supabase `battleship` (2026-12-23)
+
+Hecho con la CLI (`supabase link` + `db push --remote`) y la API de gestión, sin pasar claves por el chat:
+
+- Proyecto `battleship` (región us-west-2). Supabase lo etiqueta «production»; se usa por ahora como único entorno (QA). Cuando exista el proyecto de producción real, repetir estos pasos allí.
+- Migraciones 0001 a 0007 aplicadas; 9 tablas con RLS; `pg_cron` activo con la tarea `expire_rooms` cada minuto; políticas de presencia en `realtime.messages`.
+- Autenticación: alta pública desactivada, confirmación de correo desactivada, clave mínima de 8, usuarios anónimos desactivados.
+- Prototipo del dominio técnico: `jugadores.interno` **aceptado** por Supabase (createUser y signInWithPassword).
+- Verificado: la clave pública (anon) no puede leer ni escribir ninguna tabla protegida.
+- Secretos: solo en `.env` local (ignorado por git). Rotar la contraseña de la base de datos y revocar el token de acceso personal al terminar la configuración.
+
+Pendiente en el panel: activar «Private channels only» en Realtime (Project Settings → Realtime), Turnstile (CAPTCHA) en Authentication → Attack Protection cuando exista la cuenta de Cloudflare, y las variables en Vercel.

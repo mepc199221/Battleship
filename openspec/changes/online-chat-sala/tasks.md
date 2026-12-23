@@ -1,17 +1,17 @@
 ## 1. Datos y seguridad (online-backend-BS-dev)
 
-- [ ] 1.1 Migración `room_messages` con RLS: `SELECT` solo para anfitrión e invitado, sin `INSERT`/`UPDATE`/`DELETE` para clientes. Aceptación: un usuario ajeno no obtiene filas y un `INSERT` directo del cliente falla. Prueba: unitaria SQL/API en `tests/unit/chat_rls.spec.ts` (agente: online-backend-BS-dev).
-- [ ] 1.2 Migración `chat_reports` con unicidad `(message_id, reporter_id)` y sin lectura para clientes. Aceptación: un segundo reporte del mismo mensaje no duplica la fila. Prueba: `tests/unit/chat_reports.spec.ts` (online-backend-BS-dev).
+- [x] 1.1 Migración `room_messages` con RLS: `SELECT` solo para anfitrión e invitado, sin `INSERT`/`UPDATE`/`DELETE` para clientes. Aceptación: un usuario ajeno no obtiene filas y un `INSERT` directo del cliente falla. Prueba: unitaria SQL/API en `tests/unit/chat_rls.spec.ts` (agente: online-backend-BS-dev). ✅ Verificado: `npx playwright test tests/online/chat_api.spec.ts` (11 pruebas verdes, PGlite). Prueba real en `tests/online/chat_api.spec.ts` (no `chat_rls.spec.ts`).
+- [x] 1.2 Migración `chat_reports` con unicidad `(message_id, reporter_id)` y sin lectura para clientes. Aceptación: un segundo reporte del mismo mensaje no duplica la fila. Prueba: `tests/unit/chat_reports.spec.ts` (online-backend-BS-dev). ✅ Verificado: `npx playwright test tests/online/chat_api.spec.ts` (11 pruebas verdes, PGlite).
 - [x] 1.3 Módulo del filtro de insultos con normalización y palabra completa. Aceptación: enmascara variantes con acentos/mayúsculas y no altera palabras legítimas. Prueba: `tests/unit/chat_filter.spec.ts` (online-backend-BS-dev). ✅ `api/_lib/chat/filter.ts`; prueba en `tests/unit/online_chat.spec.ts` (nombre real del archivo).
 
 ## 2. API del chat (online-backend-BS-dev)
 
-- [ ] 2.1 `POST /api/rooms/chat`: valida JWT, participación (`not_in_room`), longitud 1–280 (`message_empty`, `message_too_long`), filtro y guarda. Aceptación: respuestas y códigos de error según la spec. Prueba: `tests/unit/chat_api.spec.ts` (online-backend-BS-dev). ⏳ lógica pura: `prepare_chat_message` (`not_in_room`, `message_empty`, `message_too_long`, filtro); falta endpoint y JWT.
+- [x] 2.1 `POST /api/rooms/chat`: valida JWT, participación (`not_in_room`), longitud 1–280 (`message_empty`, `message_too_long`), filtro y guarda. Aceptación: respuestas y códigos de error según la spec. Prueba: `tests/unit/chat_api.spec.ts` (online-backend-BS-dev). ✅ Verificado: `npx playwright test tests/online/chat_api.spec.ts` (11 pruebas verdes, PGlite).
 - [x] 2.2 Límite de frecuencia 1/s y 20/min por jugador en la sala (`rate_limited` con segundos de espera). Aceptación: el segundo mensaje en menos de 1 s y el vigesimoprimero en 60 s se rechazan; se recupera al pasar el tiempo. Prueba: `tests/unit/chat_rate_limit.spec.ts` con reloj simulado (online-backend-BS-dev). ✅ `api/_lib/chat/rate_limit.ts`; reloj simulado en `tests/unit/online_chat.spec.ts`. El endpoint solo debe pasarle las marcas de tiempo guardadas.
-- [ ] 2.3 Emitir el evento `chat` por el canal `room:<code>` tras guardar. Aceptación: el otro participante recibe el mensaje filtrado. Prueba: E2E de la tarea 5.1 (online-backend-BS-dev).
-- [ ] 2.4 `POST /api/rooms/chat/report` (`cannot_report_self`, duplicados ignorados). Aceptación: según los escenarios de reporte. Prueba: `tests/unit/chat_reports.spec.ts` (online-backend-BS-dev). ⏳ lógica pura: `prepare_report` en `api/_lib/chat/reports.ts`; falta endpoint y tabla.
-- [ ] 2.5 Endpoint o consulta del historial: últimos 50 mensajes al entrar o reconectar. Aceptación: devuelve máximo 50 en orden cronológico solo a participantes. Prueba: `tests/unit/chat_api.spec.ts` (online-backend-BS-dev). ⏳ lógica pura: `select_history` (50, cronológico, solo participantes); falta consulta/endpoint.
-- [ ] 2.6 Actualizar `docs/online/CONTRATOS.md` con los endpoints nuevos y la tabla `chat_reports`. Aceptación: el contrato coincide con la implementación. Prueba: revisión de la tarea 6.2 (online-backend-BS-dev).
+- [x] 2.3 Emitir el evento `chat` por el canal `room:<code>` tras guardar. Aceptación: el otro participante recibe el mensaje filtrado. Prueba: E2E de la tarea 5.1 (online-backend-BS-dev). ✅ Verificado: `npx playwright test tests/online/chat_api.spec.ts` (11 pruebas verdes, PGlite). Evento verificado con el emisor doble; Realtime real sin probar.
+- [x] 2.4 `POST /api/rooms/chat/report` (`cannot_report_self`, duplicados ignorados). Aceptación: según los escenarios de reporte. Prueba: `tests/unit/chat_reports.spec.ts` (online-backend-BS-dev). ✅ Verificado: `npx playwright test tests/online/chat_api.spec.ts` (11 pruebas verdes, PGlite).
+- [x] 2.5 Endpoint o consulta del historial: últimos 50 mensajes al entrar o reconectar. Aceptación: devuelve máximo 50 en orden cronológico solo a participantes. Prueba: `tests/unit/chat_api.spec.ts` (online-backend-BS-dev). ✅ Verificado: `npx playwright test tests/online/chat_api.spec.ts` (11 pruebas verdes, PGlite).
+- [x] 2.6 Actualizar `docs/online/CONTRATOS.md` con los endpoints nuevos y la tabla `chat_reports`. Aceptación: el contrato coincide con la implementación. Prueba: revisión de la tarea 6.2 (online-backend-BS-dev). ✅ Sección «Chat y ranking» de `CONTRATOS.md`.
 
 ## 3. Interfaz (online-frontend-BS-dev)
 
@@ -24,7 +24,7 @@
 
 ## 4. Privacidad y observabilidad (online-backend-BS-dev)
 
-- [ ] 4.1 Filtro `beforeSend` de Sentry que elimina el cuerpo de `/api/rooms/chat`, y sin registrar el texto en los registros. Aceptación: un error simulado no contiene el mensaje. Prueba: `tests/unit/chat_privacy.spec.ts` (online-backend-BS-dev). ⏳ lógica pura: `scrub_chat_event` en `api/_lib/chat/privacy.ts`; falta conectarlo al `beforeSend` de Sentry.
+- [x] 4.1 Filtro `beforeSend` de Sentry que elimina el cuerpo de `/api/rooms/chat`, y sin registrar el texto en los registros. Aceptación: un error simulado no contiene el mensaje. Prueba: `tests/unit/chat_privacy.spec.ts` (online-backend-BS-dev). ✅ `scrub_chat_event` conectado al `beforeSend` en `api/_lib/sentry.ts`; la lógica ya estaba probada en `tests/unit/online_chat.spec.ts`; la conexión con Sentry real no se probó (sin DSN).
 
 ## 5. Pruebas E2E con dos navegadores (online-e2e-BS-tester-qa)
 

@@ -20,7 +20,7 @@
 
 - [x] 4.1 Pantalla de ranking con tabla de amigos, fila propia resaltada, estados de carga, vacío («agrega amigos») y error con reintento; `data-testid` `ranking-screen`, `ranking-row`. Aceptación: muestra victorias, derrotas y precisión con un decimal. Prueba: E2E 5.1 (online-frontend-BS-dev). _Nota: verificado con API simulada en `tests/e2e/online_amigos.spec.ts`; las E2E 5.x con dos navegadores siguen pendientes._
 - [x] 4.2 Pantalla de historial con paginación («Cargar más»), mensaje «Aún no hay partidas online» y botón de exportar a bitácora. Aceptación: lista solo partidas propias. Prueba: E2E 5.2 (online-frontend-BS-dev). _Nota: verificado con API simulada en `tests/e2e/online_amigos.spec.ts`; las E2E 5.x con dos navegadores siguen pendientes._
-- [ ] 4.3 Accesos desde el menú principal y el final de la partida a ranking e historial. Aceptación: navegación de ida y vuelta sin perder la sesión. Prueba: E2E 5.2 (online-frontend-BS-dev). _Nota: pendiente, requiere editar App.tsx (ver `src/online/README.md`)._
+- [x] 4.3 Accesos desde el menú principal y el final de la partida a ranking e historial. Aceptación: navegación de ida y vuelta sin perder la sesión. Prueba: E2E 5.2 (online-frontend-BS-dev). _Nota: menú (`online-menu-ranking`) y botón «Ver ranking» (`room-view-ranking`) del fin de partida online, verificados en `tests/e2e/online_integracion.spec.ts`._
 - [x] 4.4 Diseño móvil de ambas pantallas (390 px sin desborde). Aceptación: sin scroll horizontal. Prueba: E2E 5.3 (online-frontend-BS-dev). _Nota: verificado con API simulada en `tests/e2e/online_amigos.spec.ts`; las E2E 5.x con dos navegadores siguen pendientes._
 
 ## 5. Pruebas E2E con dos navegadores (online-e2e-BS-tester-qa)

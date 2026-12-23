@@ -15,7 +15,7 @@ import { AuthProvider, AccountButton, AuthGate, ProfilePage } from './online/aut
 
 ## Pendientes de contrato (el backend debe confirmarlos)
 1. `GET /api/profile` → `{ usuario, friend_code, general_seed }` (no está en CONTRATOS.md; hoy el perfil se leería con Supabase directo). Si falla, la UI muestra datos mínimos y un aviso.
-2. `POST /api/profile/general` `{ general_seed }` → perfil actualizado (el contrato dice que `update` de `general_seed` es por RLS; si se hace directo con Supabase, cambiar solo `save_general_seed` en `auth_service.ts`).
+2. ~~`POST /api/profile/general`~~: NO existe y no se creará. El general se deriva del nombre de usuario (semilla = usuario) y la UI no permite cambiarlo.
 3. `src/online/http.ts` descarta `reintentar_en` del cuerpo 429: la UI lo toma de `rate_limit_error.retry_in` (doble) o de un número seguido de «s» en el mensaje. Conviene que `api_error` conserve `reintentar_en`.
 4. Códigos de error asumidos: `credenciales_invalidas`, `usuario_en_uso`, `antibot_invalido`, `clave_actual_incorrecta`, `usuario_invalido`, `clave_invalida`.
 5. Turnstile: `AuthProvider` acepta la prop `turnstile_token` (hoy `'pendiente'`); falta montar el widget con `VITE_TURNSTILE_SITE_KEY`.

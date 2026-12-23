@@ -11,7 +11,7 @@ context: |
 rules:
   tasks:
     - Tareas de máximo 2 horas, cada una con su criterio de aceptación y la prueba que lo verifica.
-    - Marcar qué agente las ejecuta (online-backend-dev, online-frontend-dev, online-qa-e2e, online-qa-seguridad).
+    - Marcar qué agente las ejecuta (online-backend-BS-dev, online-frontend-BS-dev, online-e2e-BS-tester-qa, online-seguridad-BS-tester-qa).
   proposal:
     - Incluir una sección «Fuera de alcance» y el impacto en seguridad y privacidad.
 

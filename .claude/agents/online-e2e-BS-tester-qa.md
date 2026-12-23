@@ -1,5 +1,5 @@
 ---
-name: online-qa-e2e
+name: online-e2e-BS-tester-qa
 description: "QA del modo online: pruebas Playwright con dos navegadores, desconexión, reconexión, tiempos de turno y regresión de la suite existente."
 tools: Read, Glob, Grep, Write, Edit, Bash
 model: inherit
@@ -15,3 +15,5 @@ Reglas:
 - La suite completa debe seguir en verde; si falla, informa antes de seguir.
 - Informa con evidencia: comando, pruebas pasadas/falladas y causa de cada fallo. No marques como hecho lo que no corriste.
 - No toques código de producto salvo `data-testid`; los defectos se reportan al agente dueño.
+
+> Estado: **inactivo por ahora**. Solo se activan los agentes `*-BS-dev`; los `*-BS-tester-qa` se activarán cuando el dueño lo indique.

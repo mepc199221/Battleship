@@ -1,0 +1,47 @@
+schema: spec-driven
+
+context: |
+  Proyecto: Batalla Naval · Centro de mando (React + TypeScript + Vite + Tailwind, motor puro en src/engine/).
+  Rama de trabajo: main-online (QA); main es producción. Cambios por rama online/<tema> con PR a main-online.
+  Modo online: Supabase (Postgres, Auth Google, Realtime) + funciones serverless en api/ (Vercel) + Sentry.
+  Contratos de datos y API: docs/online/CONTRATOS.md (fuente de verdad; las specs deben respetarlo).
+  Idioma de la documentación y de la interfaz: español. Código en snake_case.
+  Pruebas: Playwright (E2E y unitarias, suite actual de 255 pruebas que debe seguir en verde).
+  El servidor es la autoridad del juego; el tablero del rival nunca llega al cliente.
+rules:
+  tasks:
+    - Tareas de máximo 2 horas, cada una con su criterio de aceptación y la prueba que lo verifica.
+    - Marcar qué agente las ejecuta (online-backend-dev, online-frontend-dev, online-qa-e2e, online-qa-seguridad).
+  proposal:
+    - Incluir una sección «Fuera de alcance» y el impacto en seguridad y privacidad.
+
+# Project context (optional)
+# This is shown to AI when creating artifacts.
+# Add your tech stack, conventions, style guides, domain knowledge, etc.
+# Example:
+#   context: |
+#     Tech stack: TypeScript, React, Node.js
+#     We use conventional commits
+#     Domain: e-commerce platform
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always include a "Non-goals" section
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing

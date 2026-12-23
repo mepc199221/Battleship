@@ -95,6 +95,7 @@ function Signed({ view, set_view, leave }: { view: view; set_view: (v: view) => 
   const [challenges, set_challenges] = useState<sim_challenge[]>([]);
   const [notice, set_notice] = useState<string | null>(null);
   const [challenging, set_challenging] = useState(false);
+  const [in_room, set_in_room] = useState(false);
   const me = session.usuario ?? 'usted';
 
   const client = useMemo(
@@ -133,7 +134,7 @@ function Signed({ view, set_view, leave }: { view: view; set_view: (v: view) => 
       tracker.stop();
     };
   }, [tracker]);
-  useEffect(() => tracker.set_in_game(view.name === 'rooms' && view.code !== null), [tracker, view]);
+  useEffect(() => tracker.set_in_game(view.name === 'rooms' && in_room), [tracker, view.name, in_room]);
 
   useEffect(() => {
     void load_directory();
@@ -146,7 +147,11 @@ function Signed({ view, set_view, leave }: { view: view; set_view: (v: view) => 
   }, [runtime, token]);
 
   const open_room = (code: string | null) => {
-    if (code) set_challenges((list) => list.filter((c) => c.code !== code));
+    if (code) {
+      set_challenges((list) => list.filter((c) => c.code !== code));
+      push_route({ kind: 'room', code }); // RoomsScreen solo avisa de los cambios internos de sala
+      set_in_room(true);
+    }
     set_view({ name: 'rooms', code, nonce: Date.now() });
   };
 
@@ -200,7 +205,7 @@ function Signed({ view, set_view, leave }: { view: view; set_view: (v: view) => 
           initial_code={view.code}
           on_navigate={(code) => {
             push_route(code ? { kind: 'room', code } : null);
-            set_view({ name: 'rooms', code: code ?? null, nonce: view.nonce });
+            set_in_room(code !== null);
           }}
           on_exit={back}
         />

@@ -79,4 +79,6 @@ Hecho con la CLI (`supabase link` + `db push --remote`) y la API de gestión, si
 - Verificado: la clave pública (anon) no puede leer ni escribir ninguna tabla protegida.
 - Secretos: solo en `.env` local (ignorado por git). Rotar la contraseña de la base de datos y revocar el token de acceso personal al terminar la configuración.
 
-Pendiente en el panel: activar «Private channels only» en Realtime (Project Settings → Realtime), Turnstile (CAPTCHA) en Authentication → Attack Protection cuando exista la cuenta de Cloudflare, y las variables en Vercel.
+Realtime (configurado por API): `private_only=true` y `presence_enabled=true`. Límites reales del plan actual: 200 usuarios concurrentes, 20 eventos de presencia por segundo y 100 canales por cliente (con un canal por amigo, conviene limitar la lista a ~50 amigos).
+
+Pendiente en el panel: Turnstile (CAPTCHA) en Authentication → Attack Protection cuando exista la cuenta de Cloudflare, y las variables en Vercel.

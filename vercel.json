@@ -4,6 +4,7 @@
   "installCommand": "npm ci",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "rewrites": [{ "source": "/api/friends", "destination": "/api/friends/list" }],
   "functions": {
     "api/**/*.ts": { "maxDuration": 10 }
   },

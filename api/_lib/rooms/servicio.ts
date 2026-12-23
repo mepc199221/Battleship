@@ -39,11 +39,13 @@ export interface dependencias_salas {
 
 const max_intentos = 4;
 
-function a_api_error(e: api_error): ApiError {
-  return new ApiError(e.code, e.message);
+export function a_api_error(e: api_error): ApiError {
+  const error = new ApiError(e.code, e.message);
+  if (e.retry_after_s !== undefined) error.retry_after_s = e.retry_after_s;
+  return error;
 }
 
-function objeto(body: unknown): Record<string, unknown> {
+export function objeto(body: unknown): Record<string, unknown> {
   if (typeof body === 'string') {
     try {
       const v: unknown = JSON.parse(body);
@@ -55,9 +57,9 @@ function objeto(body: unknown): Record<string, unknown> {
   return body && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>) : {};
 }
 
-const un_valor = (v: string | string[] | undefined): unknown => (Array.isArray(v) ? v[0] : v);
+export const un_valor = (v: string | string[] | undefined): unknown => (Array.isArray(v) ? v[0] : v);
 
-function codigo_de(valor: unknown): string {
+export function codigo_de(valor: unknown): string {
   if (typeof valor !== 'string') throw new ApiError('invalid_request', 'Falta el código de sala.');
   const code = normalize_room_code(valor);
   if (!is_valid_room_code(code)) throw new ApiError('room_not_found', 'La sala no existe.');

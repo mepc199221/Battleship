@@ -30,12 +30,23 @@ export const codigos_error = {
   game_not_over: 409,
   not_friends: 403,
   conflict: 409,
+  // Chat (online-chat-sala)
+  message_empty: 400,
+  message_too_long: 400,
+  rate_limited: 429,
+  cannot_report_self: 400,
+  message_not_found: 404,
+  invalid_reason: 400,
+  // Ranking e historial (online-ranking-simple)
+  not_in_match: 403,
+  invalid_cursor: 400,
+  not_found: 404,
 } as const;
 
 export type codigo_error = keyof typeof codigos_error;
 
 export interface cuerpo_error {
-  error: { code: string; message: string; reintentar_en?: number };
+  error: { code: string; message: string; reintentar_en?: number; retry_after_s?: number };
 }
 
 export class ApiError extends Error {
@@ -43,6 +54,8 @@ export class ApiError extends Error {
   readonly estado: number;
   /** Segundos de espera (solo en `demasiados_intentos`). */
   readonly reintentar_en?: number;
+  /** Segundos de espera (solo en `rate_limited` del chat). */
+  retry_after_s?: number;
 
   constructor(code: string, message: string, estado?: number, reintentar_en?: number) {
     super(message);
@@ -56,5 +69,6 @@ export class ApiError extends Error {
 export function serializar_error(error: ApiError): cuerpo_error {
   const cuerpo: cuerpo_error = { error: { code: error.code, message: error.message } };
   if (error.reintentar_en !== undefined) cuerpo.error.reintentar_en = error.reintentar_en;
+  if (error.retry_after_s !== undefined) cuerpo.error.retry_after_s = error.retry_after_s;
   return cuerpo;
 }

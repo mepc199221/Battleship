@@ -8,7 +8,6 @@ export interface ranking_row {
   losses: number;
   /** Porcentaje 0-100 (impactos entre disparos). */
   accuracy: number;
-  /** Fila propia; si falta, se deduce con `my_user_id`. */
   is_self?: boolean;
 }
 
@@ -17,11 +16,15 @@ export interface ranking_response {
 }
 
 export interface match_item {
+  /** Id de la partida = id de la sala (el que recibe la exportación). */
   id: string;
+  opponent_id: string;
   opponent_nickname: string;
   result: 'win' | 'loss';
   shots: number;
   hits: number;
+  /** Porcentaje 0-100 con un decimal. */
+  accuracy: number;
   finished_at: string;
 }
 

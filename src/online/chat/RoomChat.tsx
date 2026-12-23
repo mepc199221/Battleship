@@ -73,7 +73,7 @@ export default function RoomChat({ code, me_id, client, events, opponent_name, d
       if (event.type === 'chat') {
         set_messages((current) => merge_messages(current, [event.message]));
         set_load('ready');
-      } else if (event.type === 'resync' && offline) {
+      } else if (event.type === 'resync') {
         void load_history();
       }
     });
@@ -81,9 +81,7 @@ export default function RoomChat({ code, me_id, client, events, opponent_name, d
       alive.current = false;
       unsubscribe();
     };
-    // `offline` solo decide si un resync recarga el historial.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [code, events, client, load_history, offline]);
+  }, [code, events, client, load_history]);
 
   useEffect(() => {
     const el = list_ref.current;

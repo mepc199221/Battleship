@@ -6,7 +6,6 @@
  */
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import '@fontsource/share-tech-mono/400.css';
 import '../../index.css';
 import { set_access_token } from '../http';
 import { create_chat_client } from '../chat/chat_client';

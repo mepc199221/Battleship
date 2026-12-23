@@ -5,16 +5,12 @@ import { aplicar_migraciones, como, crear_base, comprobar_rls_activo, error_de }
 const ana = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const beto = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const caro = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+const codigo_jug = (i: number) => `JUGA${'ABCDEFGHJKLMNPQRSTUVW'[i]}222`;
 const sin_perfil = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 const quien = (id: string) => ({ rol: 'authenticated' as const, user_id: id });
 
-/**
- * `profiles` la crea la migración 0002 (otro cambio). Aquí solo hay un stub MÍNIMO para el arnés,
- * y una simulación de `realtime.messages` / `realtime.topic()` (solo existen en Supabase real).
- */
+/** `profiles` y su trigger vienen de la migración 0002 real; `realtime.messages` solo existe en Supabase, se simula. */
 const stub = `
-create table public.profiles (id uuid primary key references auth.users(id), nickname text unique, friend_code text unique, general_seed text);
-alter table public.profiles enable row level security;
 create schema realtime;
 create function realtime.topic() returns text language sql stable as $$ select current_setting('realtime.topic', true) $$;
 create table realtime.messages (id serial primary key, extension text not null, payload text);
@@ -24,15 +20,19 @@ grant select, insert on realtime.messages to authenticated, anon;
 grant usage on all sequences in schema realtime to authenticated, anon;
 `;
 
+async function crear_usuario(db: PGlite, id: string, apodo: string, codigo: string) {
+  // El perfil lo crea el trigger de 0002; se fija el código para poder usarlo en las pruebas.
+  await db.query(`insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3::jsonb)`, [id, `${apodo}@jugadores.interno`, JSON.stringify({ usuario: apodo })]);
+  await db.query(`update public.profiles set friend_code = $2 where id = $1`, [id, codigo]);
+}
+
 async function crear(): Promise<PGlite> {
   const db = await crear_base({ migrar: false });
   await db.exec(stub);
   await aplicar_migraciones(db);
-  for (const [id, apodo, codigo] of [[ana, 'Ana', 'ANA111'], [beto, 'Beto', 'BETO22'], [caro, 'Caro', 'CARO33']]) {
-    await db.exec(`insert into auth.users(id) values ('${id}')`);
-    await db.exec(`insert into public.profiles values ('${id}', '${apodo}', '${codigo}', 'seed-${apodo}')`);
-  }
-  await db.exec(`insert into auth.users(id) values ('${sin_perfil}')`);
+  for (const [id, apodo, codigo] of [[ana, 'ana', 'ANA22222'], [beto, 'beto', 'BETA2222'], [caro, 'caro', 'CARA2222']]) await crear_usuario(db, id, apodo, codigo);
+  await crear_usuario(db, sin_perfil, 'sinperfil', 'SNPR2222');
+  await db.exec(`delete from public.profiles where id = '${sin_perfil}'`);
   return db;
 }
 
@@ -68,7 +68,7 @@ test.describe('0004_amistades (PGlite)', () => {
 
   test('RLS: un tercero no ve filas, el cliente no escribe directo y anon no puede nada', async () => {
     const db = await crear();
-    await ser_amigos(db, ana, beto, 'BETO22');
+    await ser_amigos(db, ana, beto, 'BETA2222');
     expect(await como(db, quien(ana), 'select * from public.friendships')).toHaveLength(1);
     expect(await como(db, quien(beto), 'select * from public.friendships')).toHaveLength(1);
     expect(await como(db, quien(caro), 'select * from public.friendships')).toHaveLength(0);
@@ -85,21 +85,21 @@ test.describe('0004_amistades (PGlite)', () => {
 
   test('RPC: anon no puede ejecutarlas', async () => {
     const db = await crear();
-    expect(await error_de(() => como(db, { rol: 'anon' }, `select public.send_friend_request('BETO22')`))).toMatch(/permission denied/);
+    expect(await error_de(() => como(db, { rol: 'anon' }, `select public.send_friend_request('BETA2222')`))).toMatch(/permission denied/);
     expect(await error_de(() => como(db, quien(ana), `select public.are_friends('${ana}','${beto}')`))).toMatch(/permission denied/);
-    expect(await error_de(() => como(db, quien(ana), `select public.resolve_player('${ana}','BETO22')`))).toMatch(/permission denied/);
+    expect(await error_de(() => como(db, quien(ana), `select public.resolve_player('${ana}','BETA2222')`))).toMatch(/permission denied/);
     await db.close();
   });
 
   test('solicitud por código, por apodo (sin distinguir mayúsculas) y aceptación', async () => {
     const db = await crear();
-    const r1 = await enviar(db, ana, 'beto22');
+    const r1 = await enviar(db, ana, 'beta2222');
     expect(r1[0].r.status).toBe('pending');
     const lista_beto = await como<any>(db, quien(beto), 'select * from public.list_friendships()');
-    expect(lista_beto).toMatchObject([{ direction: 'incoming', nickname: 'Ana', user_id: ana }]);
+    expect(lista_beto).toMatchObject([{ direction: 'incoming', nickname: 'ana', user_id: ana }]);
     await rpc(db, beto, 'public.respond_friend_request($1::uuid, true)', [r1[0].r.friendship_id]);
     expect(await estado(db)).toEqual(['accepted']);
-    expect((await como<any>(db, quien(ana), 'select * from public.list_friendships()'))[0]).toMatchObject({ direction: 'friend', nickname: 'Beto' });
+    expect((await como<any>(db, quien(ana), 'select * from public.list_friendships()'))[0]).toMatchObject({ direction: 'friend', nickname: 'beto' });
 
     await db.exec(`delete from public.friendships`);
     const r2 = await enviar(db, ana, '  caro ');
@@ -109,22 +109,22 @@ test.describe('0004_amistades (PGlite)', () => {
 
   test('errores: a uno mismo, inexistente, duplicada, ya amigos y sin perfil', async () => {
     const db = await crear();
-    expect(await error_de(() => enviar(db, ana, 'ANA111'))).toMatch(/self_request/);
+    expect(await error_de(() => enviar(db, ana, 'ANA22222'))).toMatch(/self_request/);
     expect(await error_de(() => enviar(db, ana, 'NOEXISTE'))).toMatch(/not_found/);
     expect(await error_de(() => enviar(db, ana, "'; drop table x; --"))).toMatch(/not_found/);
-    expect(await error_de(() => enviar(db, sin_perfil, 'BETO22'))).toMatch(/profile_required/);
-    await enviar(db, ana, 'BETO22');
-    expect(await error_de(() => enviar(db, ana, 'BETO22'))).toMatch(/already_pending/);
+    expect(await error_de(() => enviar(db, sin_perfil, 'BETA2222'))).toMatch(/profile_required/);
+    await enviar(db, ana, 'BETA2222');
+    expect(await error_de(() => enviar(db, ana, 'BETA2222'))).toMatch(/already_pending/);
     await db.exec(`update public.friendships set status = 'accepted'`);
-    expect(await error_de(() => enviar(db, ana, 'BETO22'))).toMatch(/already_friends/);
-    expect(await error_de(() => enviar(db, beto, 'ANA111'))).toMatch(/already_friends/);
+    expect(await error_de(() => enviar(db, ana, 'BETA2222'))).toMatch(/already_friends/);
+    expect(await error_de(() => enviar(db, beto, 'ANA22222'))).toMatch(/already_friends/);
     expect(await filas(db)).toBe(1);
     await db.close();
   });
 
   test('responder: solo el destinatario acepta o rechaza; solo el remitente cancela', async () => {
     const db = await crear();
-    const id = (await enviar(db, ana, 'BETO22'))[0].r.friendship_id;
+    const id = (await enviar(db, ana, 'BETA2222'))[0].r.friendship_id;
     // Intrusa, remitente y rol equivocado: mismo error, nada cambia.
     expect(await error_de(() => rpc(db, caro, 'public.respond_friend_request($1::uuid, true)', [id]))).toMatch(/request_not_found/);
     expect(await error_de(() => rpc(db, ana, 'public.respond_friend_request($1::uuid, true)', [id]))).toMatch(/request_not_found/);
@@ -136,11 +136,11 @@ test.describe('0004_amistades (PGlite)', () => {
     expect(await filas(db)).toBe(0);
     expect(await como(db, quien(ana), 'select * from public.list_friendships()')).toHaveLength(0);
     // Cancelar.
-    const id2 = (await enviar(db, ana, 'BETO22'))[0].r.friendship_id;
+    const id2 = (await enviar(db, ana, 'BETA2222'))[0].r.friendship_id;
     await rpc(db, ana, 'public.cancel_friend_request($1::uuid)', [id2]);
     expect(await filas(db)).toBe(0);
     // Una solicitud ya aceptada no se puede "cancelar" ni volver a responder.
-    const id3 = (await enviar(db, ana, 'BETO22'))[0].r.friendship_id;
+    const id3 = (await enviar(db, ana, 'BETA2222'))[0].r.friendship_id;
     await rpc(db, beto, 'public.respond_friend_request($1::uuid, true)', [id3]);
     expect(await error_de(() => rpc(db, ana, 'public.cancel_friend_request($1::uuid)', [id3]))).toMatch(/request_not_found/);
     expect(await estado(db)).toEqual(['accepted']);
@@ -151,20 +151,19 @@ test.describe('0004_amistades (PGlite)', () => {
     const db = await crear();
     for (let i = 0; i < 21; i++) {
       const id = `eeeeeeee-eeee-4eee-8eee-${String(i).padStart(12, '0')}`;
-      await db.exec(`insert into auth.users(id) values ('${id}')`);
-      await db.exec(`insert into public.profiles values ('${id}', 'Jug${i}', 'JUG${i}', 's')`);
+      await crear_usuario(db, id, `jug${i}`, codigo_jug(i));
     }
-    for (let i = 0; i < 20; i++) await enviar(db, ana, `JUG${i}`);
-    expect(await error_de(() => enviar(db, ana, 'JUG20'))).toMatch(/too_many_pending/);
+    for (let i = 0; i < 20; i++) await enviar(db, ana, codigo_jug(i));
+    expect(await error_de(() => enviar(db, ana, codigo_jug(20)))).toMatch(/too_many_pending/);
     // Las recibidas no cuentan: otra persona sí puede invitar a Ana.
-    expect((await enviar(db, beto, 'ANA111'))[0].r.status).toBe('pending');
+    expect((await enviar(db, beto, 'ANA22222'))[0].r.status).toBe('pending');
     await db.close();
   });
 
   test('solicitudes cruzadas se resuelven como aceptación y nunca quedan dos filas', async () => {
     const db = await crear();
-    await enviar(db, ana, 'BETO22');
-    const r = await enviar(db, beto, 'ANA111');
+    await enviar(db, ana, 'BETA2222');
+    const r = await enviar(db, beto, 'ANA22222');
     expect(r[0].r.status).toBe('accepted');
     expect(await filas(db)).toBe(1);
     expect(await estado(db)).toEqual(['accepted']);
@@ -173,11 +172,11 @@ test.describe('0004_amistades (PGlite)', () => {
 
   test('eliminar amigo: cualquiera de los dos; no se puede eliminar a un no amigo', async () => {
     const db = await crear();
-    await ser_amigos(db, ana, beto, 'BETO22');
+    await ser_amigos(db, ana, beto, 'BETA2222');
     expect(await error_de(() => rpc(db, caro, `public.remove_friend('${ana}'::uuid)`))).toMatch(/friendship_not_found/);
     await rpc(db, beto, `public.remove_friend('${ana}'::uuid)`);
     expect(await filas(db)).toBe(0);
-    await ser_amigos(db, ana, beto, 'BETO22');
+    await ser_amigos(db, ana, beto, 'BETA2222');
     await rpc(db, ana, `public.remove_friend('${beto}'::uuid)`);
     expect(await filas(db)).toBe(0);
     await db.close();
@@ -185,24 +184,24 @@ test.describe('0004_amistades (PGlite)', () => {
 
   test('bloquear: elimina la amistad, el bloqueado no lo ve, no puede solicitar y obtiene el mismo error que un inexistente', async () => {
     const db = await crear();
-    await ser_amigos(db, ana, beto, 'BETO22');
+    await ser_amigos(db, ana, beto, 'BETA2222');
     await rpc(db, ana, `public.block_user('${beto}'::uuid)`);
     expect(await estado(db)).toEqual(['blocked']);
     // Quien bloqueó lo ve; el bloqueado no.
     expect(await como(db, quien(ana), 'select status from public.friendships')).toEqual([{ status: 'blocked' }]);
     expect(await como(db, quien(beto), 'select status from public.friendships')).toHaveLength(0);
     expect(await como(db, quien(beto), 'select * from public.list_friendships()')).toHaveLength(0);
-    expect(await como<any>(db, quien(ana), 'select * from public.list_friendships()')).toMatchObject([{ direction: 'blocked', nickname: 'Beto' }]);
+    expect(await como<any>(db, quien(ana), 'select * from public.list_friendships()')).toMatchObject([{ direction: 'blocked', nickname: 'beto' }]);
     // El bloqueado: indistinguible de un código inexistente (también en la invitación).
-    const bloqueado = await error_de(() => enviar(db, beto, 'ANA111'));
+    const bloqueado = await error_de(() => enviar(db, beto, 'ANA22222'));
     const inexistente = await error_de(() => enviar(db, beto, 'NOEXISTE'));
     expect(bloqueado).toBe(inexistente);
     expect(bloqueado).toMatch(/not_found/);
-    expect(await error_de(() => rpc(db, beto, `public.lookup_invite('ANA111')`))).toMatch(/not_found/);
+    expect(await error_de(() => rpc(db, beto, `public.lookup_invite('ANA22222')`))).toMatch(/not_found/);
     // Quien bloqueó recibe un error propio si intenta invitar a quien bloqueó.
-    expect(await error_de(() => enviar(db, ana, 'BETO22'))).toMatch(/user_blocked/);
+    expect(await error_de(() => enviar(db, ana, 'BETA2222'))).toMatch(/user_blocked/);
     // Bloquear a quien me invitó borra su solicitud.
-    await enviar(db, caro, 'ANA111');
+    await enviar(db, caro, 'ANA22222');
     await rpc(db, ana, `public.block_user('${caro}'::uuid)`);
     expect((await estado(db)).sort()).toEqual(['blocked', 'blocked']);
     // Desbloquear permite volver a solicitar; el bloqueado no puede desbloquear a quien lo bloqueó.
@@ -210,7 +209,7 @@ test.describe('0004_amistades (PGlite)', () => {
     expect(await filas(db)).toBe(2);
     await rpc(db, ana, `public.unblock_user('${beto}'::uuid)`);
     expect(await filas(db)).toBe(1);
-    expect((await enviar(db, beto, 'ANA111'))[0].r.status).toBe('pending');
+    expect((await enviar(db, beto, 'ANA22222'))[0].r.status).toBe('pending');
     await db.close();
   });
 
@@ -225,21 +224,20 @@ test.describe('0004_amistades (PGlite)', () => {
 
   test('búsqueda: lookup_invite solo da apodo/código/semilla y no filtra más datos', async () => {
     const db = await crear();
-    const r = await rpc(db, ana, `public.lookup_invite('beto22')`);
+    const r = await rpc(db, ana, `public.lookup_invite('beta2222')`);
     expect(Object.keys(r[0].r).sort()).toEqual(['friend_code', 'general_seed', 'is_self', 'nickname']);
-    expect(r[0].r).toMatchObject({ nickname: 'Beto', is_self: false });
-    expect((await rpc(db, ana, `public.lookup_invite('ANA111')`))[0].r.is_self).toBe(true);
+    expect(r[0].r).toMatchObject({ nickname: 'beto', is_self: false });
+    expect((await rpc(db, ana, `public.lookup_invite('ANA22222')`))[0].r.is_self).toBe(true);
     // Sin sesión: nada.
-    expect(await error_de(() => como(db, { rol: 'anon' }, `select public.lookup_invite('BETO22')`))).toMatch(/permission denied/);
+    expect(await error_de(() => como(db, { rol: 'anon' }, `select public.lookup_invite('BETA2222')`))).toMatch(/permission denied/);
     await db.close();
   });
 
-  test('apodo ambiguo (dos coincidencias por mayúsculas) no resuelve a nadie', async () => {
+  test('el apodo se resuelve sin distinguir mayúsculas y un apodo con comodines no coincide con nadie', async () => {
     const db = await crear();
-    await db.exec(`insert into auth.users(id) values ('${'ffffffff-ffff-4fff-8fff-ffffffffffff'}')`);
-    await db.exec(`insert into public.profiles values ('ffffffff-ffff-4fff-8fff-ffffffffffff', 'ANA', 'OTRO99', 's')`);
-    expect(await error_de(() => enviar(db, beto, 'ana'))).toMatch(/not_found/);
-    expect((await enviar(db, beto, 'ANA111'))[0].r.status).toBe('pending'); // el código sí es único
+    expect((await enviar(db, beto, 'ANA'))[0].r.status).toBe('pending');
+    expect(await error_de(() => enviar(db, caro, 'an%'))).toMatch(/not_found/);
+    expect(await error_de(() => enviar(db, caro, '%'))).toMatch(/not_found/);
     await db.close();
   });
 });
@@ -255,7 +253,7 @@ test.describe('presencia: canal privado por persona (RLS de realtime.messages)',
   test('el dueño y sus amigos reciben; un no-amigo, un anónimo y un bloqueado no', async () => {
     const db = await crear();
     await db.exec(`insert into realtime.messages(extension, payload) values ('presence', '{}'), ('broadcast', '{}')`);
-    await ser_amigos(db, ana, beto, 'BETO22'); // Caro no es amiga de nadie
+    await ser_amigos(db, ana, beto, 'BETA2222'); // Caro no es amiga de nadie
     await fijar_topic(db, topic(ana));
     expect(await lee(db, ana)).toBe(1);
     expect(await lee(db, beto)).toBe(1);
@@ -276,7 +274,7 @@ test.describe('presencia: canal privado por persona (RLS de realtime.messages)',
     const db = await crear();
     await db.exec(`insert into realtime.messages(extension) values ('presence')`);
     await fijar_topic(db, topic(ana));
-    await enviar(db, beto, 'ANA111'); // pendiente
+    await enviar(db, beto, 'ANA22222'); // pendiente
     expect(await lee(db, beto)).toBe(0);
     const id = (await como<any>(db, quien(ana), `select id from public.friendships`))[0].id;
     await rpc(db, ana, 'public.respond_friend_request($1::uuid, true)', [id]);
@@ -288,7 +286,7 @@ test.describe('presencia: canal privado por persona (RLS de realtime.messages)',
 
   test('topics ajenos o mal formados no se autorizan; publicar solo en el canal propio', async () => {
     const db = await crear();
-    await ser_amigos(db, ana, beto, 'BETO22');
+    await ser_amigos(db, ana, beto, 'BETA2222');
     const puede = async (id: string, t: string | null) => (await como<any>(db, quien(id), 'select public.can_read_presence($1) as ok', [t]))[0].ok;
     expect(await puede(beto, topic(ana))).toBe(true);
     expect(await puede(caro, topic(ana))).toBe(false);

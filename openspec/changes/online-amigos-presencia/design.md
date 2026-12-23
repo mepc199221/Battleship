@@ -21,4 +21,17 @@ Depende de `online-fundacion` y `online-auth-perfil`. Contrato en `docs/online/C
 
 ## Plan de migración
 
-Migración `0003_friendships.sql` (tabla, índices, RLS, RPC) aplicada primero en QA; sin datos previos.
+Migración `0004_amistades.sql` (tabla, índices, RLS, RPC) aplicada primero en QA; sin datos previos.
+
+## Decisión 2.1 (presencia): canal privado POR PERSONA `presence:user:<uuid>`
+
+El modelo previsto (un canal global privado con autorización por amistad) **no sirve**: en Realtime la política de `realtime.messages` decide si una conexión puede *unirse* a un topic y recibir mensajes de él, no qué entradas de Presence ve cada miembro. En `presence:global` todo el que entra vería el estado de todos. Se adopta la alternativa prevista:
+
+- Cada persona publica (`track`) solo en su canal privado `presence:user:<su user_id>`; la carga sigue siendo `{ user_id, status }`.
+- Sus amigos aceptados se suscriben al canal de cada amigo. La política `presencia_leer_amigos` (select sobre `realtime.messages`, extensión `presence`) usa `public.can_read_presence(topic)`: dueño o amistad `accepted`. La política `presencia_publicar_propia` (insert) usa `public.can_publish_presence(topic)`: solo el dueño; ni un amigo puede suplantar el estado.
+- Quitar al amigo o bloquear borra la fila `accepted`, así que el acceso se corta en la siguiente comprobación. Una solicitud `pending` no da presencia. Aviso: Realtime cachea la autorización al unirse al canal; el cliente debe volver a unirse (o la lista de amigos refrescarse) tras eliminar o bloquear, y el bloqueo se aplica de inmediato en el siguiente join.
+- `canal global` del contrato (`presence:global`) queda sustituido: ver `docs/online/CONTRATOS.md`.
+
+Límites del plan gratuito de Supabase Realtime (a revalidar en el panel antes de lanzar; cifras conocidas a la fecha de esta nota): 200 conexiones simultáneas, 100 canales por conexión, 100 mensajes/s y 100 uniones a canal/s en el proyecto, 10 eventos de presencia/s por canal. Consecuencias: cada cliente abre 1 + N canales (N amigos), así que se recomienda limitar a unos 50 amigos por persona (no impuesto todavía: pendiente de decidir) y suscribirse de forma perezosa (solo con la lista de amigos abierta o en línea). Con 200 conexiones concurrentes el tope real de jugadores simultáneos es ese. Sin Realtime la lista se muestra sin estados (degradación ya prevista).
+
+Verificación: las políticas se prueban en PGlite (`tests/online/amistades.spec.ts`, bloque «presencia»), con una simulación de `realtime.messages`; **no** hay prueba de concepto contra un Realtime real (no se llamó a Supabase). La demostración con tres clientes Realtime reales (tareas 2.1/2.2/4.4) queda pendiente en QA.

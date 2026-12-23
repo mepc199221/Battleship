@@ -51,8 +51,26 @@ Cliente React (Vercel) · Supabase (Postgres + Auth por usuario y clave + Realti
 - Errores: `{ error: { code, message } }` con códigos estables (`not_your_turn`, `invalid_fleet`, `cell_already_shot`, `room_full`, …).
 
 ## Realtime
-- Presencia: canal `presence:global`, carga `{ user_id, status: 'online'|'in_game'|'away' }`.
+- Presencia: canal PRIVADO por persona `presence:user:<user_id>` (sustituye a `presence:global`, ver `online-amigos-presencia/design.md`); carga `{ user_id, status: 'online'|'in_game'|'away' }`. Solo el dueño publica; reciben él y sus amigos aceptados (políticas de `realtime.messages`, migración 0004).
 - Sala: canal `room:<code>`; eventos `player_joined`, `player_ready`, `battle_started`, `shot_resolved`, `turn_changed`, `game_over`, `chat`.
 
 ## Convención de nombres de agentes
 `<área>-BS-<rol>`: **BS** = Battleship (Batalla Naval). Rol `dev` para quienes escriben código y `tester-qa` para quienes prueban. Agentes: `online-backend-BS-dev`, `online-frontend-BS-dev`, `online-e2e-BS-tester-qa`, `online-seguridad-BS-tester-qa` (los `tester-qa` están inactivos por ahora).
+
+## Amistades (migración `0004_amistades.sql`, cambio `online-amigos-presencia`)
+- RLS de `friendships`: SELECT solo participantes; un bloqueo solo lo ve quien bloqueó (`requester_id` = quien bloquea). Sin INSERT/UPDATE/DELETE para el cliente: solo RPC `security definer` con `auth.uid()`.
+- RPC (solo `authenticated`): `send_friend_request(code_or_nickname)`, `respond_friend_request(request_id, accept)`, `cancel_friend_request(request_id)`, `remove_friend(user_id)`, `block_user(user_id)`, `unblock_user(user_id)`, `lookup_invite(code_or_nickname)`, `list_friendships()`, `my_friend_card()`.
+- Búsqueda: código de amigo (sin distinguir mayúsculas) o apodo exacto; si no existe, es ambiguo o la persona me bloqueó, el error es el mismo (`not_found`). Solicitud cruzada = aceptación. Máximo 20 pendientes enviadas.
+- Errores SQL/API estables: `self_request` 400, `not_found` 404, `already_friends` 409, `already_pending` 409, `too_many_pending` 429, `user_blocked` 409 (solo a quien bloqueó), `request_not_found` 404 (no existe o no es tuya: indistinguible), `friendship_not_found` 404, `profile_required` 403, `unauthenticated` 401, `invalid_request` 400.
+
+### Rutas HTTP (todas con JWT; un único archivo `api/friends/[accion].ts`; `/api/friends` se reescribe a `/api/friends/list` en `vercel.json`)
+| Ruta | Cuerpo / query | Respuesta |
+|---|---|---|
+| `GET /api/friends` | | `{ my_code, my_nickname, friends: [{user_id,nickname,general_seed}], incoming: [{id,user}], outgoing: [{id,user}], blocked: [{user_id,nickname,general_seed}] }` |
+| `GET /api/friends/invite?code=` | | `{ code, nickname, general_seed, is_self }` |
+| `POST /api/friends/request` | `{ target }` (código o apodo) | `{ result: 'sent'\|'accepted', id }` |
+| `POST /api/friends/respond` | `{ id, accept }` | `{ ok: true }` |
+| `POST /api/friends/cancel` | `{ id }` | `{ ok: true }` |
+| `POST /api/friends/remove` · `block` · `unblock` | `{ user_id }` | `{ ok: true }` |
+
+Diferencias con lo que asumió `src/online/README.md` (rama `online/ui-amigos-ranking`): las rutas y los nombres de campos coinciden. Cambian solo los códigos de error: `not_addressee` y `not_requester` no existen (se unifican en `request_not_found` para no revelar si la solicitud existe); `rate_limited` no se emite todavía (el límite es `too_many_pending`); nuevos: `user_blocked`, `request_not_found`, `friendship_not_found`, `profile_required`, `invalid_request`. Además `/invite` añade `is_self` y `/request` añade `id`. El frontend debe usar `presence:user:<id>` en lugar de `presence:global` y suscribirse al canal de cada amigo. Cliente en servidor: supabase-js con anon key (`SUPABASE_ANON_KEY` o `VITE_SUPABASE_ANON_KEY`) y el JWT del usuario, inyectable en pruebas.

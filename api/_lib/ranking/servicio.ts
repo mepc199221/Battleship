@@ -3,7 +3,7 @@
  * La identidad sale del JWT; el almacén solo entrega datos del jugador y de sus amigos aceptados.
  * Nunca se devuelven correos ni identificadores de proveedores de identidad.
  */
-import { nota_partida } from '../../../scripts/vault_bitacora.js';
+import { nota_partida } from '../../../src/engine/bitacora_partida.js';
 import { ApiError } from '../errores.js';
 import { crear_handler } from '../handler.js';
 import { a_api_error, un_valor } from '../rooms/servicio.js';

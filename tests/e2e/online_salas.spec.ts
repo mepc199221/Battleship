@@ -14,6 +14,30 @@ import { all_cells, battle_ready, open_player, peek, status, users } from './onl
 test.describe('Salas online con dos navegadores', () => {
   test.setTimeout(75_000);
 
+  test('compartir el reto: botón de WhatsApp y copiar el mensaje con el enlace', async ({ browser }) => {
+    const server = create_mock_rooms_server({ first_turn: 'host' });
+    const ana = await open_player(browser, server, 'ana');
+    await ana.page.getByTestId('lobby-create-room').click();
+    const code = ((await ana.page.getByTestId('lobby-code').textContent()) ?? '').trim();
+
+    const mensaje = 'Te reto a una batalla naval! Veamos quién tiene mejor estrategia.';
+    const wa = ana.page.getByTestId('lobby-whatsapp');
+    const href = (await wa.getAttribute('href')) ?? '';
+    expect(href.startsWith('https://wa.me/?text=')).toBe(true);
+    const texto = decodeURIComponent(href.slice('https://wa.me/?text='.length));
+    expect(texto).toContain('Te reto a una batalla naval');
+    expect(texto).toContain('Veamos quién tiene mejor estrategia');
+    expect(texto).toMatch(new RegExp(`/sala/${code}$`));
+    await expect(wa).toHaveAttribute('target', '_blank');
+    await expect(wa).toHaveAttribute('rel', /noopener/);
+    await expect(ana.page.getByTestId('lobby-message-preview')).toContainText('mejor estrategia');
+
+    await ana.page.getByTestId('lobby-copy-message').click();
+    const copiado = await ana.page.evaluate(() => navigator.clipboard.readText());
+    expect(copiado.replace(/\r\n/g, '\n')).toBe(texto);
+    expect(mensaje.length).toBeGreaterThan(10);
+  });
+
   test('flujo completo: crear, copiar enlace, unirse por enlace, desplegar en secreto, disparar y ganar', async ({ browser }) => {
     const server = create_mock_rooms_server({ first_turn: 'host' });
     const ana = await open_player(browser, server, 'ana');

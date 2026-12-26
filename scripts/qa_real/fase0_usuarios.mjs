@@ -1,9 +1,12 @@
 // Fase 0: crea 4 usuarios de prueba, comprueba perfiles, login correcto/incorrecto y que el registro público falla cerrado.
 import fs from 'node:fs';
-import { api, check, clave_aleatoria, crear_usuario, resumen, sql } from './lib.mjs';
+import { api, borrar_usuario, check, clave_aleatoria, crear_usuario, resumen, sql } from './lib.mjs';
 
 const nombres = ['qa_ana', 'qa_beto', 'qa_cata', 'qa_dani'];
 const estado = { usuarios: {} };
+
+// Repetible: borra los usuarios qa_* de ejecuciones anteriores (el borrado en cascada limpia perfiles, salas y mensajes).
+for (const u of await sql(`select id from auth.users where email like 'qa\\_%'`)) await borrar_usuario(u.id);
 
 // Registro público: debe rechazarse (Turnstile aún sin configurar → falla cerrado)
 const reg = await api('POST', '/api/auth/register', { cuerpo: { usuario: 'qa_intruso', clave: 'Clave-Larga-123', turnstile_token: 'x' } });

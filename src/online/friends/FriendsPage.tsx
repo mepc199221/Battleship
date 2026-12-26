@@ -1,3 +1,4 @@
+import { mensaje_amistad, whatsapp_url } from '../share';
 import { useState } from 'react';
 import GeneralAvatar from '../../components/GeneralAvatar';
 import AddFriendForm from './AddFriendForm';
@@ -105,9 +106,20 @@ export default function FriendsPage({ presence, on_challenge, on_back }: friends
               <span className="text-radar-400">
                 Tu código: <strong data-testid="my-friend-code" className="tracking-widest text-amber-400">{data.my_code}</strong>
               </span>
-              <button type="button" data-testid="copy-invite-link" className="btn" onClick={() => void copy_link()}>
-                Copiar enlace de invitación
-              </button>
+              <div className="flex flex-wrap gap-2">
+                <a
+                  data-testid="whatsapp-invite-link"
+                  href={whatsapp_url(mensaje_amistad(invite_link(data.my_code)))}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn"
+                >
+                  Invitar por WhatsApp
+                </a>
+                <button type="button" data-testid="copy-invite-link" className="btn" onClick={() => void copy_link()}>
+                  Copiar enlace de invitación
+                </button>
+              </div>
             </div>
           </section>
 

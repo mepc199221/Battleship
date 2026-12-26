@@ -44,11 +44,15 @@ async function difundir(topic: string, mensajes: Array<{ event: string; payload:
   const url = process.env.SUPABASE_URL;
   const clave = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !clave) return;
-  await fetch(`${url}/realtime/v1/api/broadcast`, {
+  // Los canales son privados (el proyecto solo admite privados): un `private: false` recibe 403 de Realtime.
+  const r = await fetch(`${url}/realtime/v1/api/broadcast`, {
+    signal: AbortSignal.timeout(3000),
     method: 'POST',
     headers: { apikey: clave, Authorization: `Bearer ${clave}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messages: mensajes.map((m) => ({ topic, event: m.event, payload: m.payload, private: false })) }),
-  });
+    body: JSON.stringify({ messages: mensajes.map((m) => ({ topic, event: m.event, payload: m.payload, private: true })) }),
+  }).catch(() => null);
+  // Un fallo de difusión no debe tumbar la jugada (el cliente se reconcilia por sondeo), pero no puede pasar callado.
+  if (!r?.ok) console.error(`broadcast_fallido topic=${topic.startsWith('room:') ? 'room' : 'user'} estado=${r?.status ?? 'sin_respuesta'}`);
 }
 
 export const handlers_salas = crear_handlers_salas(dependencias_salas_reales);

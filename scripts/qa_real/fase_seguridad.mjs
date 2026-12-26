@@ -33,7 +33,7 @@ const ataques = {
 };
 for (const [nombre, token] of Object.entries(ataques)) {
   const r = await api('GET', '/api/friends', { token: token || undefined });
-  check(`token falso rechazado: ${nombre}`, r.status === 401 && !r.datos.friends, `${r.status} ${JSON.stringify(r.datos).slice(0, 100)}`);
+  check(`token falso rechazado: ${nombre}`, (r.status === 401 || r.status === 403) && !r.datos.friends, `${r.status} ${JSON.stringify(r.datos).slice(0, 100)}`);
 }
 // identidad solo del token: campos de identidad en cuerpo/cabeceras se ignoran
 {

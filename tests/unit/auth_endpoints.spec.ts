@@ -305,14 +305,15 @@ test.describe('POST /api/auth/login', () => {
 });
 
 test.describe('POST /api/auth/change-password', () => {
-  test('cambio correcto: actualiza la clave y cierra las demás sesiones conservando la actual', async () => {
+  test('cambio correcto: actualiza la clave y devuelve una sesión nueva (Supabase revoca todas las anteriores)', async () => {
     const m = montar();
     const { id, token } = await con_cuenta(m);
     const r = await llamar(m.h.change_password, { token, body: { clave_actual: 'Zorro-azul-42', clave_nueva: 'Nueva-clave-77' } });
     expect(r.estado).toBe(200);
     expect(m.llamadas).toContain(`actualizar_clave:${id}`);
-    expect(m.llamadas).toContain(`cerrar_sesiones:others:${token}`);
-    expect(m.llamadas.some((l) => l.startsWith('cerrar_sesiones:global'))).toBe(false);
+    expect(m.llamadas.some((l) => l.startsWith('cerrar_sesiones'))).toBe(false);
+    expect(r.cuerpo.access_token).toEqual(expect.any(String));
+    expect(r.cuerpo.refresh_token).toEqual(expect.any(String));
     expect(m.cuentas.get('ana_1@jugadores.interno')!.clave).toBe('Nueva-clave-77');
   });
 

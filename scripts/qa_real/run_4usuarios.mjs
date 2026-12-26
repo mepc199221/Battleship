@@ -66,8 +66,9 @@ guardar({ nombre: 'G8', code: s8.code, flotas: s8.flotas, registro: j8.registro,
 // ── RONDA 2: G9 (ana vs dani) completa y G10 (beto vs cata) con abandono manual a mitad
 console.log('\n### RONDA 2 (G9 + G10 simultáneas)');
 const [s9, s10] = await Promise.all([partida(ana, dani, 'G9', {}), partida(beto, cata, 'G10', {})]);
-const [j9, j10] = await Promise.all([jugar(ana, dani, s9, { nombre: 'G9' }), jugar(beto, cata, s10, { nombre: 'G10', hasta: 14 })]);
-const abandono = await beto.api('POST', '/api/rooms/abandon', { code: s10.code });
+const jugar10 = async () => ({ j: await jugar(beto, cata, s10, { nombre: 'G10', hasta: 14 }), ab: await beto.api('POST', '/api/rooms/abandon', { code: s10.code }) });
+const [j9, g10] = await Promise.all([jugar(ana, dani, s9, { nombre: 'G9' }), jugar10()]);
+const j10 = g10.j, abandono = g10.ab;
 check('G10 abandono manual aceptado', abandono.status === 200 && abandono.datos.status === 'abandoned', `${abandono.status} ${JSON.stringify(abandono.datos)}`);
 const v10 = await cata.estado_sala(s10.code);
 check('G10 gana quien no abandonó y el motivo es abandon', v10.datos.winner_id === cata.id && v10.datos.end_reason === 'abandon', `${v10.datos.winner_id === cata.id} ${v10.datos.end_reason}`);
@@ -79,7 +80,7 @@ guardar({ nombre: 'G10', code: s10.code, flotas: s10.flotas, registro: j10.regis
 // ── Ranking entre amigos (solo se ve a uno mismo y a sus amigos aceptados)
 {
   const rk = await ana.api('GET', '/api/ranking');
-  const ids = (rk.datos.ranking ?? rk.datos.items ?? []).map((x) => x.user_id);
+  const ids = (rk.datos.rows ?? []).map((x) => x.user_id);
   check('ranking de ana incluye a ana y a su amiga cata, y NO a beto ni a dani (no son sus amigos)', ids.includes(ana.id) && ids.includes(cata.id) && !ids.includes(beto.id) && !ids.includes(dani.id), JSON.stringify(rk.datos).slice(0, 300));
 }
 fs.writeFileSync(new URL('./.resultado_4.json', import.meta.url), JSON.stringify(resumen()));

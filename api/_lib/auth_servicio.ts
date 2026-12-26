@@ -181,8 +181,10 @@ export function crear_handlers_auth(dependencias: () => dependencias_auth) {
       if (nueva === actual) throw new ApiError('clave_invalida', 'La clave nueva debe ser distinta de la actual.');
       await comprobacion.verificar();
       await d.auth.actualizar_clave(ctx.user_id, nueva);
-      await d.auth.cerrar_sesiones(token_de(ctx.req), 'others');
-      return { ok: true };
+      // Supabase revoca TODAS las sesiones al cambiar la clave (también esta): cerrar «las otras» fallaría con
+      // session_not_found. Se abre una sesión nueva con la clave nueva y se devuelve, para no echar a la persona.
+      const sesion = await d.auth.iniciar_sesion(correo_tecnico(comprobacion.usuario, d.dominio), nueva);
+      return sesion ? { ok: true, access_token: sesion.access_token, refresh_token: sesion.refresh_token } : { ok: true };
     },
   });
 

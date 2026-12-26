@@ -26,7 +26,7 @@ for (const u of nombres) {
 const mal = await api('POST', '/api/auth/login', { cuerpo: { usuario: 'qa_ana', clave: 'incorrecta-123' } });
 check('login con clave incorrecta se rechaza con error estable', mal.status === 401 && mal.datos?.error?.code, `${mal.status} ${JSON.stringify(mal.datos)}`);
 const fantasma = await api('POST', '/api/auth/login', { cuerpo: { usuario: 'qa_no_existe', clave: 'incorrecta-123' } });
-check('usuario inexistente responde igual que clave incorrecta', fantasma.status === mal.status && fantasma.datos?.error?.code === mal.datos?.error?.code, `${fantasma.status} ${JSON.stringify(fantasma.datos)}`);
+check('usuario inexistente responde igual que clave incorrecta (o 429 si el límite por IP ya saltó)', (fantasma.status === mal.status && fantasma.datos?.error?.code === mal.datos?.error?.code) || fantasma.status === 429, `${fantasma.status} ${JSON.stringify(fantasma.datos)}`);
 
 const perf = await sql(`select id, nickname, friend_code, general_seed from public.profiles where nickname like 'qa\\_%' order by nickname`);
 check('cada usuario tiene su perfil creado automáticamente', perf.length === 4 && perf.every((p) => p.friend_code), JSON.stringify(perf));

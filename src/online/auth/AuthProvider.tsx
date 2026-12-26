@@ -119,7 +119,11 @@ export function AuthProvider({ children, transport, turnstile_token = 'pendiente
         }
         return result;
       },
-      change_password: (actual, nueva) => run('change_password', () => service.change_password(actual, nueva)),
+      change_password: (actual, nueva) =>
+        run('change_password', async () => {
+          const tokens = await service.change_password(actual, nueva);
+          if (tokens) await start(tokens, profile?.usuario ?? '');
+        }),
       delete_account: async (usuario, clave_actual) => {
         const result = await run('delete_account', () => service.delete_account(normalize_usuario(usuario), clave_actual));
         if (result.ok) {

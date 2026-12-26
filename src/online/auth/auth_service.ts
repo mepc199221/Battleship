@@ -5,7 +5,8 @@ import type { player_profile, session_tokens, stored_session } from './types';
 export interface auth_service {
   register(usuario: string, clave: string, turnstile_token: string): Promise<session_tokens>;
   login(usuario: string, clave: string): Promise<session_tokens>;
-  change_password(clave_actual: string, clave_nueva: string): Promise<void>;
+  /** Devuelve la sesión nueva: el servidor revoca todas las anteriores al cambiar la clave. */
+  change_password(clave_actual: string, clave_nueva: string): Promise<session_tokens | null>;
   logout_all(): Promise<void>;
   delete_account(usuario: string, clave_actual: string): Promise<void>;
   /** Perfil de la sesión actual. Ruta propuesta `GET /api/profile` (aún no está en CONTRATOS.md). */
@@ -23,7 +24,8 @@ export function create_auth_service(transport?: http_transport): auth_service {
     register: (usuario, clave, turnstile_token) => post('/api/auth/register', { usuario, clave, turnstile_token }),
     login: (usuario, clave) => post('/api/auth/login', { usuario, clave }),
     change_password: async (clave_actual, clave_nueva) => {
-      await post('/api/auth/change-password', { clave_actual, clave_nueva });
+      const r = await post<{ access_token?: string; refresh_token?: string }>('/api/auth/change-password', { clave_actual, clave_nueva });
+      return r?.access_token && r.refresh_token ? { access_token: r.access_token, refresh_token: r.refresh_token } : null;
     },
     logout_all: async () => {
       await post('/api/auth/logout-all');

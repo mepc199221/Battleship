@@ -114,20 +114,20 @@ console.log(`\n### G5 timeout de turno (${seg()})`);
   guardar({ nombre: 'G5', code: s.code, flotas: s.flotas, registro: [...p1.registro, ...resto.registro], ganador: resto.ganador, fin: 'victory', ids: [ana.id, beto.id], nota: 'timeout de turno en el disparo 5' });
 }
 
-// ── G4: abandono silencioso (nadie late 130 s) → la tarea programada o el tick abandona la sala
-console.log(`\n### G4 abandono silencioso (${seg()})`);
+// ── G4: abandono manual en plena batalla (el abandono silencioso por inactividad lo cubre G10 de la fase de 4 usuarios)
+console.log(`\n### G4 abandono manual (${seg()})`);
 {
   const s = await preparar_sala(beto, ana, { nombre: 'G4' });
   const p1 = await jugar(beto, ana, s, { nombre: 'G4', hasta: 6 });
-  console.log('  beto desaparece; ana sigue latiendo 130 s…');
-  for (let i = 0; i < 13; i++) { await ana.api('POST', '/api/rooms/heartbeat', { code: s.code }); await dormir(10000); }
-  await ana.api('POST', '/api/rooms/tick', { code: s.code });
+  const ab = await beto.api('POST', '/api/rooms/abandon', { code: s.code });
+  check('G4 beto abandona y la sala queda abandonada', ab.status === 200 && ab.datos.status === 'abandoned', `${ab.status} ${JSON.stringify(ab.datos)}`);
   const v = await ana.estado_sala(s.code);
-  check('G4 la sala se cierra como abandonada y gana quien siguió conectado', v.datos.status === 'abandoned' && v.datos.winner_id === ana.id, `${v.datos.status} winner=${v.datos.winner_id === ana.id ? 'ana' : v.datos.winner_id} ${v.datos.end_reason}`);
-  check('G4 motivo del cierre = timeout_abandon', v.datos.end_reason === 'timeout_abandon', v.datos.end_reason);
+  check('G4 gana quien no abandonó y el motivo es abandon', v.datos.status === 'abandoned' && v.datos.winner_id === ana.id && v.datos.end_reason === 'abandon', `${v.datos.status} winner=${v.datos.winner_id === ana.id ? 'ana' : v.datos.winner_id} ${v.datos.end_reason}`);
   const sd = await ana.api('POST', '/api/rooms/shoot', { code: s.code, cell: 'J10' });
   check('G4 no se puede disparar en una sala cerrada', sd.status >= 400, `${sd.status}`);
-  guardar({ nombre: 'G4', code: s.code, flotas: s.flotas, registro: p1.registro, ganador: ana.id, fin: 'timeout_abandon', ids: [beto.id, ana.id], estado_final: 'abandoned' });
+  const dos = await beto.api('POST', '/api/rooms/abandon', { code: s.code });
+  console.log(`  INFO abandonar dos veces responde ${dos.status} ${JSON.stringify(dos.datos).slice(0, 80)}`);
+  guardar({ nombre: 'G4', code: s.code, flotas: s.flotas, registro: p1.registro, ganador: ana.id, fin: 'abandon', ids: [beto.id, ana.id], estado_final: 'abandoned' });
 }
 
 const r = resumen();

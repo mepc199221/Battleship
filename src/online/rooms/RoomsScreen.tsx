@@ -19,12 +19,14 @@ export interface rooms_screen_props {
   on_exit?: () => void;
   /** Botón «Ver ranking» en la pantalla final (solo en la app online). */
   on_view_ranking?: () => void;
+  /** Botón «Mi récord» en la pantalla final. */
+  on_view_record?: () => void;
   heartbeat_ms?: number;
   retry_ms?: number;
 }
 
 /** Punto de entrada del modo salas: lobby ↔ sala. Sin Supabase: todo llega por `client`, `chat` y `events` inyectables. */
-export default function RoomsScreen({ client: client_prop, chat: chat_prop, events: events_prop, initial_code = null, on_navigate, on_exit, on_view_ranking, heartbeat_ms, retry_ms }: rooms_screen_props) {
+export default function RoomsScreen({ client: client_prop, chat: chat_prop, events: events_prop, initial_code = null, on_navigate, on_exit, on_view_ranking, on_view_record, heartbeat_ms, retry_ms }: rooms_screen_props) {
   const client = useMemo(() => client_prop ?? create_room_client(), [client_prop]);
   const chat = useMemo(() => chat_prop ?? create_chat_client(), [chat_prop]);
   const events = useMemo(() => events_prop ?? create_polling_events_source(), [events_prop]);
@@ -75,7 +77,7 @@ export default function RoomsScreen({ client: client_prop, chat: chat_prop, even
   }
 
   if (code) {
-    return <OnlineRoom key={code} code={code} client={client} chat={chat} events={events} heartbeat_ms={heartbeat_ms} retry_ms={retry_ms} on_view_ranking={on_view_ranking} on_leave={() => enter(null)} on_enter_room={(next) => enter(next)} />;
+    return <OnlineRoom key={code} code={code} client={client} chat={chat} events={events} heartbeat_ms={heartbeat_ms} retry_ms={retry_ms} on_view_ranking={on_view_ranking} on_view_record={on_view_record} on_leave={() => enter(null)} on_enter_room={(next) => enter(next)} />;
   }
   return <OnlineLobby client={client} on_enter_room={(next) => enter(next)} on_exit={on_exit} initial_error={lobby_error} />;
 }

@@ -1,13 +1,12 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import VoiceHelp from './VoiceHelp';
-import { voice_languages, type voice_control } from '../hooks/use_voice_control';
+import type { voice_control } from '../hooks/use_voice_control';
+import { get_preferred_voice, is_voice_reply_supported, list_latam_voices, preview_voice, set_preferred_voice } from '../services/radio_speech';
 
 interface voice_controls_props {
   /** Ayuda con ejemplos de órdenes; null = no mostrarla (p. ej. el despliegue ya trae la suya). */
   help_context?: 'battle' | 'map' | null;
   voice: voice_control;
-  lang: string;
-  on_lang_change: (lang: string) => void;
   on_text_command: (text: string) => void;
   feedback: string;
   tts_enabled: boolean;
@@ -20,8 +19,6 @@ interface voice_controls_props {
 
 export default function VoiceControls({
   voice,
-  lang,
-  on_lang_change,
   on_text_command,
   feedback,
   tts_enabled,
@@ -33,6 +30,16 @@ export default function VoiceControls({
   help_context = null,
 }: voice_controls_props) {
   const [text, set_text] = useState('');
+  const [hq_voices, set_hq_voices] = useState<SpeechSynthesisVoice[]>(() => list_latam_voices());
+  const [voice_uri, set_voice_uri] = useState(() => get_preferred_voice() ?? '');
+
+  useEffect(() => {
+    if (!is_voice_reply_supported()) return;
+    const refresh = () => set_hq_voices(list_latam_voices());
+    refresh();
+    window.speechSynthesis.addEventListener('voiceschanged', refresh);
+    return () => window.speechSynthesis.removeEventListener('voiceschanged', refresh);
+  }, []);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -62,19 +69,30 @@ export default function VoiceControls({
           {status}
         </span>
 
-        <select
-          data-testid="voice-lang-select"
-          aria-label="Idioma de reconocimiento"
-          value={lang}
-          onChange={(e) => on_lang_change(e.target.value)}
-          className="rounded border border-radar-600 bg-radar-900 px-2 py-1 text-xs text-radar-300"
-        >
-          {voice_languages.map((l) => (
-            <option key={l.code} value={l.code}>
-              {l.label}
-            </option>
-          ))}
-        </select>
+        {is_voice_reply_supported() && (
+          <div className="flex items-center gap-1">
+            <select
+              data-testid="voice-hq-select"
+              aria-label="Voz del cuartel general"
+              value={voice_uri}
+              onChange={(e) => {
+                set_voice_uri(e.target.value);
+                set_preferred_voice(e.target.value || null);
+              }}
+              className="max-w-[14rem] rounded border border-radar-600 bg-radar-900 px-2 py-1 text-xs text-radar-300"
+            >
+              <option value="">Voz automática (español Latinoamérica)</option>
+              {hq_voices.map((v) => (
+                <option key={v.voiceURI} value={v.voiceURI}>
+                  {v.name} · {v.lang}
+                </option>
+              ))}
+            </select>
+            <button type="button" data-testid="voice-hq-preview" className="btn px-2 py-1 text-xs" onClick={preview_voice} title="Escuchar la voz elegida">
+              Probar
+            </button>
+          </div>
+        )}
 
         <div className="ml-auto flex gap-2 text-xs">
           <button type="button" data-testid="tts-toggle" aria-pressed={tts_enabled} className="btn px-2 py-1" onClick={on_toggle_tts}>

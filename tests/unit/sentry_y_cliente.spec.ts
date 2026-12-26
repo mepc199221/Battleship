@@ -82,3 +82,12 @@ test.describe('cliente de Supabase', () => {
     expect(crear_cliente_supabase('http://127.0.0.1:54321', 'clave-anonima-falsa')).not.toBeNull();
   });
 });
+
+test.describe('cliente de Realtime con la sesión', () => {
+  test('crear_cliente_realtime exige token y configuración, y devuelve un cliente con ellos', async () => {
+    const { crear_cliente_realtime } = await import('../../src/services/supabase_client');
+    expect(crear_cliente_realtime('', 'http://127.0.0.1:54321', 'anon')).toBeNull();
+    expect(crear_cliente_realtime('tok', undefined, undefined)).toBeNull();
+    expect(crear_cliente_realtime('tok', 'http://127.0.0.1:54321', 'anon')).not.toBeNull();
+  });
+});

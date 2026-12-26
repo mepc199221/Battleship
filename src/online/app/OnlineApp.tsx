@@ -8,13 +8,13 @@ import { get_access_token } from '../http';
 import { create_chat_client } from '../chat';
 import { FriendsPage, InvitePage, create_presence_tracker, friend_error_message, get_friends, pending_invite } from '../friends';
 import type { presence_source } from '../friends';
-import { MatchHistoryPage, RankingPage } from '../ranking';
+import { MatchHistoryPage, MyRecord, RankingPage } from '../ranking';
 import { RoomsScreen, create_room_client, error_message as room_error_message } from '../rooms';
 import { jwt_subject, get_online_runtime } from './runtime';
 import { push_route, type online_route } from './online_routes';
 import type { sim_challenge } from './sim_backend';
 
-type view = { name: 'menu' } | { name: 'friends' } | { name: 'rooms'; code: string | null; nonce: number } | { name: 'ranking' } | { name: 'history' } | { name: 'profile' } | { name: 'invite'; code: string };
+type view = { name: 'menu' } | { name: 'friends' } | { name: 'rooms'; code: string | null; nonce: number } | { name: 'ranking' } | { name: 'history' } | { name: 'record' } | { name: 'profile' } | { name: 'invite'; code: string };
 
 export interface online_app_props {
   /** Sale del modo online (vuelve al juego local). */
@@ -213,6 +213,11 @@ function Signed({ view, set_view, leave }: { view: view; set_view: (v: view) => 
             set_in_room(false);
             set_view({ name: 'ranking' });
           }}
+          on_view_record={() => {
+            push_route(null);
+            set_in_room(false);
+            set_view({ name: 'record' });
+          }}
         />
       );
       break;
@@ -235,6 +240,9 @@ function Signed({ view, set_view, leave }: { view: view; set_view: (v: view) => 
       break;
     case 'ranking':
       body = <RankingPage my_user_id={undefined} on_back={back} on_history={() => set_view({ name: 'history' })} on_add_friends={() => set_view({ name: 'friends' })} />;
+      break;
+    case 'record':
+      body = <MyRecord on_back={back} on_ranking={() => set_view({ name: 'ranking' })} />;
       break;
     case 'history':
       body = <MatchHistoryPage on_back={back} />;
@@ -260,6 +268,9 @@ function Signed({ view, set_view, leave }: { view: view; set_view: (v: view) => 
             </button>
             <button type="button" data-testid="online-menu-ranking" className="btn py-3" onClick={() => set_view({ name: 'ranking' })}>
               🏆 Ranking
+            </button>
+            <button type="button" data-testid="online-menu-record" className="btn py-3" onClick={() => set_view({ name: 'record' })}>
+              ⭐ Mi récord
             </button>
             <button type="button" data-testid="online-menu-history" className="btn py-3" onClick={() => set_view({ name: 'history' })}>
               📜 Historial

@@ -24,6 +24,8 @@ export interface online_room_props {
   on_enter_room: (code: string) => void;
   /** Abre el ranking desde el fin de partida. Solo lo pasa la app online; sin él no hay botón. */
   on_view_ranking?: () => void;
+  /** Abre «Mi récord» desde el fin de partida. */
+  on_view_record?: () => void;
   heartbeat_ms?: number;
   retry_ms?: number;
 }
@@ -72,7 +74,7 @@ function Placing({ state, on_ready, on_back, busy }: { state: NonNullable<Return
 }
 
 /** Sala online completa: espera, despliegue secreto, batalla, fin de partida, revancha y chat. */
-export default function OnlineRoom({ code, client, chat, events, on_leave, on_enter_room, on_view_ranking, heartbeat_ms, retry_ms }: online_room_props) {
+export default function OnlineRoom({ code, client, chat, events, on_leave, on_enter_room, on_view_ranking, on_view_record, heartbeat_ms, retry_ms }: online_room_props) {
   const match = use_online_match({ code, client, events, heartbeat_ms, retry_ms });
   const { state, phase } = match;
   const [confirm_leave, set_confirm_leave] = useState(false);
@@ -202,6 +204,11 @@ export default function OnlineRoom({ code, client, chat, events, on_leave, on_en
           {on_view_ranking && (
             <button type="button" data-testid="room-view-ranking" className="btn" onClick={on_view_ranking}>
               Ver ranking
+            </button>
+          )}
+          {on_view_record && (
+            <button type="button" data-testid="room-view-record" className="btn" onClick={on_view_record}>
+              Mi récord
             </button>
           )}
           <button type="button" data-testid="room-back-lobby" className="btn btn-danger" onClick={on_leave}>

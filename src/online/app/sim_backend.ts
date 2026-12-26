@@ -169,7 +169,8 @@ export function create_sim_backend(options: sim_options = {}): sim_backend {
   }
 
   function stats_of(id: string) {
-    const mine = matches.filter((m) => m.winner === id || m.loser === id);
+    // Igual que el servidor real: no cuentan las partidas con menos de 5 disparos totales (ranking_min_disparos).
+    const mine = matches.filter((m) => (m.winner === id || m.loser === id) && Object.values(m.shots).reduce((a, b) => a + b, 0) >= 5);
     const shots = mine.reduce((n, m) => n + (m.shots[id] ?? 0), 0);
     const hits = mine.reduce((n, m) => n + (m.hits[id] ?? 0), 0);
     return {

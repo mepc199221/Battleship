@@ -1,4 +1,4 @@
-import { fail, ok, type result } from '../errors';
+import { fail, ok, type result } from '../errors.js';
 import type { chat_participants } from './message';
 
 export const max_reason_length = 200;

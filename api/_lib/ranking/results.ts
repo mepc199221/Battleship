@@ -1,4 +1,4 @@
-import { default_min_total_shots, type match_result_record } from './types';
+import { default_min_total_shots, type match_result_record } from './types.js';
 
 /**
  * Inserción única por sala (`UNIQUE(room_id)`): cerrar dos veces la misma sala no duplica el resultado.

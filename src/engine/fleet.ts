@@ -1,6 +1,6 @@
-import { board_size, type board, type orientation, type ship_spec } from './types';
-import { can_place_ship, create_empty_board, place_ship, ship_cells_for } from './board';
-import { learning_strength, weighted_index } from './learning';
+import { board_size, type board, type orientation, type ship_spec } from './types.js';
+import { can_place_ship, create_empty_board, place_ship, ship_cells_for } from './board.js';
+import { learning_strength, weighted_index } from './learning.js';
 import type { rng } from './rng';
 
 export const fleet_specs: readonly ship_spec[] = [

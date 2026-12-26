@@ -32,6 +32,7 @@ function resolver(desde: string, spec: string): string | null {
 test('las funciones de api/ solo dependen de api/ y src/ (recursivamente)', () => {
   const visitados = new Set<string>();
   const fuera: string[] = [];
+  const sin_extension: string[] = [];
   const pendientes = archivos(path.join(raiz, 'api'));
   while (pendientes.length) {
     const actual = pendientes.pop()!;
@@ -40,11 +41,14 @@ test('las funciones de api/ solo dependen de api/ y src/ (recursivamente)', () =
     for (const spec of importados(actual)) {
       const destino = resolver(actual, spec);
       if (!destino) continue;
+      if (!/\.(js|ts)$/.test(spec)) sin_extension.push(`${path.relative(raiz, actual)} → ${spec}`);
       const rel = path.relative(raiz, destino).split(path.sep).join('/');
       if (!rel.startsWith('api/') && !rel.startsWith('src/')) fuera.push(`${path.relative(raiz, actual)} → ${rel}`);
       else pendientes.push(destino);
     }
   }
   expect(fuera).toEqual([]);
+  // Node ESM en Vercel no resuelve imports relativos sin extensión (ERR_MODULE_NOT_FOUND): deben acabar en .js
+  expect(sin_extension).toEqual([]);
   expect(visitados.size).toBeGreaterThan(20);
 });

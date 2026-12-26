@@ -1,4 +1,4 @@
-import { fail, ok, type result } from '../errors';
+import { fail, ok, type result } from '../errors.js';
 
 export const min_interval_ms = 1_000;
 export const window_ms = 60_000;

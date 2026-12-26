@@ -1,4 +1,4 @@
-import { counts_for_ranking } from './results';
+import { counts_for_ranking } from './results.js';
 import type { match_result_record } from './types';
 
 export interface player_stats {

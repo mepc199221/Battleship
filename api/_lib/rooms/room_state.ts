@@ -7,9 +7,9 @@
  * petición rechazada puede haber aplicado antes una pérdida de turno o un abandono.
  */
 import type { rng } from '../../../src/engine/rng';
-import { fail, make_error, ok, type api_error, type result } from '../errors';
-import { generate_room_code } from './codes';
-import { normalize_cell, resolve_shot, validate_fleet } from './room_engine';
+import { fail, make_error, ok, type api_error, type result } from '../errors.js';
+import { generate_room_code } from './codes.js';
+import { normalize_cell, resolve_shot, validate_fleet } from './room_engine.js';
 import {
   disconnect_abandon_ms,
   disconnected_after_ms,
@@ -21,7 +21,7 @@ import {
   type room_event,
   type shot_record,
   type stored_fleet,
-} from './types';
+} from './types.js';
 
 export type transition =
   | { ok: true; state: match_state; events: room_event[]; created?: match_state }

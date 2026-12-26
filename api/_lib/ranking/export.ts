@@ -1,6 +1,6 @@
-import { fleet_specs } from '../../../src/engine/fleet';
+import { fleet_specs } from '../../../src/engine/fleet.js';
 import type { barco_registrado, disparo_registrado, partida_registrada, resultado_disparo } from '../../../src/engine/memory';
-import { fail, ok, type result } from '../errors';
+import { fail, ok, type result } from '../errors.js';
 import type { match_state, stored_fleet } from '../rooms/types';
 import type { match_result_record } from './types';
 

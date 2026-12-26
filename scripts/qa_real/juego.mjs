@@ -44,15 +44,15 @@ export async function preparar_sala(A, B, { reto = false, nombre = '' } = {}) {
  * Juega hasta el final. Cada jugador dispara en barajado. `hasta` limita el nº de disparos (para escenarios con interrupción).
  * Devuelve el registro de disparos [{n, por, celda, result, ship_id}] y el ganador (si lo hay).
  */
-export async function jugar(A, B, sala, { nombre = '', hasta = Infinity, latidos = true } = {}) {
+export async function jugar(A, B, sala, { nombre = '', hasta = Infinity, latidos = true, memoria = null } = {}) {
   const por_id = { [A.id]: A, [B.id]: B };
-  const orden = { [A.id]: casillas_barajadas(), [B.id]: casillas_barajadas() };
-  const disparadas = { [A.id]: new Set(), [B.id]: new Set() };
+  const orden = memoria?.orden ?? { [A.id]: casillas_barajadas(), [B.id]: casillas_barajadas() };
+  const disparadas = memoria?.disparadas ?? { [A.id]: new Set(), [B.id]: new Set() };
   const registro = [];
   let turno = sala.turno;
   let ganador = null;
   let errores_oraculo = 0;
-  let n_esperado = 1;
+  let n_esperado = memoria?.n ?? 1;
   while (registro.length < hasta) {
     const yo = por_id[turno];
     const rival = turno === A.id ? B : A;
@@ -73,7 +73,7 @@ export async function jugar(A, B, sala, { nombre = '', hasta = Infinity, latidos
     if (latidos && registro.length % 10 === 0) await Promise.all([A, B].map((p) => p.api('POST', '/api/rooms/heartbeat', { code: sala.code })));
   }
   if (!errores_oraculo) check(`${nombre} los ${registro.length} resultados coinciden con el oráculo`, true);
-  return { registro, ganador };
+  return { registro, ganador, memoria: { orden, disparadas, n: n_esperado } };
 }
 
 /** Compara lo que ve cada jugador (GET state) con el registro y con las reglas de privacidad. */

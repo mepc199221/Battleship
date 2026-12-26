@@ -1,4 +1,4 @@
-import { verificar_jwt } from './auth.js';
+import { verificar_jwt_async } from './auth.js';
 import { ApiError, serializar_error } from './errores.js';
 import { con_traza, reportar_error } from './sentry.js';
 
@@ -48,7 +48,7 @@ export function crear_handler(opciones: opciones_handler) {
         throw new ApiError('method_not_allowed', 'Método HTTP no permitido.');
       }
       if (opciones.autenticar !== false) {
-        user_id = verificar_jwt(req.headers.authorization).user_id;
+        user_id = (await verificar_jwt_async(req.headers.authorization)).user_id;
       }
       const resultado = await con_traza(req.headers, `${metodo} api`, () =>
         opciones.ejecutar({ user_id: user_id ?? '', req, body: req.body, query: req.query ?? {} }),

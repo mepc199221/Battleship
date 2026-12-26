@@ -48,8 +48,9 @@ export function jwt_subject(token: string | null): string | null {
 }
 
 /** Cliente de Supabase con carga diferida: el módulo (y `@supabase/supabase-js`) solo se descargan al usar el tiempo real. */
-async function load_supabase_client(): Promise<realtime_client_like | null> {
-  const { obtener_supabase } = await import('../../services/supabase_client');
+async function load_supabase_client(access_token?: string | null): Promise<realtime_client_like | null> {
+  const { obtener_supabase, crear_cliente_realtime } = await import('../../services/supabase_client');
+  if (access_token) return crear_cliente_realtime(access_token) as unknown as realtime_client_like | null; // canales privados: con la sesión de la persona
   return obtener_supabase() as unknown as realtime_client_like | null;
 }
 
@@ -69,11 +70,11 @@ export function get_online_runtime(): online_runtime {
       events: create_polling_events_source(poll_ms), // los eventos `room:<code>` por Realtime quedan pendientes: se reconcilia con GET /state
       make_presence: (session, list_friend_ids) =>
         supabase_env && session.user_id
-          ? create_realtime_presence({ my_user_id: session.user_id, access_token: session.access_token, list_friend_ids, load_client: load_supabase_client })
+          ? create_realtime_presence({ my_user_id: session.user_id, access_token: session.access_token, list_friend_ids, load_client: () => load_supabase_client(session.access_token) })
           : unavailable_presence,
       make_challenges: (session, nickname_of) =>
         supabase_env && session.user_id
-          ? create_realtime_challenges({ my_user_id: session.user_id, access_token: session.access_token, load_client: load_supabase_client, nickname_of })
+          ? create_realtime_challenges({ my_user_id: session.user_id, access_token: session.access_token, load_client: () => load_supabase_client(session.access_token), nickname_of })
           : null,
     };
     return cached;

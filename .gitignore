@@ -29,3 +29,13 @@ android/capacitor-cordova-android-plugins/
 .vercel
 supabase/.temp
 supabase/.branches
+
+# Modo online: variables locales (solo se versiona .env.example) y estado de herramientas
+.env
+.env.*
+!.env.example
+.vercel/
+supabase/.temp/
+supabase/.branches/
+# Árboles de trabajo temporales de los agentes
+.claude/worktrees/

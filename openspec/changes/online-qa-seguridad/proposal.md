@@ -26,7 +26,7 @@ El modo online introduce cuentas, datos de otras personas y reglas de juego que 
 - Pruebas de penetración profesionales, pruebas de carga y de denegación de servicio.
 - Cumplimiento legal formal (RGPD, términos y política de privacidad): queda como pendiente de decisión del propietario.
 - Anti-trampas avanzado (detección de bots o de automatización de disparos).
-- Auditorías de las cuentas de Google, Supabase, Vercel y Sentry más allá de la configuración del repositorio.
+- Auditorías de las cuentas de Supabase, Vercel, Sentry, Cloudflare (Turnstile) y, en la segunda etapa, Google más allá de la configuración del repositorio.
 
 ## Impacto
 

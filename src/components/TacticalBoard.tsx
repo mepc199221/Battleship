@@ -36,10 +36,10 @@ interface tactical_board_props {
 }
 
 const view_classes: Record<cell_view, string> = {
-  unknown: 'bg-sky-950/20 hover:bg-sky-200/25',
+  unknown: 'bg-sky-950/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] hover:bg-sky-200/25 hover:shadow-[inset_0_0_0_1px_rgba(251,191,36,0.8)]',
   water: 'bg-sky-200/20',
-  hit: 'bg-alert-500/40',
-  sunk: 'bg-red-950/70',
+  hit: 'bg-alert-500/40 shadow-[inset_0_0_10px_rgba(239,68,68,0.7)]',
+  sunk: 'bg-red-950/70 shadow-[inset_0_0_12px_rgba(0,0,0,0.8)]',
   ship: 'bg-sky-950/30',
 };
 
@@ -113,6 +113,19 @@ export default function TacticalBoard({
     return () => observer.disconnect();
   }, [variant, webgl_ok]);
 
+  // Cartel de impacto: aparece al disparar y se retira solo (también con movimiento reducido).
+  const [banner, set_banner] = useState<{ key: string; text: string; sunk: boolean } | null>(null);
+  useEffect(() => {
+    if (!last_key || (last_view !== 'hit' && last_view !== 'sunk')) {
+      set_banner(null);
+      return;
+    }
+    const sunk = last_view === 'sunk';
+    set_banner({ key: last_key, sunk, text: sunk ? '¡Hundido!' : variant === 'enemy' ? '¡Impacto!' : '¡Nos alcanzan!' });
+    const timer = setTimeout(() => set_banner(null), 1300);
+    return () => clearTimeout(timer);
+  }, [last_key, last_view, variant]);
+
   // Sacudida del tablero cuando se hunde un barco (Web Animations: no remonta las celdas).
   useEffect(() => {
     if (last_view !== 'sunk') return;
@@ -139,7 +152,7 @@ export default function TacticalBoard({
         )}
       </div>
 
-      <div className="sea relative rounded-b-md p-3">
+      <div className="sea sea-depth relative rounded-b-md p-3">
         {variant === 'enemy' && (
           <div aria-hidden className="pointer-events-none absolute inset-3 overflow-hidden">
             <div className="radar-sweep absolute left-1/2 top-1/2 aspect-square w-[150%] -translate-x-1/2 -translate-y-1/2 animate-sweep opacity-40" />
@@ -153,6 +166,19 @@ export default function TacticalBoard({
             data-testid={`${variant}-flash`}
             className={`pointer-events-none absolute inset-0 z-10 animate-flash ${last_view === 'sunk' ? 'bg-red-600/40' : 'bg-alert-500/20'}`}
           />
+        )}
+
+        {banner && (
+          <div aria-hidden data-testid={`${variant}-impact-banner`} className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
+            <span
+              key={banner.key}
+              className={`animate-banner font-display rounded border-2 px-4 py-1 text-3xl font-black uppercase tracking-wide shadow-lg sm:text-4xl ${
+                banner.sunk ? 'border-amber-300 bg-red-700/90 text-amber-200' : 'border-alert-400 bg-radar-950/85 text-alert-400'
+              }`}
+            >
+              {banner.text}
+            </span>
+          </div>
         )}
 
         <div
@@ -216,7 +242,10 @@ export default function TacticalBoard({
               ].join(' ')}
             >
               {last_key === key && (view === 'hit' || view === 'sunk') && (
-                <span aria-hidden className="pointer-events-none absolute inset-0 animate-explode rounded-full bg-amber-400/70" />
+                <>
+                  <span aria-hidden className="pointer-events-none absolute inset-0 animate-explode rounded-full bg-amber-400/70" />
+                  <span aria-hidden className="pointer-events-none absolute inset-0 z-10 animate-shock rounded-full border-2 border-amber-300" />
+                </>
               )}
               {last_key === key && view === 'water' && (
                 <span aria-hidden className="pointer-events-none absolute inset-0 animate-ripple rounded-full border border-sky-300" />

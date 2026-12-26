@@ -114,3 +114,15 @@ body {
   }
   .animate-banner { transform: rotate(-4deg); }
 }
+
+/* Halo del tutorial: late solo si la persona no pidió movimiento reducido. */
+@keyframes halo {
+  50% { outline-color: rgba(251, 191, 36, 0); outline-offset: 10px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tour-halo {
+    outline: 2px solid rgba(251, 191, 36, 0.9);
+    outline-offset: 3px;
+    animation: halo 1.4s ease-out infinite;
+  }
+}

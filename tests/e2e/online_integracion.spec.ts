@@ -157,7 +157,11 @@ test.describe('Modo online integrado en la aplicación', () => {
     await ana.page.getByTestId('start-battle-button').click();
     await ana.page.getByTestId('room-abandon').click();
     await ana.page.getByTestId('room-abandon-confirm').click();
-    await ana.page.getByTestId('room-view-ranking').click(); // «Ver ranking» desde el fin de partida
+    await ana.page.getByTestId('room-view-record').click(); // «Mi récord» desde el fin de partida
+    await expect(ana.page.getByTestId('record-stars')).toHaveAttribute('aria-label', /^1 estrella,/);
+    await expect(ana.page.getByTestId('record-total')).toHaveText('1');
+    await expect(ana.page.getByTestId('record-match')).toHaveCount(1);
+    await ana.page.getByTestId('record-ranking').click();
     await expect(ana.page.getByTestId('ranking-row')).toHaveCount(2);
     const mine = ana.page.locator('[data-testid="ranking-row"]', { hasText: 'ana' }).first();
     await expect(mine.getByTestId('ranking-wins')).toHaveText('1');

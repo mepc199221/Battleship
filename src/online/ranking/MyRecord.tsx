@@ -114,7 +114,7 @@ export default function MyRecord({ my_user_id, on_back, on_ranking }: my_record_
               </div>
             </div>
             <dl className="grid grid-cols-2 gap-2 text-center text-sm sm:grid-cols-3">
-              <Stat id="stars" label="Estrellas (victorias)" value={String(rec.stars)} />
+              <Stat id="wins" label="Estrellas (victorias)" value={String(rec.stars)} />
               <Stat id="losses" label="Batallas perdidas" value={String(rec.losses)} />
               <Stat id="total" label="Batallas libradas" value={String(rec.total)} />
               <Stat id="winpct" label="Victorias" value={format_percent(rec.win_pct)} />

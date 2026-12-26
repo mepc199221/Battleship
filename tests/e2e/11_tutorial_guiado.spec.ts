@@ -136,4 +136,18 @@ test.describe('Tutorial interactivo', () => {
     const { ancho } = await page.evaluate(() => ({ ancho: document.documentElement.scrollWidth }));
     expect(ancho).toBeLessThanOrEqual(391);
   });
+
+  test('la portada trae el vídeo de la partida, sin autoplay y sin desborde en 390 px', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/?test_mode=true&inicio=on');
+    const video = page.getByTestId('home-demo-video');
+    await expect(video).toHaveAttribute('poster', /poster\.jpg/);
+    await expect(video).toHaveAttribute('controls', '');
+    await expect(video).not.toHaveAttribute('autoplay', /.*/);
+    await expect(video.locator('track[kind="captions"]')).toHaveAttribute('srclang', 'es');
+    const ancho = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(ancho).toBeLessThanOrEqual(391);
+    await page.getByTestId('home-start-tour').click();
+    await expect(page.getByTestId('tour-bubble')).toBeVisible();
+  });
 });

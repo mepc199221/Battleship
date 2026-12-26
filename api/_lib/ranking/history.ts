@@ -1,4 +1,4 @@
-import { fail, ok, type result } from '../errors';
+import { fail, ok, type result } from '../errors.js';
 import type { match_result_record } from './types';
 
 export const history_page_size = 20;

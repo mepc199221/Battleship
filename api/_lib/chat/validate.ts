@@ -1,4 +1,4 @@
-import { fail, ok, type result } from '../errors';
+import { fail, ok, type result } from '../errors.js';
 
 export const max_message_length = 280;
 

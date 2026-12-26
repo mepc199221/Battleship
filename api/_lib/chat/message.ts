@@ -1,7 +1,7 @@
-import { fail, ok, type result } from '../errors';
-import { mask_insults } from './filter';
-import { check_rate_limit } from './rate_limit';
-import { validate_message_body } from './validate';
+import { fail, ok, type result } from '../errors.js';
+import { mask_insults } from './filter.js';
+import { check_rate_limit } from './rate_limit.js';
+import { validate_message_body } from './validate.js';
 
 export interface chat_participants {
   host_id: string;

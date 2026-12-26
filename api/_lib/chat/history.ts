@@ -1,4 +1,4 @@
-import { fail, ok, type result } from '../errors';
+import { fail, ok, type result } from '../errors.js';
 import type { chat_message, chat_participants } from './message';
 
 export const history_limit = 50;

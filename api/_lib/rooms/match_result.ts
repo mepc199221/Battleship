@@ -1,5 +1,5 @@
 import type { match_result_record } from '../ranking/types';
-import { opponent_of } from './room_state';
+import { opponent_of } from './room_state.js';
 import type { match_state } from './types';
 
 const is_hit = (r: string): boolean => r === 'hit' || r === 'sunk';

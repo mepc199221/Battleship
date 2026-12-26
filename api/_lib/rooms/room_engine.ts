@@ -2,10 +2,10 @@
  * Núcleo de juego del servidor: valida flotas y resuelve disparos reutilizando `src/engine/`.
  * Puro y determinista; no conoce Supabase ni la red.
  */
-import { can_place_ship, coord_to_label, create_empty_board, fire_at, is_fleet_sunk, label_to_coord, place_ship, ship_cells_for } from '../../../src/engine/board';
-import { fleet_specs } from '../../../src/engine/fleet';
+import { can_place_ship, coord_to_label, create_empty_board, fire_at, is_fleet_sunk, label_to_coord, place_ship, ship_cells_for } from '../../../src/engine/board.js';
+import { fleet_specs } from '../../../src/engine/fleet.js';
 import type { board, coord, orientation, ship_id, shot_outcome } from '../../../src/engine/types';
-import { fail, ok, type result } from '../errors';
+import { fail, ok, type result } from '../errors.js';
 import type { shot_record, stored_fleet } from './types';
 
 const canonical_cell = /^[A-J](10|[1-9])$/;

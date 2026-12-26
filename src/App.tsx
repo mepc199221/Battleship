@@ -26,6 +26,7 @@ import { level_labels, type country_info } from './services/countries';
 import { parse_voice_command, type voice_command } from './services/voice_command_parser';
 import { carryover_reward } from './engine/power_ups';
 import { load_arsenal, save_arsenal } from './services/arsenal_store';
+import GuidedTour, { is_tour_auto_enabled, mark_tour_seen } from './components/GuidedTour';
 import { is_arsenal_enabled, is_home_enabled, is_memory_enabled, is_test_mode, is_voice_confirm_default_on } from './services/test_mode';
 import { cargar_memoria, guardar_partida, type origen_memoria } from './services/memory_store';
 import { construir_partida, crear_memoria_vacia, registrar_partida, type memoria as tipo_memoria } from './engine/memory';
@@ -79,6 +80,9 @@ export default function App() {
   const [recompensa, set_recompensa] = useState('');
   const arsenal_guardado_ref = useRef<number | null>(null);
   const [pending, set_pending] = useState<pending_state | null>(null);
+  const [tour_open, set_tour_open] = useState(false);
+  // Partida de práctica del tutorial: no toca la memoria ni el arsenal guardados.
+  const [practica, set_practica] = useState(false);
   const [seconds_left, set_seconds_left] = useState(confirm_timeout_s);
   const partida_guardada_ref = useRef<number | null>(null);
   const memoria_activa = is_memory_enabled();
@@ -98,7 +102,7 @@ export default function App() {
 
   // Al terminar una partida se anota en la bitácora y la IA la usa en la siguiente.
   useEffect(() => {
-    if (!game || game.phase === 'battle' || !memoria_activa) return;
+    if (!game || game.phase === 'battle' || !memoria_activa || practica) return;
     if (partida_guardada_ref.current === game.started_at) return;
     partida_guardada_ref.current = game.started_at;
     const partida = construir_partida(game, Date.now());
@@ -107,11 +111,11 @@ export default function App() {
       set_memoria_origen(origen);
       set_memoria_estado('Partida guardada en la memoria para futuros ataques');
     });
-  }, [game, memoria_activa]);
+  }, [game, memoria_activa, practica]);
 
   // Al terminar la partida se guardan las ráfagas (las que sobran + la recompensa) para la siguiente.
   useEffect(() => {
-    if (!game || game.phase === 'battle' || !is_arsenal_enabled()) return;
+    if (!game || game.phase === 'battle' || !is_arsenal_enabled() || practica) return;
     if (arsenal_guardado_ref.current === game.started_at) return;
     arsenal_guardado_ref.current = game.started_at;
     const intacta = game.player_board.ships.every((s) => !is_ship_sunk(game.player_board, s));
@@ -119,7 +123,7 @@ export default function App() {
     const total = save_arsenal(game.power_ups.salvo + premio);
     if (premio > 0) set_recompensa(`Recompensa: +${premio} ráfaga${premio > 1 ? 's' : ''}${intacta ? ' (victoria sin perder ningún buque)' : ''}. Arsenal para la próxima partida: ${total}.`);
     else if (total > 0) set_recompensa(`Arsenal para la próxima partida: ${total} ráfaga${total > 1 ? 's' : ''}.`);
-  }, [game]);
+  }, [game, practica]);
 
   const select_country = (country: country_info) => {
     play_ui_click();
@@ -129,19 +133,38 @@ export default function App() {
   const go_to_placement = () => {
     if (!selected) return;
     play_ui_click();
-    set_player_fleet(initial_fleet());
+    set_player_fleet(practica ? create_empty_board() : initial_fleet());
     set_screen('placement');
   };
 
   const begin_battle = () => {
     if (!selected || player_fleet.ships.length !== fleet_specs.length) return;
     set_memoria_estado('');
-    battle.start_game({ country_name: selected.name_es, difficulty: selected.level, player_board: player_fleet, memoria: memoria_activa ? memoria : null, starting_salvos: is_arsenal_enabled() ? load_arsenal() : 0 });
+    battle.start_game({ country_name: selected.name_es, difficulty: selected.level, player_board: player_fleet, memoria: memoria_activa && !practica ? memoria : null, starting_salvos: is_arsenal_enabled() && !practica ? load_arsenal() : 0 });
     set_recompensa('');
     set_screen('battle');
   };
 
+  const start_tour = () => {
+    battle.reset();
+    set_selected(null);
+    set_pending(null);
+    set_mode('cpu');
+    set_player_fleet(create_empty_board());
+    set_screen('map');
+    set_practica(true);
+    set_show_home(false);
+    set_tour_open(true);
+  };
+
+  const close_tour = () => {
+    mark_tour_seen();
+    set_tour_open(false);
+    if (screen !== 'battle') set_practica(false);
+  };
+
   const back_to_map = () => {
+    set_practica(false);
     battle.reset();
     set_selected(null);
     set_player_fleet(initial_fleet());
@@ -149,6 +172,7 @@ export default function App() {
   };
 
   const rematch = () => {
+    set_practica(false);
     battle.reset();
     set_player_fleet(initial_fleet());
     set_screen('placement');
@@ -376,7 +400,12 @@ export default function App() {
         extra_actions={<InstallButton />}
         in_progress={in_progress}
         on_continue={() => set_show_home(false)}
+        on_start_tour={start_tour}
         on_start_cpu={() => {
+          if (is_tour_auto_enabled()) {
+            start_tour();
+            return;
+          }
           set_mode('cpu');
           set_show_home(false);
         }}
@@ -399,12 +428,19 @@ export default function App() {
           <h1 className="text-xl font-bold uppercase tracking-[0.3em] text-radar-400">Batalla Naval · Centro de mando</h1>
           <p className="text-xs text-radar-400/70">General, la flota espera sus órdenes.</p>
         </div>
-        <div className="flex items-center gap-3 text-xs uppercase tracking-wider">
+        <div className="flex flex-wrap items-center gap-2 text-xs uppercase tracking-wider sm:gap-3">
           <span data-testid="phase-indicator" data-screen={screen} className="rounded border border-radar-600 px-2 py-1">
             Fase: {screen === 'map' && mode === 'versus' ? 'Versus' : screen === 'map' ? '1 · Objetivo' : screen === 'placement' ? '2 · Despliegue' : '3 · Combate'}
           </span>
-          <button type="button" data-testid="home-button" className="btn px-2 py-1 text-xs" onClick={() => set_show_home(true)}>
+          <button type="button" data-testid="home-button" className="btn px-2 py-1 text-xs" onClick={() => {
+              set_tour_open(false);
+              set_show_home(true);
+            }}
+          >
             Inicio
+          </button>
+          <button type="button" data-testid="tour-open-button" className="btn px-2 py-1 text-xs" onClick={start_tour}>
+            Cómo se juega
           </button>
           <button type="button" data-testid="bitacora-button" className="btn px-2 py-1 text-xs" onClick={() => set_bitacora_abierta(true)}>
             Bitácora{memoria_activa && memoria ? ` (${memoria.aprendizaje.partidas_totales})` : ''}
@@ -540,9 +576,11 @@ export default function App() {
           on_back_to_map={back_to_map}
           on_rematch={rematch}
           recompensa={recompensa}
-          memoria_estado={memoria_activa ? memoria_estado || 'Guardando en la memoria…' : 'Memoria desactivada (modo de prueba)'}
+          memoria_estado={practica ? 'Partida de práctica: no se guarda en la memoria' : memoria_activa ? memoria_estado || 'Guardando en la memoria…' : 'Memoria desactivada (modo de prueba)'}
         />
       )}
+
+      {tour_open && <GuidedTour on_close={close_tour} />}
 
       {bitacora_abierta && (
         <BitacoraPanel memoria={memoria} origen={memoria_origen} habilitada={memoria_activa} on_close={() => set_bitacora_abierta(false)} />

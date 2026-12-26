@@ -98,11 +98,31 @@ test.describe('Ayuda de voz', () => {
     await expect(page.getByTestId('voice-help-map')).toHaveCount(0);
   });
 
-  test('en la batalla se explica cómo disparar y hay más variantes de español', async ({ page }) => {
+  test('en la batalla se explica cómo disparar; el idioma es solo español Latinoamérica y se elige la voz', async ({ page }) => {
+    await page.addInitScript(() => {
+      const voces = [
+        { name: 'Voz España', lang: 'es-ES', voiceURI: 'v-es' },
+        { name: 'Paulina', lang: 'es-MX', voiceURI: 'v-mx' },
+        { name: 'Sofía', lang: 'es-419', voiceURI: 'v-419' },
+        { name: 'Alex', lang: 'en-US', voiceURI: 'v-en' },
+        { name: 'Diego', lang: 'es-AR', voiceURI: 'v-ar' },
+      ];
+      Object.defineProperty(window.speechSynthesis, 'getVoices', { value: () => voces, configurable: true });
+    });
     await start_battle_by_clicks(page);
     await expect(page.getByTestId('voice-help-battle')).toContainText('Fuego en B4');
-    const opciones = await page.getByTestId('voice-lang-select').locator('option').allTextContents();
-    expect(opciones.join('|')).toContain('Colombia');
-    expect(opciones.length).toBeGreaterThanOrEqual(9);
+    await expect(page.getByTestId('voice-lang-select')).toHaveCount(0);
+    const opciones = await page.getByTestId('voice-hq-select').locator('option').allTextContents();
+    const texto = opciones.join('|');
+    expect(texto).toContain('Sofía');
+    expect(texto).toContain('Paulina');
+    expect(texto).toContain('Diego');
+    expect(texto).not.toContain('España');
+    expect(texto).not.toContain('Alex');
+    await page.getByTestId('voice-hq-select').selectOption('v-mx');
+    expect(await page.evaluate(() => localStorage.getItem('battleship.voz_hq'))).toBe('v-mx');
+    await page.reload();
+    await start_battle_by_clicks(page);
+    await expect(page.getByTestId('voice-hq-select')).toHaveValue('v-mx');
   });
 });

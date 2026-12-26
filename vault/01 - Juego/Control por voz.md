@@ -5,7 +5,7 @@ tags: [juego, voz]
 
 # Control por voz
 
-Funciona en **Chrome y Edge** (Web Speech API). Botón de micrófono con escucha continua, idiomas `es-ES`, `es-MX`, `es-AR`, `es-419`. El cuartel general responde con `SpeechSynthesis`; mientras habla, el reconocimiento ignora lo que oye (para no responderse a sí mismo).
+Funciona en **Chrome y Edge** (Web Speech API). Botón de micrófono con escucha continua, reconocimiento fijo en español de Latinoamérica (`es-419`). El cuartel general responde con `SpeechSynthesis`; el jugador elige entre las voces latinoamericanas del dispositivo (se excluye España) y puede probarla, y la elección se guarda; mientras habla, el reconocimiento ignora lo que oye (para no responderse a sí mismo).
 
 Si el navegador no soporta voz o se niega el permiso, aparece un aviso y el cuadro **Orden escrita** usa el **mismo parser** (las órdenes escritas se ejecutan al instante, sin confirmación).
 

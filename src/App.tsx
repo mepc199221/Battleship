@@ -15,7 +15,7 @@ import HomePage from './components/HomePage';
 import InstallButton from './components/InstallButton';
 import { GeneralCard } from './components/GeneralAvatar';
 import PendingOrder, { type pending_order } from './components/PendingOrder';
-import { use_voice_control } from './hooks/use_voice_control';
+import { use_voice_control, VOICE_LANG } from './hooks/use_voice_control';
 import { use_battle_game } from './hooks/use_battle_game';
 import { use_music } from './hooks/use_music';
 import { is_ship_sunk, can_place_ship, coord_key, coord_to_label, create_empty_board, is_in_bounds, place_ship, remove_ship, ship_cells_for } from './engine/board';
@@ -62,7 +62,7 @@ export default function App() {
   const [screen, set_screen] = useState<screen>('map');
   const [selected, set_selected] = useState<country_info | null>(null);
   const [player_fleet, set_player_fleet] = useState<board>(initial_fleet);
-  const [lang, set_lang] = useState('es-ES');
+  const lang = VOICE_LANG;
   const [feedback, set_feedback] = useState('');
   const [tts_enabled, set_tts_enabled] = useState(true);
   const [sound_enabled, set_sound_on] = useState(true);
@@ -418,8 +418,6 @@ export default function App() {
       <VoiceControls
         help_context={screen === 'battle' ? 'battle' : screen === 'map' ? 'map' : null}
         voice={voice}
-        lang={lang}
-        on_lang_change={set_lang}
         on_text_command={(text) => handle_command(text, 'text')}
         feedback={feedback}
         tts_enabled={tts_enabled}

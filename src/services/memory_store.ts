@@ -24,8 +24,12 @@ function escribir_local(m: memoria): boolean {
   }
 }
 
+/** `/api/memoria` solo existe en el servidor de desarrollo (escribe memoria.json); el sitio publicado usa el navegador. */
+const hay_api_memoria = !import.meta.env.PROD;
+
 export async function cargar_memoria(): Promise<{ memoria: memoria; origen: origen_memoria }> {
   try {
+    if (!hay_api_memoria) throw new Error('sin API de memoria');
     const respuesta = await fetch('/api/memoria', { cache: 'no-store' });
     if (respuesta.ok) {
       const datos: unknown = await respuesta.json();
@@ -41,6 +45,7 @@ export async function cargar_memoria(): Promise<{ memoria: memoria; origen: orig
 /** Guarda la partida en `memoria.json` y, si no hay API, en el navegador. */
 export async function guardar_partida(partida: partida_registrada): Promise<origen_memoria> {
   try {
+    if (!hay_api_memoria) throw new Error('sin API de memoria');
     const respuesta = await fetch('/api/memoria', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

@@ -13,7 +13,8 @@ test.describe('Control por voz (Web Speech API simulada)', () => {
       await page.getByTestId('mic-button').click();
       await expect(page.getByTestId('mic-button')).toHaveAttribute('aria-pressed', 'true');
       await expect(page.getByTestId('voice-status')).toHaveAttribute('data-listening', 'true');
-      await expect(page.getByTestId('control-mode')).toContainText('Voz');
+      await expect(page.getByTestId('control-mode')).toHaveCount(0); // la etiqueta «Control» ya no existe
+      await expect(page.getByTestId('mic-button')).toHaveAttribute('aria-pressed', 'true');
 
       await say(page, 'Fuego en A1');
       await expect(page.getByTestId('enemy-cell-A1')).toHaveAttribute('data-state', 'hit');
@@ -79,7 +80,7 @@ test.describe('Control por voz (Web Speech API simulada)', () => {
 
       await page.getByTestId('mic-button').click(); // apagar micrófono
       await expect(page.getByTestId('voice-status')).toHaveAttribute('data-listening', 'false');
-      await expect(page.getByTestId('control-mode')).not.toContainText('Voz');
+      await expect(page.getByTestId('mic-button')).toHaveAttribute('aria-pressed', 'false');
 
       await page.getByTestId('enemy-cell-D1').click();
       await expect(page.getByTestId('enemy-cell-D1')).toHaveAttribute('data-state', 'hit');

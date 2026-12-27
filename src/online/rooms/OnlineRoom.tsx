@@ -152,7 +152,7 @@ export default function OnlineRoom({ code, client, chat, events, on_leave, on_en
       {state.status === 'placing' && <Placing state={state} on_ready={(b) => void match.mark_ready(b)} on_back={() => set_confirm_leave(true)} busy={match.busy} />}
 
       {(state.status === 'battle' || over) && state.opponent && (
-        <OnlineBattle state={state} seconds_left={match.seconds_left} busy={match.busy} action_error={match.action_error} on_shoot={(cell) => void match.shoot(cell)} on_abandon={() => void match.abandon()} />
+        <OnlineBattle state={state} seconds_left={match.seconds_left} busy={match.busy} pending_cell={match.pending_cell} action_error={match.action_error} on_shoot={(cell) => void match.shoot(cell)} on_abandon={() => void match.abandon()} />
       )}
 
       {state.status === 'placing' && (state.my_ready || confirm_leave) && (

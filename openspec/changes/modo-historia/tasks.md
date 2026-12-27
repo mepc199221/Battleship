@@ -41,3 +41,9 @@
 - [x] 6.10 Al zarpar el foco pasa a la escena (con `aria-label`); el diálogo final atrapa el foco (Tab y Mayús+Tab dan la vuelta) y Esc vuelve al mapa dejando el foco en el selector. Prueba: `18_historia_pulido_visual.spec.ts`.
 - [x] 6.11 Mientras `fin` está en vuelo la pantalla final dice «Guardando el resultado…» (nunca «Resultado sin guardar.»); 401 en `inicio` usa el mensaje de 6.4. Prueba: `18_historia_pulido_visual.spec.ts` (registra todos los textos que toma el estado).
 - [x] 6.12 Pulido visual: sin panel de voz en el modo historia (el interruptor de sonido pasa a la cabecera) y cabecera compacta, para que HUD y escena entren en 1440x900 y 390x844; pantalla final con fondo opaco, scroll interno y botones siempre visibles; barco con contraste y halo; casco vacío legible; leyenda del timeline (oleada, jefe) y marcas más gruesas; derrota en rojo con estrellas vacías visibles; marca y leyenda de «conquistado» en el mapa. Prueba: `18_historia_pulido_visual.spec.ts`.
+
+## 8. Campaña: desbloqueo país por país (BS-dev-backend-online)
+
+- [x] 8.1 Módulo puro `src/engine/historia/campana.ts`: orden determinista (nivel y luego `name_es`), desbloqueo (3 iniciales + 2 por conquista, conquistados siempre abiertos) y puntos/estrellas totales. Prueba: `historia_campana.spec.ts`.
+- [x] 8.2 Servidor: `inicio` rechaza un país bloqueado (403 `country_locked`); `progreso` añade `desbloqueados`, `siguientes`, `puntos_totales`, `estrellas_totales`, `conquistados_total`; `fin` añade `puntos_totales` y `desbloqueados_nuevos`. Prueba: `historia_servidor.spec.ts`.
+- [x] 8.3 `scripts/qa_real/fase_historia.mjs` comprueba el 403 de un país bloqueado, la apertura de 2 países y los puntos tras conquistar. Solo QA (`node --check` hecho; no ejecutado: aún no desplegado).

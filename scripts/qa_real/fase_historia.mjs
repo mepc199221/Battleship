@@ -8,7 +8,10 @@ if (/battleship-online\.vercel\.app|mepc/i.test(BASE) && !process.env.QA_PERMITI
   process.exit(2);
 }
 
-const PAIS = 'Fiji'; // nivel 1 (60 s)
+// Campaña: el orden es nivel y luego name_es; estos son los 3 primeros abiertos (nivel 1, 60 s) y uno bloqueado.
+// Si cambia el catálogo, la comprobación 'progreso.desbloqueados' los toma del propio servidor.
+const PAIS = 'Afghanistan';
+const BLOQUEADO = 'Japan'; // nivel 3: bloqueado al empezar
 const ids = [];
 async function usuario(nombre) {
   const clave = clave_aleatoria();
@@ -38,6 +41,11 @@ try {
   check('sin token: inicio 401', (await api('POST', '/api/historia/inicio', { cuerpo: { country: PAIS } })).status === 401);
   check('sin token: progreso 401', (await api('GET', '/api/historia/progreso')).status === 401);
   check('país inexistente 400', (await ini(ana, 'Atlantida')).status === 400);
+  const bloq = await ini(ana, BLOQUEADO);
+  check('inicio de un país bloqueado: 403 country_locked', bloq.status === 403 && bloq.datos?.error?.code === 'country_locked', `${bloq.status} ${JSON.stringify(bloq.datos).slice(0, 100)}`);
+  const p0 = await api('GET', '/api/historia/progreso', { token: ana.token });
+  check('progreso inicial: 3 desbloqueados, 0 puntos', p0.status === 200 && p0.datos.desbloqueados?.length === 3 && p0.datos.puntos_totales === 0 && p0.datos.conquistados_total === 0, JSON.stringify(p0.datos).slice(0, 200));
+  check('el país bloqueado no está entre los desbloqueados', !p0.datos.desbloqueados?.includes(BLOQUEADO));
   check('acción desconocida 404', (await api('GET', '/api/historia/nada', { token: ana.token })).status === 404);
 
   console.log('\n### Trampas (cada una invalida su partida)');
@@ -69,6 +77,12 @@ try {
   check('cierre doble: 409 run_closed', f2.status === 409 && f2.datos.error?.code === 'run_closed', JSON.stringify(f2.datos));
   const p = await api('GET', '/api/historia/progreso', { token: ana.token });
   check('progreso 200 con lista de países', p.status === 200 && Array.isArray(p.datos.paises), JSON.stringify(p.datos));
+  if (f.datos.conquistado) {
+    check('conquistar abre 2 países nuevos', f.datos.desbloqueados_nuevos?.length === 2 && p.datos.desbloqueados.length === 5, JSON.stringify([f.datos.desbloqueados_nuevos, p.datos.desbloqueados]));
+    check('los puntos totales suman el mejor del país', f.datos.puntos_totales === f.datos.score && p.datos.puntos_totales === f.datos.score && p.datos.conquistados_total === 1, JSON.stringify([f.datos.puntos_totales, p.datos.puntos_totales]));
+    const nuevo = await ini(ana, f.datos.desbloqueados_nuevos[0]);
+    check('un país recién desbloqueado se puede iniciar', nuevo.status === 200, `${nuevo.status}`);
+  } else console.log('  (sin conquista con eventos vacíos: se omiten las comprobaciones de apertura; cubiertas por pruebas unitarias)');
   const pb = await api('GET', '/api/historia/progreso', { token: beto.token });
   check('progreso de otro usuario vacío', pb.status === 200 && pb.datos.paises.length === 0);
 

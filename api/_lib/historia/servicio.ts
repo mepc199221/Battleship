@@ -4,8 +4,8 @@
  */
 import { ApiError } from '../errores.js';
 import { crear_handler } from '../handler.js';
-import { duracion_ruta_ms, type simulador } from './tipos.js';
-import { comprobar_trampas, imposible, leer_cuerpo_fin } from './validar.js';
+import { ConflictoRunEnCurso, UsuarioInexistente, duracion_ruta_ms, type simulador } from './tipos.js';
+import { comprobar_duracion_real, comprobar_trampas, imposible, leer_cuerpo_fin, margen_tiempo_ms } from './validar.js';
 
 export const limite_inicios_hora = 30;
 export const ventana_inicios_ms = 60 * 60 * 1000;
@@ -83,7 +83,23 @@ export function crear_handlers_historia(deps: dependencias_historia) {
         }
         await deps.almacen.invalidar_en_curso(ctx.user_id);
         const seed = deps.semilla();
-        const run_id = await deps.almacen.crear_run({ user_id: ctx.user_id, country, level, seed, started_at: ahora });
+        const nueva = { user_id: ctx.user_id, country, level, seed, started_at: ahora };
+        let run_id: string;
+        try {
+          run_id = await deps.almacen.crear_run(nueva);
+        } catch (e) {
+          if (e instanceof UsuarioInexistente) throw new ApiError('unauthenticated', 'Sesión no válida.');
+          if (!(e instanceof ConflictoRunEnCurso)) throw e;
+          // Otra petición del mismo usuario creó su partida entre medias: se cierra y se reintenta una sola vez.
+          await deps.almacen.invalidar_en_curso(ctx.user_id);
+          try {
+            run_id = await deps.almacen.crear_run(nueva);
+          } catch (e2) {
+            if (e2 instanceof UsuarioInexistente) throw new ApiError('unauthenticated', 'Sesión no válida.');
+            if (e2 instanceof ConflictoRunEnCurso) throw new ApiError('run_in_progress', 'Ya hay una partida en curso.');
+            throw e2;
+          }
+        }
         return { run_id, seed, level, started_at: new Date(ahora).toISOString() };
       },
     }),
@@ -118,8 +134,14 @@ export function crear_handlers_historia(deps: dependencias_historia) {
         const ruta = duracion_ruta_ms(run.level);
         const coherente =
           Number.isFinite(r.puntos) && r.puntos >= 0 && r.casco >= 0 && r.casco <= 5 && r.disparos >= 0 && r.aciertos >= 0 &&
-          r.aciertos <= r.disparos && r.duracion_ms >= 0 && r.duracion_ms <= ruta + 5000 && !(r.completada && r.derrota);
+          r.aciertos <= r.disparos && r.duracion_ms >= 0 && r.duracion_ms <= ruta + margen_tiempo_ms && !(r.completada && r.derrota);
         if (!coherente) return invalidar();
+
+        try {
+          comprobar_duracion_real(deps.ahora() - run.started_at, r.duracion_ms);
+        } catch {
+          return invalidar();
+        }
 
         const status = r.completada ? 'completada' : r.derrota ? 'derrota' : 'invalida';
         const cierre = await deps.almacen.registrar_fin({

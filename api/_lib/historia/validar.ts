@@ -1,11 +1,13 @@
 /** Validación pura del cuerpo de `fin` y de las reglas anti-trampa. Sin E/S. */
 import { ApiError } from '../errores.js';
 import type { EntradaRuta } from './tipos.js';
-import { duracion_ruta_ms } from './tipos.js';
+import { prorroga_jefe_s } from '../../../src/engine/historia/tipos.js';
+import { duracion_max_abierta_ms, duracion_ruta_ms } from './tipos.js';
 
 export const max_eventos = 600;
 export const max_cuerpo_bytes = 64 * 1024;
-export const margen_tiempo_ms = 5000;
+/** Tiempo extra tras el final de la ruta: el jefe puede caer hasta la prórroga del motor (25 s), no solo 5 s. */
+export const margen_tiempo_ms = prorroga_jefe_s * 1000;
 export const fraccion_duracion_minima = 0.8;
 /** Cadencia máxima sostenida: 3,2 disparos/s medida en ventanas de 5 s (16 disparos). */
 export const ventana_cadencia_ms = 5000;
@@ -47,10 +49,10 @@ export function leer_cuerpo_fin(cuerpo: unknown): { run_id: string; disparos: En
   return { run_id: cuerpo.run_id, disparos, carriles };
 }
 
-/** Reglas anti-trampa (422 `invalid_run`): tiempos, coordenadas, cadencia y duración real. */
+/** Reglas anti-trampa (422 `invalid_run`) previas al motor: tiempos, coordenadas, cadencia y máximo abierto. */
 export function comprobar_trampas(disparos: EntradaRuta['disparos'], carriles: EntradaRuta['carriles'], nivel: 1 | 2 | 3, real_ms: number): void {
   const ruta = duracion_ruta_ms(nivel);
-  if (real_ms < ruta * fraccion_duracion_minima) throw imposible();
+  if (real_ms > duracion_max_abierta_ms(nivel)) throw imposible();
   const limite = ruta + margen_tiempo_ms;
   for (const lista of [disparos, carriles]) {
     let previo = -Infinity;
@@ -64,4 +66,12 @@ export function comprobar_trampas(disparos: EntradaRuta['disparos'], carriles: E
   for (let i = max_disparos_ventana; i < disparos.length; i++) {
     if (disparos[i].t - disparos[i - max_disparos_ventana].t < ventana_cadencia_ms) throw imposible();
   }
+}
+
+/**
+ * El tiempo real transcurrido debe ser ≥ 80 % del tiempo SIMULADO de la partida (no de la ruta entera):
+ * una derrota rápida es legítima y una victoria exige ≈ lo que dura su simulación.
+ */
+export function comprobar_duracion_real(real_ms: number, duracion_simulada_ms: number): void {
+  if (real_ms < duracion_simulada_ms * fraccion_duracion_minima) throw imposible();
 }

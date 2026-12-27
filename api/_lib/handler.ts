@@ -50,8 +50,15 @@ export function crear_handler(opciones: opciones_handler) {
       if (opciones.autenticar !== false) {
         user_id = (await verificar_jwt_async(req.headers.authorization)).user_id;
       }
+      // En Vercel `req.body` es un getter que lanza si el JSON es inválido (truncado, NaN, Infinity, binario): es 400, no 500.
+      let body: unknown;
+      try {
+        body = req.body;
+      } catch {
+        throw new ApiError('invalid_request', 'Cuerpo no válido.');
+      }
       const resultado = await con_traza(req.headers, `${metodo} api`, () =>
-        opciones.ejecutar({ user_id: user_id ?? '', req, body: req.body, query: req.query ?? {} }),
+        opciones.ejecutar({ user_id: user_id ?? '', req, body, query: req.query ?? {} }),
       );
       if (resultado instanceof ConEstado) res.status(resultado.estado).json(resultado.cuerpo);
       else res.status(200).json(resultado ?? { ok: true });

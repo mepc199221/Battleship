@@ -16,7 +16,7 @@ Todo se expone desde `src/online/friends/index.ts` y `src/online/ranking/index.t
 4. `set_access_token` de `http.ts` ya añade el JWT; en desarrollo sin backend usar los dobles.
 
 ## Rutas de amistades (propuestas, a acordar con backend)
-El contrato solo define las RPC; el cliente usa: `GET /api/friends`, `POST /api/friends/{request,respond,cancel,remove,block,unblock}`, `GET /api/friends/invite?code=`. Ranking: `GET /api/ranking` → `{ rows: [{ user_id, nickname, general_seed, wins, losses, accuracy (0-100), is_self? }] }`; `GET /api/matches?cursor=` → `{ matches: [{ id, opponent_nickname, result, shots, hits, finished_at }], next_cursor }`; `GET /api/matches/export?id=` → `{ filename, markdown }`. Los nombres exactos de campos deben confirmarse con `online-backend-BS-dev`.
+El contrato solo define las RPC; el cliente usa: `GET /api/friends`, `POST /api/friends/{request,respond,cancel,remove,block,unblock}`, `GET /api/friends/invite?code=`. Ranking: `GET /api/ranking` → `{ rows: [{ user_id, nickname, general_seed, wins, losses, accuracy (0-100), is_self? }] }`; `GET /api/matches?cursor=` → `{ matches: [{ id, opponent_nickname, result, shots, hits, finished_at }], next_cursor }`; `GET /api/matches/export?id=` → `{ filename, markdown }`. Los nombres exactos de campos deben confirmarse con `BS-dev-backend-online`.
 
 ## Banco de pruebas
 `/src/online/friends/harness.html?view=friends|ranking|history|invite` (solo desarrollo; no entra en el build). Lo usan las E2E de `tests/e2e/online_amigos.spec.ts`.

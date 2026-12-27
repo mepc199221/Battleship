@@ -1,5 +1,5 @@
 ---
-name: online-backend-BS-dev
+name: BS-dev-backend-online
 description: "Backend del modo online: esquema de Supabase, migraciones, políticas RLS, funciones serverless de Vercel y uso del motor del juego en el servidor."
 tools: Read, Glob, Grep, Write, Edit, Bash
 model: inherit

@@ -264,6 +264,32 @@ npm run memoria:reiniciar -- --confirmar   # destructivo: guarda un respaldo y v
 
 ---
 
+## Modo online
+
+Partidas entre dos personas con cuenta (usuario y clave), amigos, retos, chat, ranking y récord. El juego local contra la computadora sigue funcionando sin cuenta ni conexión.
+
+- **Arquitectura:** cliente React en Vercel + 7 funciones serverless (`api/`) + Supabase (Postgres, Auth y Realtime). El servidor es la autoridad: el tablero del rival nunca llega al navegador, y cada tabla tiene políticas RLS.
+- **Cuentas y amigos:** inicio de sesión con usuario y clave, perfil con apodo y avatar, código de amigo, lista con presencia en línea en tiempo real y bloqueo.
+- **Retos:** por amigo en línea, con aviso en vivo, o por enlace. «Retar por WhatsApp» y «Copiar enlace» comparten el mensaje *«¡Te reto a una batalla naval! Veamos quién tiene mejor estrategia»* junto con el enlace.
+- **Partida:** despliegue de flota, turnos de 45 s, chat con límite de ritmo, reconexión y revancha. Al terminar se muestra «¡Victoria!» o «Derrota». Un abandono o 120 s sin señal de vida cierran la sala (`pg_cron`).
+- **Mi récord:** una estrella por victoria, rangos de Grumete a Almirante, victorias, derrotas, batallas libradas, precisión e historial. Las partidas con menos de 5 disparos no cuentan.
+- **Tutorial:** «Cómo se juega» señala los elementos reales de la pantalla y ofrece una partida de práctica; la portada incluye un video corto de una partida.
+- **Seguridad:** tokens de sesión ES256 verificados en el servidor, canales de Realtime privados por usuario y por sala, límite de intentos contra fuerza bruta, registro protegido por Turnstile (falla cerrado si falta su configuración).
+
+### Ramas y entornos
+
+| Rama | Uso |
+|---|---|
+| `main` | Producción |
+| `main-online` | QA en un dominio estable de Vercel; toda funcionalidad nueva entra aquí primero por PR |
+
+Variables de entorno: copia `.env.example` a `.env` (nunca se versiona). Las migraciones están en `supabase/migrations/` y se aplican con `npx supabase db push`.
+
+### Pruebas del modo online
+
+- **Locales:** `npx playwright test` (incluye un servidor simulado del modo online, sin red).
+- **Reales contra QA:** guiones en `scripts/qa_real/` — usuarios de prueba `qa_*`, partidas de 2 y 4 jugadores con un oráculo que valida cada disparo, dos navegadores visibles (`ui_dos_navegadores.mjs`, `ui_continuar.mjs`), fase de seguridad (tokens falsos, acceso cruzado, Realtime, fuerza bruta) y `analisis_db.mjs`, que compara la base de datos con lo jugado (disparos, tableros, ganador, resultados, chat y cierre por cron). Requieren las credenciales de QA en `.env` y no se ejecutan en CI.
+
 ## Costo en tokens de crear este juego
 
 Medido con el registro real de la sesión de Claude Code (campo `usage` de cada llamada al modelo), no con una estimación.

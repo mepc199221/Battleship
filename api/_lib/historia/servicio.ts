@@ -5,7 +5,7 @@
 import { ApiError } from '../errores.js';
 import { crear_handler } from '../handler.js';
 import { ConflictoRunEnCurso, UsuarioInexistente, duracion_ruta_ms, type simulador } from './tipos.js';
-import { comprobar_trampas, imposible, leer_cuerpo_fin } from './validar.js';
+import { comprobar_duracion_real, comprobar_trampas, imposible, leer_cuerpo_fin, margen_tiempo_ms } from './validar.js';
 
 export const limite_inicios_hora = 30;
 export const ventana_inicios_ms = 60 * 60 * 1000;
@@ -134,8 +134,14 @@ export function crear_handlers_historia(deps: dependencias_historia) {
         const ruta = duracion_ruta_ms(run.level);
         const coherente =
           Number.isFinite(r.puntos) && r.puntos >= 0 && r.casco >= 0 && r.casco <= 5 && r.disparos >= 0 && r.aciertos >= 0 &&
-          r.aciertos <= r.disparos && r.duracion_ms >= 0 && r.duracion_ms <= ruta + 5000 && !(r.completada && r.derrota);
+          r.aciertos <= r.disparos && r.duracion_ms >= 0 && r.duracion_ms <= ruta + margen_tiempo_ms && !(r.completada && r.derrota);
         if (!coherente) return invalidar();
+
+        try {
+          comprobar_duracion_real(deps.ahora() - run.started_at, r.duracion_ms);
+        } catch {
+          return invalidar();
+        }
 
         const status = r.completada ? 'completada' : r.derrota ? 'derrota' : 'invalida';
         const cierre = await deps.almacen.registrar_fin({

@@ -172,7 +172,7 @@ test.describe('historia · servidor', () => {
       ['tiempos no crecientes', () => [{ t: 2000, x: 0, y: 0 }, { t: 1000, x: 0, y: 0 }]],
       ['tiempos repetidos', () => [{ t: 2000, x: 0, y: 0 }, { t: 2000, x: 0, y: 0 }]],
       ['tiempo negativo', () => [{ t: -5, x: 0, y: 0 }]],
-      ['tiempo fuera de la ruta', () => [{ t: duracion_ruta_ms(1) + 5001, x: 0, y: 0 }]],
+      ['tiempo fuera de la ruta', () => [{ t: duracion_ruta_ms(1) + 25_001, x: 0, y: 0 }]],
       ['x fuera de rango', () => [{ t: 1000, x: 1.5, y: 0 }]],
       ['y fuera de rango', () => [{ t: 1000, x: 0, y: -1.01 }]],
       ['cadencia sostenida de 5 disparos/s', () => eventos(60, 200)],
@@ -190,14 +190,14 @@ test.describe('historia · servidor', () => {
     }
   });
 
-  test('duración real menor al 80 % de la ruta: invalida; justo el 80 % pasa', async () => {
+  test('victoria con duración real menor al 80 % de su duración simulada: invalida; justo el 80 % pasa', async () => {
     for (const nivel of [1, 2, 3] as const) {
       const pais = country_catalog.find((c) => c.level === nivel)!.name_en;
-      const corto = montar();
+      const corto = montar({ duracion_ms: duracion_ruta_ms(nivel) });
       const a = (await llamar(corto.h.inicio, 'POST', yo, { country: pais })).cuerpo.run_id;
       corto.avanzar(duracion_ruta_ms(nivel) * 0.8 - 1);
       expect((await llamar(corto.h.fin, 'POST', yo, { run_id: a, eventos: [] })).estado).toBe(422);
-      const justo = montar();
+      const justo = montar({ duracion_ms: duracion_ruta_ms(nivel) });
       const b = (await llamar(justo.h.inicio, 'POST', yo, { country: pais })).cuerpo.run_id;
       justo.avanzar(duracion_ruta_ms(nivel) * 0.8);
       expect((await llamar(justo.h.fin, 'POST', yo, { run_id: b, eventos: [] })).estado).toBe(200);
@@ -328,5 +328,45 @@ test.describe('historia · servidor', () => {
     expect(es_error_pg({ code: '23503', message: 'x' }, '23505', /duplicate key/i)).toBe(false);
     expect(es_error_pg(null, '23505', /duplicate key/i)).toBe(false);
     expect(es_error_pg({ message: 'insert or update violates foreign key constraint "story_runs_user_id_fkey"' }, '23503', /foreign key/i)).toBe(true);
+  });
+
+  test('derrota rápida legítima: 10 s simulados con 9 s reales es derrota (no conquista); con 1 s real, invalida', async () => {
+    const derrota = { completada: false, derrota: true, casco: 0, puntos: 120, estrellas: 0 as const, duracion_ms: 10_000 };
+    const ok = montar(derrota);
+    const a = (await llamar(ok.h.inicio, 'POST', yo, { country: 'Fiji' })).cuerpo.run_id;
+    ok.avanzar(9000);
+    const r = await llamar(ok.h.fin, 'POST', yo, { run_id: a, eventos: [] });
+    expect(r.estado).toBe(200);
+    expect(r.cuerpo).toMatchObject({ status: 'derrota', score: 120, stars: 0, conquistado: false, progreso: null });
+    expect(ok.runs.get(a)!.cierre!.duration_ms).toBe(10_000);
+    expect(ok.progreso.size).toBe(0);
+
+    const trampa = montar(derrota);
+    const b = (await llamar(trampa.h.inicio, 'POST', yo, { country: 'Fiji' })).cuerpo.run_id;
+    trampa.avanzar(1000);
+    const t = await llamar(trampa.h.fin, 'POST', yo, { run_id: b, eventos: [] });
+    expect(t.estado).toBe(422);
+    expect(trampa.runs.get(b)!.status).toBe('invalida');
+  });
+
+  test('victoria cerrada antes del 80 % de su duración simulada: invalida y sin progreso', async () => {
+    const m = montar({ duracion_ms: 60_000 });
+    const { run_id } = (await llamar(m.h.inicio, 'POST', yo, { country: 'Fiji' })).cuerpo;
+    m.avanzar(30_000);
+    expect((await llamar(m.h.fin, 'POST', yo, { run_id, eventos: [] })).estado).toBe(422);
+    expect(m.progreso.size).toBe(0);
+  });
+
+  test('jefe que cae después de ruta + 5 s (hasta la prórroga de 25 s) es una victoria válida (6.8)', async () => {
+    const dur = duracion_ruta_ms(3) + 8000; // p. ej. 98 s en Japón
+    const nivel3 = country_catalog.find((c) => c.level === 3)!.name_en;
+    const m = montar({ duracion_ms: dur });
+    const { run_id } = (await llamar(m.h.inicio, 'POST', yo, { country: nivel3 })).cuerpo;
+    m.avanzar(dur + 2000);
+    const r = await llamar(m.h.fin, 'POST', yo, { run_id, eventos: [{ t: dur - 500, x: 0, y: 0 }] });
+    expect(r.estado).toBe(200);
+    expect(r.cuerpo.status).toBe('completada');
+    expect(() => comprobar_trampas([], [{ t: duracion_ruta_ms(3) + 25_000, c: 1 }], 3, dur)).not.toThrow();
+    expect(() => comprobar_trampas([], [{ t: duracion_ruta_ms(3) + 25_001, c: 1 }], 3, dur)).toThrow();
   });
 });

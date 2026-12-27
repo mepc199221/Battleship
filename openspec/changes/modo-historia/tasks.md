@@ -33,5 +33,7 @@
 - [x] 6.2 Duración máxima de una partida abierta (cierre automático como `invalida`). Aceptación: una partida abierta más de 15 minutos se rechaza. Prueba: unitaria.
 - [x] 6.5 JSON inválido (truncado, `NaN`, `Infinity`, binario) con token válido da 400 `invalid_request` y no 500 (`crear_handler` lee el cuerpo en try/catch). Prueba: unitaria.
 - [x] 6.6 Token válido de un usuario borrado (FK 23503) da 401 sin detalles en `inicio`. Detección de 23505/23503 robusta (`code`, `message`, `details`). Prueba: unitaria.
+- [x] 6.7 Una derrota legítima ya no da 422: el tiempo real debe ser ≥ 80 % del tiempo SIMULADO (`duracion_ms` del motor), no de la ruta; la derrota queda `derrota` y no conquista. Prueba: unitaria (derrota a 10 s con 9 s reales ok; con 1 s inválida; victoria antes del 80 % inválida).
+- [x] 6.8 Victorias legítimas en Japón (nivel 3) daban 422 si el jefe caía después de ruta + 5 s (≈ 8 % de semillas con el piloto; el motor concede 25 s de prórroga). Margen de tiempos y de duración subido a la prórroga del motor. Prueba: unitaria.
 - [ ] 6.3 Medir FPS y memoria de la escena 3D (Chromium con WebGL) y ajustar partículas si baja de 30 FPS. Aceptación: ≥ 30 FPS medido en la ruta del nivel 3. Prueba: medición con `performance` en E2E.
 - [ ] 6.4 Mensaje claro cuando el token caducó («Inicia sesión de nuevo para guardar») en lugar del aviso genérico de servidor. Aceptación: texto correcto en 401. Prueba: 5.3.

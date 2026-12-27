@@ -47,6 +47,8 @@ export interface pantalla_objeto {
   ry: number;
 }
 
+/** Tope de cambios de carril que se registran (el servidor rechaza listas largas). */
+export const max_cambios_carril = 300;
 const horizonte = 0.4;
 const alto_mar = 0.46;
 const colision = 0.75;
@@ -113,7 +115,7 @@ export class Simulacion {
   }
 
   cambiar_carril(c: number): boolean {
-    if (this.terminada || (c !== -1 && c !== 0 && c !== 1)) return false;
+    if (this.terminada || (c !== -1 && c !== 0 && c !== 1) || c === this.carril_actual || this.registro_carriles.length >= max_cambios_carril) return false;
     this.carril_actual = c;
     this.registro_carriles.push({ t: this.t_ms, c });
     return true;

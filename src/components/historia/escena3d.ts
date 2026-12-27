@@ -1,0 +1,366 @@
+import * as THREE from 'three';
+import { pantalla_barco, proyectar, type evento_sim, type Simulacion, type objeto_sim, type tipo_objeto } from '../../engine/historia';
+import { build_ship_model, dispose_object } from '../../services/ship_models';
+import type { opciones_vista, vista_historia } from './vista';
+
+const fov = 50;
+const altura_camara = 4;
+/** Cabeceo para que el horizonte quede en y = 0,4 de la pantalla (igual que el motor). */
+const cabeceo = Math.atan(0.2 * Math.tan(THREE.MathUtils.degToRad(fov / 2)));
+const y_min = 0.41;
+
+interface entrada {
+  raiz: THREE.Group;
+  barra: THREE.Group;
+  relleno: THREE.Mesh;
+  tipo: tipo_objeto;
+  fase: number;
+  vida: number;
+}
+
+interface particula {
+  mesh: THREE.Mesh;
+  v: THREE.Vector3;
+  vida: number;
+  max: number;
+  base: number;
+}
+
+/** Escena 3D: barco propio, mar, rocas, barcos, misiles y jefe, posicionados exactamente donde el motor los proyecta. */
+export class Escena3D implements vista_historia {
+  private renderer: THREE.WebGLRenderer;
+  private scene = new THREE.Scene();
+  private camera = new THREE.PerspectiveCamera(fov, 1, 0.5, 3000);
+  private raycaster = new THREE.Raycaster();
+  private entradas = new Map<number, entrada>();
+  private barco: THREE.Group;
+  private espuma: THREE.Mesh[] = [];
+  private particulas: particula[] = [];
+  private rastro: THREE.Mesh;
+  private rastro_vida = 0;
+  private sacudida = 0;
+  private reloj = 0;
+  private desde_dibujo = 0;
+  private observador: ResizeObserver;
+  private geo_barra = new THREE.PlaneGeometry(1, 1);
+  private mat_fondo = new THREE.MeshBasicMaterial({ color: 0x020617, depthTest: false });
+  private mat_barra = [0x22c55e, 0xfbbf24, 0xef4444].map((c) => new THREE.MeshBasicMaterial({ color: c, depthTest: false }));
+  private compartidos: { dispose(): void }[] = [];
+  private v = new THREE.Vector3();
+  private plano = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  private ray = new THREE.Ray();
+
+  constructor(private contenedor: HTMLElement, private opciones: opciones_vista) {
+    // Lanza si no hay WebGL: el llamador usa la vista 2D.
+    this.renderer = new THREE.WebGLRenderer({ antialias: !opciones.reducido, alpha: false, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    this.renderer.domElement.style.cssText = 'width:100%;height:100%;display:block;touch-action:none';
+    contenedor.appendChild(this.renderer.domElement);
+    this.scene.background = new THREE.Color(0x0b2438);
+    this.scene.add(new THREE.AmbientLight(0xffffff, 0.9));
+    const sol = new THREE.DirectionalLight(0xfff1dc, 2.4);
+    sol.position.set(-20, 40, 10);
+    this.scene.add(sol);
+
+    this.camera.position.set(0, altura_camara, 0);
+    this.camera.rotation.x = -cabeceo;
+
+    // Mar y cielo.
+    const geo_mar = new THREE.PlaneGeometry(4000, 4000);
+    const mat_mar = new THREE.MeshStandardMaterial({ color: 0x0d4f73, roughness: 0.5, metalness: 0.3 });
+    const mar = new THREE.Mesh(geo_mar, mat_mar);
+    mar.rotation.x = -Math.PI / 2;
+    this.scene.add(mar);
+    const geo_cielo = new THREE.PlaneGeometry(6000, 1500, 1, 1);
+    const colores = new Float32Array(4 * 3);
+    [new THREE.Color(0x07182a), new THREE.Color(0x07182a), new THREE.Color(0x4b86a8), new THREE.Color(0x4b86a8)].forEach((c, i) => c.toArray(colores, i * 3));
+    geo_cielo.setAttribute('color', new THREE.BufferAttribute(colores, 3));
+    const mat_cielo = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
+    const cielo = new THREE.Mesh(geo_cielo, mat_cielo);
+    cielo.position.set(0, 700, -1900);
+    this.scene.add(cielo);
+    this.compartidos.push(geo_mar, mat_mar, geo_cielo, mat_cielo);
+
+    // Líneas de espuma que vienen hacia el barco: dan sensación de avance.
+    const geo_espuma = new THREE.PlaneGeometry(1, 0.06);
+    const mat_espuma = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.22, depthWrite: false });
+    this.compartidos.push(geo_espuma, mat_espuma);
+    for (let i = 0; i < 14; i++) {
+      const m = new THREE.Mesh(geo_espuma, mat_espuma);
+      m.rotation.x = -Math.PI / 2;
+      m.userData.ox = ((i * 37) % 23) / 23 - 0.5;
+      this.scene.add(m);
+      this.espuma.push(m);
+    }
+
+    // Barco propio: mismo modelo y paleta que la flota del tablero.
+    this.barco = this.modelo_normalizado(() => {
+      const m = build_ship_model('battleship');
+      m.rotation.y = -Math.PI / 2;
+      return m;
+    });
+    this.scene.add(this.barco);
+
+    // Partículas (grupo fijo reutilizado) y estela del cañonazo.
+    const geo_p = new THREE.SphereGeometry(0.5, 6, 4);
+    const mats = { fuego: 0xffa21a, humo: 0x888888, chispa: 0xfff4c2, agua: 0xcfefff };
+    const mats_p = Object.values(mats).map((c) => new THREE.MeshBasicMaterial({ color: c }));
+    this.compartidos.push(geo_p, ...mats_p, this.geo_barra, this.mat_fondo, ...this.mat_barra);
+    const n = opciones.reducido ? 24 : 64;
+    for (let i = 0; i < n; i++) {
+      const mesh = new THREE.Mesh(geo_p, mats_p[i % mats_p.length]);
+      mesh.visible = false;
+      this.scene.add(mesh);
+      this.particulas.push({ mesh, v: new THREE.Vector3(), vida: 0, max: 1, base: 1 });
+    }
+    const geo_rastro = new THREE.BoxGeometry(1, 1, 1);
+    const mat_rastro = new THREE.MeshBasicMaterial({ color: 0xfde68a });
+    this.compartidos.push(geo_rastro, mat_rastro);
+    this.rastro = new THREE.Mesh(geo_rastro, mat_rastro);
+    this.rastro.visible = false;
+    this.scene.add(this.rastro);
+
+    this.observador = new ResizeObserver(() => this.redimensionar());
+    this.observador.observe(contenedor);
+    this.redimensionar();
+  }
+
+  redimensionar(): void {
+    const w = Math.max(1, this.contenedor.clientWidth);
+    const h = Math.max(1, this.contenedor.clientHeight);
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.camera.updateMatrixWorld(true);
+  }
+
+  /** Punto del mar (y = altura) que se ve en las coordenadas normalizadas de pantalla. */
+  private en_mar(x: number, y: number, altura: number, salida: THREE.Vector3): THREE.Vector3 {
+    this.camera.updateMatrixWorld();
+    this.v.set(x * 2 - 1, 1 - Math.max(y, y_min) * 2, 0.5).unproject(this.camera);
+    this.ray.origin.copy(this.camera.position);
+    this.ray.direction.copy(this.v).sub(this.camera.position).normalize();
+    this.plano.constant = -altura;
+    if (!this.ray.intersectPlane(this.plano, salida)) salida.set(0, altura, -400);
+    return salida;
+  }
+
+  private ancho_mundo(x: number, y: number, rx: number): number {
+    const a = new THREE.Vector3();
+    const b = new THREE.Vector3();
+    this.en_mar(x - rx, y, 0, a);
+    this.en_mar(x + rx, y, 0, b);
+    return Math.abs(b.x - a.x);
+  }
+
+  /** Modelo escalado para que su mayor dimensión horizontal mida 2 (radio unidad). */
+  private modelo_normalizado(crear: () => THREE.Object3D): THREE.Group {
+    const modelo = crear();
+    const caja = new THREE.Box3().setFromObject(modelo);
+    const tam = caja.getSize(new THREE.Vector3());
+    const k = 2 / Math.max(tam.x, tam.z, 0.001);
+    const raiz = new THREE.Group();
+    modelo.scale.multiplyScalar(k);
+    caja.setFromObject(modelo);
+    modelo.position.y -= caja.min.y;
+    raiz.add(modelo);
+    return raiz;
+  }
+
+  private crear_modelo(tipo: tipo_objeto): THREE.Group {
+    return this.modelo_normalizado(() => {
+      if (tipo === 'roca') {
+        const g = new THREE.Group();
+        const mat = new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.95, flatShading: true });
+        const a = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), mat);
+        a.scale.set(1, 0.7, 0.9);
+        const b = new THREE.Mesh(new THREE.IcosahedronGeometry(0.55, 0), mat);
+        b.position.set(0.8, -0.1, 0.3);
+        g.add(a, b);
+        return g;
+      }
+      if (tipo === 'misil') {
+        const g = new THREE.Group();
+        const cuerpo = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 1.1, 8), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.4, roughness: 0.4 }));
+        const punta = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.45, 8), new THREE.MeshStandardMaterial({ color: 0xdc2626 }));
+        const llama = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.5, 6), new THREE.MeshBasicMaterial({ color: 0xffa21a }));
+        cuerpo.rotation.x = punta.rotation.x = Math.PI / 2;
+        llama.rotation.x = -Math.PI / 2;
+        punta.position.z = 0.78;
+        llama.position.z = -0.8;
+        g.add(cuerpo, punta, llama);
+        g.position.y = 0.6;
+        return g;
+      }
+      const m = build_ship_model(tipo === 'jefe' ? 'carrier' : 'destroyer');
+      m.rotation.y = Math.PI / 2; // proa hacia la cámara
+      m.traverse((o) => {
+        if (o instanceof THREE.Mesh) (o.material as THREE.MeshStandardMaterial).emissive.set(tipo === 'jefe' ? 0x5a0b0b : 0x2a0a0a);
+      });
+      return m;
+    });
+  }
+
+  private crear_entrada(o: objeto_sim): entrada {
+    const raiz = this.crear_modelo(o.tipo);
+    this.scene.add(raiz);
+    const barra = new THREE.Group();
+    const fondo = new THREE.Mesh(this.geo_barra, this.mat_fondo);
+    fondo.scale.set(2.1, 0.3, 1);
+    const relleno = new THREE.Mesh(this.geo_barra, this.mat_barra[0]);
+    relleno.position.z = 0.01;
+    barra.add(fondo, relleno);
+    barra.renderOrder = 10;
+    fondo.renderOrder = 10;
+    relleno.renderOrder = 11;
+    this.scene.add(barra);
+    return { raiz, barra, relleno, tipo: o.tipo, fase: o.id * 1.7, vida: -1 };
+  }
+
+  actualizar(sim: Simulacion, dt: number): void {
+    this.reloj += dt;
+    this.desde_dibujo += dt;
+    // Con movimiento reducido se dibuja a 30 cuadros/s como máximo.
+    if (this.opciones.reducido && this.desde_dibujo < 1 / 30) {
+      this.animar_particulas(dt);
+      return;
+    }
+    const dt_dibujo = this.desde_dibujo;
+    this.desde_dibujo = 0;
+    const t = sim.t_ms / 1000;
+    const reducido = this.opciones.reducido;
+
+    // Barco propio.
+    const pb = pantalla_barco(sim.x_barco);
+    const ancho_b = this.ancho_mundo(pb.x, pb.y, 0.1);
+    this.en_mar(pb.x, pb.y, 0, this.barco.position);
+    this.barco.scale.setScalar(ancho_b / 2);
+    this.barco.position.y = reducido ? 0 : Math.sin(this.reloj * 1.6) * 0.08;
+    this.barco.rotation.z = reducido ? 0 : Math.sin(this.reloj * 1.1) * 0.03 - (sim.carril_actual - sim.x_barco) * 0.08;
+
+    // Objetos.
+    const vistos = new Set<number>();
+    for (const o of sim.objetos) {
+      vistos.add(o.id);
+      let e = this.entradas.get(o.id);
+      if (!e) {
+        e = this.crear_entrada(o);
+        this.entradas.set(o.id, e);
+      }
+      const p = proyectar(o);
+      const ww = this.ancho_mundo(p.x, p.y, p.rx);
+      const s = (ww / 2) * 0.92;
+      this.en_mar(p.x, p.y, 0, e.raiz.position);
+      e.raiz.scale.setScalar(s);
+      if (!reducido && o.tipo !== 'misil') e.raiz.position.y += Math.sin(this.reloj * 1.3 + e.fase) * 0.06 * s;
+      if (o.tipo === 'roca') e.raiz.rotation.y = o.id;
+      e.barra.position.set(e.raiz.position.x, e.raiz.position.y + s * (o.tipo === 'jefe' ? 1.5 : 1.7), e.raiz.position.z);
+      e.barra.scale.setScalar(s);
+      if (e.vida !== o.vida) {
+        e.vida = o.vida;
+        const r = Math.max(0, o.vida / o.vida_max);
+        e.relleno.scale.set(2 * r, 0.2, 1);
+        e.relleno.position.x = -(1 - r);
+        e.relleno.material = this.mat_barra[r > 0.6 ? 0 : r > 0.3 ? 1 : 2];
+      }
+    }
+    for (const [id, e] of this.entradas) {
+      if (vistos.has(id)) continue;
+      this.scene.remove(e.raiz, e.barra);
+      dispose_object(e.raiz);
+      this.entradas.delete(id);
+    }
+
+    // Espuma: cada línea recorre la pantalla de forma uniforme hacia el barco.
+    this.espuma.forEach((m, i) => {
+      const f = (i / this.espuma.length + (reducido ? 0 : t * 0.05)) % 1;
+      const y = 0.42 + 0.55 * f;
+      this.en_mar(0.5, Math.min(y, 0.99), 0, m.position);
+      m.position.x = (m.userData.ox as number) * this.ancho_mundo(0.5, y, 0.5) * 1.4;
+      m.scale.set(this.ancho_mundo(0.5, y, 0.5) * 0.25 + 0.01, 1, 1);
+    });
+
+    this.animar_particulas(dt_dibujo);
+
+    // Sacudida de cámara al recibir un golpe.
+    this.camera.position.x = this.sacudida > 0 && !reducido ? (Math.random() - 0.5) * this.sacudida : 0;
+    this.camera.position.y = altura_camara + (this.sacudida > 0 && !reducido ? (Math.random() - 0.5) * this.sacudida * 0.5 : 0);
+    this.sacudida = Math.max(0, this.sacudida - dt_dibujo * 2);
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  private animar_particulas(dt: number): void {
+    for (const p of this.particulas) {
+      if (p.vida <= 0) continue;
+      p.vida -= dt;
+      if (p.vida <= 0) {
+        p.mesh.visible = false;
+        continue;
+      }
+      p.mesh.position.addScaledVector(p.v, dt);
+      p.v.y -= 9 * dt;
+      p.mesh.scale.setScalar(p.base * (p.vida / p.max));
+    }
+    if (this.rastro_vida > 0) {
+      this.rastro_vida -= dt;
+      this.rastro.visible = this.rastro_vida > 0;
+    }
+  }
+
+  private lanzar(x: number, y: number, altura: number, n: number, fuerza: number, tam: number, vida = 0.6): void {
+    const centro = this.en_mar(x, y, altura, new THREE.Vector3());
+    const escala = this.ancho_mundo(x, y, 0.05) / 2;
+    let hechas = 0;
+    for (const p of this.particulas) {
+      if (hechas >= n) break;
+      if (p.vida > 0) continue;
+      p.mesh.position.copy(centro);
+      p.v.set((Math.random() - 0.5) * fuerza * escala * 2, (0.4 + Math.random()) * fuerza * escala, (Math.random() - 0.5) * fuerza * escala);
+      p.max = p.vida = vida * (0.6 + Math.random() * 0.6);
+      p.base = tam * escala * 2;
+      p.mesh.scale.setScalar(p.base);
+      p.mesh.visible = true;
+      hechas++;
+    }
+  }
+
+  efectos(eventos: evento_sim[]): void {
+    for (const e of eventos) {
+      if (e.tipo === 'disparo') {
+        const pb = pantalla_barco(0);
+        const a = this.en_mar(pb.x, pb.y - 0.05, 1.2, new THREE.Vector3());
+        const b = this.en_mar(e.x, e.y, 0.6, new THREE.Vector3());
+        this.rastro.position.copy(a).lerp(b, 0.5);
+        this.rastro.scale.set(0.06 * a.distanceTo(b) * 0.02 + 0.04, 0.04, a.distanceTo(b));
+        this.rastro.lookAt(b);
+        this.rastro.visible = true;
+        this.rastro_vida = 0.08;
+        if (e.acierto) this.lanzar(e.x, e.y, 0.6, 5, 4, 0.12, 0.35);
+        else this.lanzar(e.x, e.y, 0, 6, 4, 0.1, 0.5);
+      } else if (e.tipo === 'derribo') {
+        this.lanzar(e.x, e.y, 0.6, e.objeto === 'jefe' ? 28 : 14, 6, e.objeto === 'jefe' ? 0.5 : 0.28, 0.8);
+      } else if (e.tipo === 'choque') {
+        this.lanzar(e.x, e.y, 0.8, 16, 6, 0.3, 0.7);
+        this.sacudida = 0.5;
+      }
+    }
+  }
+
+  sobre_objeto(x: number, y: number): boolean {
+    this.raycaster.setFromCamera(new THREE.Vector2(x * 2 - 1, 1 - y * 2), this.camera);
+    const grupos = [...this.entradas.values()].map((e) => e.raiz);
+    return this.raycaster.intersectObjects(grupos, true).length > 0;
+  }
+
+  dispose(): void {
+    this.observador.disconnect();
+    for (const e of this.entradas.values()) dispose_object(e.raiz);
+    this.entradas.clear();
+    dispose_object(this.barco);
+    for (const c of this.compartidos) c.dispose();
+    this.scene.clear();
+    this.renderer.dispose();
+    this.renderer.forceContextLoss();
+    this.renderer.domElement.remove();
+  }
+}

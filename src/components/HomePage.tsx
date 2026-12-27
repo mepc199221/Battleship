@@ -11,6 +11,8 @@ interface home_page_props {
   on_start_versus: () => void;
   /** Abre el modo online (solo si está disponible en este despliegue). */
   on_start_online?: () => void;
+  /** Abre el modo historia. */
+  on_start_historia?: () => void;
   /** Hay una partida o un despliegue a medias: se ofrece continuar. */
   in_progress: boolean;
   on_continue: () => void;
@@ -41,7 +43,7 @@ const features = [
 
 const examples = ['Atacar Japón', 'Coloca el portaaviones en B3 horizontal', 'Acomoda el crucero en C4 parado', 'Fuego en C4', 'Mándale a D3', 'Ráfaga', 'Sí · Confirmo · Dale', 'No · Mejor no · Cancelar'];
 
-export default function HomePage({ on_start_cpu, on_start_versus, on_start_online, in_progress, on_continue, on_start_tour, extra_actions }: home_page_props) {
+export default function HomePage({ on_start_cpu, on_start_versus, on_start_online, on_start_historia, in_progress, on_continue, on_start_tour, extra_actions }: home_page_props) {
   const generals = sample_countries.map((name_en) => country_catalog.find((c) => c.name_en === name_en)).filter((c) => c !== undefined);
 
   return (
@@ -72,6 +74,11 @@ export default function HomePage({ on_start_cpu, on_start_versus, on_start_onlin
             <button type="button" data-testid="home-start-cpu" className={`btn px-6 py-3 ${on_start_online ? '' : 'btn-primary'}`} onClick={on_start_cpu}>
               🤖 Jugar contra la computadora
             </button>
+            {on_start_historia && (
+              <button type="button" data-testid="home-start-historia" className="btn px-6 py-3" onClick={on_start_historia}>
+                🧭 Modo historia
+              </button>
+            )}
             <button type="button" data-testid="home-start-versus" className="btn px-6 py-3" onClick={on_start_versus}>
               ⚔ Versus · 2 a 4 jugadores
             </button>

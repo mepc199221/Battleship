@@ -14,6 +14,8 @@ const gen = join(raiz, 'public', 'generado');
 const out = join(raiz, 'out');
 const demo = join(repo, 'public', 'demo');
 const args = process.argv.slice(2);
+const BASE = args.includes('--base'); // video base SIN narración (las voces van aparte, ver generar_voces.mjs)
+const nombre = BASE ? 'partida_base' : 'partida';
 mkdirSync(gen, { recursive: true });
 mkdirSync(out, { recursive: true });
 mkdirSync(demo, { recursive: true });
@@ -33,20 +35,23 @@ const fuente = join(repo, 'node_modules', '@fontsource', 'share-tech-mono', 'fil
 if (existsSync(fuente)) copyFileSync(fuente, join(gen, 'share-tech-mono.woff2'));
 else console.warn('Aviso: sin @fontsource/share-tech-mono (npm ci en la raíz); se usará una fuente monoespaciada del sistema.');
 
-// 2) Audio y plan
-if (!args.includes('--sin-audio')) correr('node', ['scripts/generar_audio.mjs']);
+// 2) Audio y plan (en --base se usa el plan fijo: los tiempos de rótulos y cierre no cambian aunque cambie la voz)
+if (BASE) copyFileSync(join(raiz, 'plan_fijo.json'), join(gen, 'plan.json'));
+if (!args.includes('--sin-audio')) correr('node', ['scripts/generar_audio.mjs', ...(BASE ? ['--base'] : [])]);
 if (args.includes('--solo-audio')) process.exit(0);
 
 // 3) Render
-const mp4 = join(out, 'partida.mp4');
-const webm = join(out, 'partida.webm');
-remotion(['render', 'src/index.ts', 'Partida', 'out/partida.mp4', '--codec=h264', '--crf=27', '--audio-codec=aac', '--audio-bitrate=128k', '--pixel-format=yuv420p', '--x264-preset=slow']);
-remotion(['render', 'src/index.ts', 'Partida', 'out/partida.webm', '--codec=vp9', '--crf=36', '--audio-codec=opus', '--audio-bitrate=96k']);
+const mp4 = join(out, `${nombre}.mp4`);
+const webm = join(out, `${nombre}.webm`);
+remotion(['render', 'src/index.ts', 'Partida', `out/${nombre}.mp4`, '--codec=h264', '--crf=27', '--audio-codec=aac', '--audio-bitrate=128k', '--pixel-format=yuv420p', '--x264-preset=slow', ...(BASE ? ['--props=props_base.json'] : [])]);
+remotion(['render', 'src/index.ts', 'Partida', `out/${nombre}.webm`, '--codec=vp9', '--crf=36', '--audio-codec=opus', '--audio-bitrate=96k', ...(BASE ? ['--props=props_base.json'] : [])]);
 
 // 4) Póster y copia a public/demo
 const plan = JSON.parse(readFileSync(join(gen, 'plan.json'), 'utf8'));
-remotion(['still', 'src/index.ts', 'Partida', 'out/poster.jpg', `--frame=${Math.round(2.6 * plan.fps)}`, '--image-format=jpeg', '--jpeg-quality=85']);
-for (const [a, b] of [[mp4, 'partida.mp4'], [webm, 'partida.webm'], [join(out, 'poster.jpg'), 'poster.jpg'], [join(gen, 'partida.es.vtt'), 'partida.es.vtt']]) copyFileSync(a, join(demo, b));
+if (!BASE) remotion(['still', 'src/index.ts', 'Partida', 'out/poster.jpg', `--frame=${Math.round(2.6 * plan.fps)}`, '--image-format=jpeg', '--jpeg-quality=85']);
+const copias = [[mp4, `${nombre}.mp4`], [webm, `${nombre}.webm`]];
+if (!BASE) copias.push([join(out, 'poster.jpg'), 'poster.jpg'], [join(gen, 'partida.es.vtt'), 'partida.es.vtt']);
+for (const [a, b] of copias) copyFileSync(a, join(demo, b));
 const mb = (f) => (statSync(f).size / 1048576).toFixed(2);
-console.log(`\nListo: partida.mp4 ${mb(mp4)} MB, partida.webm ${mb(webm)} MB, duración ${plan.duracion.toFixed(1)} s -> ${demo}`);
+console.log(`\nListo: ${nombre}.mp4 ${mb(mp4)} MB, ${nombre}.webm ${mb(webm)} MB, duración ${plan.duracion.toFixed(1)} s -> ${demo}`);
 for (const f of [mp4, webm]) if (statSync(f).size > 8 * 1048576) console.error(`AVISO: ${f} supera los 8 MB`);

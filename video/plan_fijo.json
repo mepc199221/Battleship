@@ -1,0 +1,873 @@
+{
+ "fps": 30,
+ "ancho": 1280,
+ "alto": 720,
+ "url": "battleship-online-roan.vercel.app",
+ "duracion": 50.44660025688599,
+ "frames": 1514,
+ "intro": {
+  "ini": 0,
+  "fin": 3.2
+ },
+ "cierre": {
+  "ini": 44.301861027861044,
+  "fin": 50.44660025688599
+ },
+ "segmentos": [
+  {
+   "id": "s1",
+   "src_ini": 4.143999999999999,
+   "src_fin": 9.177000000000001,
+   "vel": 0.9200181553651592,
+   "out_ini": 3.2,
+   "out_fin": 8.670544217687077,
+   "espera": 0,
+   "paso": {
+    "num": 1,
+    "titulo": "Elige al enemigo"
+   },
+   "etiqueta": null
+  },
+  {
+   "id": "s2",
+   "src_ini": 9.177000000000001,
+   "src_fin": 13.734,
+   "vel": 1,
+   "out_ini": 8.670544217687077,
+   "out_fin": 13.227544217687075,
+   "espera": 0,
+   "paso": {
+    "num": 2,
+    "titulo": "Despliega tu flota"
+   },
+   "etiqueta": null
+  },
+  {
+   "id": "s3",
+   "src_ini": 13.734,
+   "src_fin": 21.224,
+   "vel": 1.4,
+   "out_ini": 13.227544217687075,
+   "out_fin": 18.577544217687077,
+   "espera": 0,
+   "paso": null,
+   "etiqueta": "POR VOZ"
+  },
+  {
+   "id": "s4",
+   "src_ini": 21.224,
+   "src_fin": 26.81,
+   "vel": 1.3,
+   "out_ini": 18.577544217687077,
+   "out_fin": 22.874467294610152,
+   "espera": 0,
+   "paso": null,
+   "etiqueta": null
+  },
+  {
+   "id": "s5a",
+   "src_ini": 26.81,
+   "src_fin": 28.936,
+   "vel": 0.8,
+   "out_ini": 22.874467294610152,
+   "out_fin": 26.45344688644689,
+   "espera": 0.9214795918367367,
+   "paso": {
+    "num": 3,
+    "titulo": "¡Dispara!"
+   },
+   "etiqueta": null
+  },
+  {
+   "id": "s5b",
+   "src_ini": 28.936,
+   "src_fin": 30.714,
+   "vel": 0.8,
+   "out_ini": 26.45344688644689,
+   "out_fin": 29.177891330891338,
+   "espera": 0.5019444444444492,
+   "paso": null,
+   "etiqueta": null
+  },
+  {
+   "id": "s5c",
+   "src_ini": 30.714,
+   "src_fin": 33.501000000000005,
+   "vel": 1,
+   "out_ini": 29.177891330891338,
+   "out_fin": 31.964891330891344,
+   "espera": 0,
+   "paso": null,
+   "etiqueta": null
+  },
+  {
+   "id": "s6",
+   "src_ini": 33.74,
+   "src_fin": 38.387,
+   "vel": 1.1,
+   "out_ini": 31.964891330891344,
+   "out_fin": 36.1894367854368,
+   "espera": 0,
+   "paso": null,
+   "etiqueta": "POR VOZ"
+  },
+  {
+   "id": "s7",
+   "src_ini": 38.080999999999996,
+   "src_fin": 52.972,
+   "vel": 3.3,
+   "out_ini": 36.1894367854368,
+   "out_fin": 40.70186102786104,
+   "espera": 0,
+   "paso": null,
+   "etiqueta": "x3 ACELERADO"
+  },
+  {
+   "id": "s8",
+   "src_ini": 53.008,
+   "src_fin": 56.608000000000004,
+   "vel": 1,
+   "out_ini": 40.70186102786104,
+   "out_fin": 44.301861027861044,
+   "espera": 0,
+   "paso": null,
+   "etiqueta": null
+  }
+ ],
+ "narraciones": [
+  {
+   "id": "intro",
+   "inicio": 0.9,
+   "fin": 2.683310657596372,
+   "texto": "Batalla Naval: ¡usted da las órdenes!"
+  },
+  {
+   "id": "paso1",
+   "inicio": 3.4000000000000004,
+   "fin": 8.370544217687076,
+   "texto": "Paso uno. Elige a tu enemigo: toca un país en el mapa. Cada país tiene su propio general."
+  },
+  {
+   "id": "paso2",
+   "inicio": 8.870544217687076,
+   "fin": 12.425374149659865,
+   "texto": "Paso dos. Despliega tu flota: toca la casilla de proa de cada buque."
+  },
+  {
+   "id": "voz1",
+   "inicio": 13.427544217687075,
+   "fin": 17.551126984126984,
+   "texto": "¿Prefieres hablar? Da la orden por voz: «Coloca el crucero en B6, horizontal»."
+  },
+  {
+   "id": "inicio",
+   "inicio": 18.777544217687076,
+   "fin": 21.248678004535147,
+   "texto": "Con la flota lista, pulsa «Iniciar batalla»."
+  },
+  {
+   "id": "paso3",
+   "inicio": 22.974467294610154,
+   "fin": 26.15344688644689,
+   "texto": "Paso tres: ¡dispara! Toca una casilla del radar enemigo."
+  },
+  {
+   "id": "agua",
+   "inicio": 26.553446886446892,
+   "fin": 28.877891330891337,
+   "texto": "El punto azul es agua; el rojo, ¡impacto!"
+  },
+  {
+   "id": "hundido",
+   "inicio": 29.27789133089134,
+   "fin": 30.85805006105007,
+   "texto": "Dos impactos seguidos hunden el destructor."
+  },
+  {
+   "id": "voz2",
+   "inicio": 32.164891330891344,
+   "fin": 35.74663736263737,
+   "texto": "También puedes disparar por voz: «Fuego en A7», y confirmar con «sí»."
+  },
+  {
+   "id": "rafaga",
+   "inicio": 36.2894367854368,
+   "fin": 38.273586445300744,
+   "texto": "Sigue atacando hasta hundir los cinco buques enemigos."
+  },
+  {
+   "id": "victoria",
+   "inicio": 40.901861027861045,
+   "fin": 43.93462746777034,
+   "texto": "¡Victoria, General! La flota enemiga ha sido destruida."
+  },
+  {
+   "id": "cierre",
+   "inicio": 46.00186102786105,
+   "fin": 48.84660025688599,
+   "texto": "Ven y prueba. Te reto a una batalla naval."
+  }
+ ],
+ "subtitulos": [
+  {
+   "ini": 0.9,
+   "fin": 2.683310657596372,
+   "texto": "Batalla Naval: ¡usted da las órdenes!"
+  },
+  {
+   "ini": 3.4000000000000004,
+   "fin": 3.9141942294159047,
+   "texto": "Paso uno."
+  },
+  {
+   "ini": 3.9141942294159047,
+   "fin": 6.428032684338104,
+   "texto": "Elige a tu enemigo: toca un país en el mapa."
+  },
+  {
+   "ini": 6.428032684338104,
+   "fin": 8.370544217687076,
+   "texto": "Cada país tiene su propio general."
+  },
+  {
+   "ini": 8.870544217687076,
+   "fin": 9.348058686161032,
+   "texto": "Paso dos."
+  },
+  {
+   "ini": 9.348058686161032,
+   "fin": 12.425374149659863,
+   "texto": "Despliega tu flota: toca la casilla de proa de cada buque."
+  },
+  {
+   "ini": 13.427544217687075,
+   "fin": 14.39149863062108,
+   "texto": "¿Prefieres hablar?"
+  },
+  {
+   "ini": 14.39149863062108,
+   "fin": 17.551126984126984,
+   "texto": "Da la orden por voz: «Coloca el crucero en B6, horizontal»."
+  },
+  {
+   "ini": 18.777544217687076,
+   "fin": 21.248678004535147,
+   "texto": "Con la flota lista, pulsa «Iniciar batalla»."
+  },
+  {
+   "ini": 22.974467294610154,
+   "fin": 24.130459873459877,
+   "texto": "Paso tres: ¡dispara!"
+  },
+  {
+   "ini": 24.130459873459877,
+   "fin": 26.15344688644689,
+   "texto": "Toca una casilla del radar enemigo."
+  },
+  {
+   "ini": 26.553446886446892,
+   "fin": 28.877891330891337,
+   "texto": "El punto azul es agua; el rojo, ¡impacto!"
+  },
+  {
+   "ini": 29.27789133089134,
+   "fin": 30.85805006105007,
+   "texto": "Dos impactos seguidos hunden el destructor."
+  },
+  {
+   "ini": 32.164891330891344,
+   "fin": 35.74663736263737,
+   "texto": "También puedes disparar por voz: «Fuego en A7», y confirmar con «sí»."
+  },
+  {
+   "ini": 36.2894367854368,
+   "fin": 38.273586445300744,
+   "texto": "Sigue atacando hasta hundir los cinco buques enemigos."
+  },
+  {
+   "ini": 40.901861027861045,
+   "fin": 41.96894551597728,
+   "texto": "¡Victoria, General!"
+  },
+  {
+   "ini": 41.96894551597728,
+   "fin": 43.93462746777034,
+   "texto": "La flota enemiga ha sido destruida."
+  },
+  {
+   "ini": 46.00186102786105,
+   "fin": 46.90385151511286,
+   "texto": "Ven y prueba."
+  },
+  {
+   "ini": 46.90385151511286,
+   "fin": 48.84660025688599,
+   "texto": "Te reto a una batalla naval."
+  }
+ ],
+ "pasos": [
+  {
+   "num": 1,
+   "titulo": "Elige al enemigo",
+   "ini": 3.2,
+   "fin": 6.6
+  },
+  {
+   "num": 2,
+   "titulo": "Despliega tu flota",
+   "ini": 8.670544217687077,
+   "fin": 12.070544217687077
+  },
+  {
+   "num": 3,
+   "titulo": "¡Dispara!",
+   "ini": 22.874467294610152,
+   "fin": 26.27446729461015
+  }
+ ],
+ "senales": [
+  {
+   "ini": 3.278241564855627,
+   "fin": 4.978241564855627,
+   "impacto": 4.178241564855627,
+   "caja": {
+    "x": 349.46875,
+    "y": 417,
+    "width": 301.203125,
+    "height": 46
+   },
+   "etiqueta": "Jugar contra la computadora",
+   "lado": "abajo",
+   "radio": 1
+  },
+  {
+   "ini": 4.612997833347526,
+   "fin": 6.312997833347526,
+   "impacto": 5.5129978333475265,
+   "caja": {
+    "x": 290.9650573730469,
+    "y": 593.2532348632812,
+    "width": 97.50448608398438,
+    "height": 126.95709228515625
+   },
+   "etiqueta": "Toca un país",
+   "lado": "derecha",
+   "radio": 1
+  },
+  {
+   "ini": 6.90099616003763,
+   "fin": 8.600996160037631,
+   "impacto": 7.800996160037631,
+   "caja": {
+    "x": 961,
+    "y": 606,
+    "width": 185.90625,
+    "height": 34
+   },
+   "etiqueta": "Desplegar flota",
+   "lado": "arriba",
+   "radio": 1
+  },
+  {
+   "ini": 9.545544217687075,
+   "fin": 11.245544217687076,
+   "impacto": 10.445544217687075,
+   "caja": {
+    "x": 100.1875,
+    "y": 527.203125,
+    "width": 45.203125,
+    "height": 45.203125
+   },
+   "etiqueta": "Casilla de proa",
+   "lado": "derecha",
+   "radio": 1.2
+  },
+  {
+   "ini": 11.148544217687075,
+   "fin": 12.848544217687076,
+   "impacto": 12.048544217687075,
+   "caja": {
+    "x": 100.1875,
+    "y": 619.609375,
+    "width": 45.203125,
+    "height": 45.203125
+   },
+   "etiqueta": null,
+   "lado": "arriba",
+   "radio": 1.2
+  },
+  {
+   "ini": 13.227544217687075,
+   "fin": 14.313258503401363,
+   "impacto": 13.513258503401362,
+   "caja": {
+    "x": 29,
+    "y": 5,
+    "width": 250.515625,
+    "height": 34
+   },
+   "etiqueta": "Activa el micrófono",
+   "lado": "abajo",
+   "radio": 0.6
+  },
+  {
+   "ini": 18.577544217687077,
+   "fin": 19.685236525379384,
+   "impacto": 18.885236525379383,
+   "caja": {
+    "x": 377.390625,
+    "y": 645.828125,
+    "width": 45.203125,
+    "height": 45.203125
+   },
+   "etiqueta": "Último buque",
+   "lado": "izquierda",
+   "radio": 1.2
+  },
+  {
+   "ini": 20.436005756148617,
+   "fin": 22.136005756148617,
+   "impacto": 21.336005756148616,
+   "caja": {
+    "x": 561,
+    "y": 620,
+    "width": 519.828125,
+    "height": 34
+   },
+   "etiqueta": "Iniciar batalla",
+   "lado": "arriba",
+   "radio": 0.55
+  },
+  {
+   "ini": 22.874467294610152,
+   "fin": 25.006967294610156,
+   "impacto": 23.906967294610155,
+   "caja": {
+    "x": 412.1875,
+    "y": 674.3125,
+    "width": 38.796875,
+    "height": 38.796875
+   },
+   "etiqueta": "Agua",
+   "lado": "izquierda",
+   "radio": 1.2
+  },
+  {
+   "ini": 26.45344688644689,
+   "fin": 28.40094688644689,
+   "impacto": 27.300946886446887,
+   "caja": {
+    "x": 54,
+    "y": 634.5,
+    "width": 38.796875,
+    "height": 38.796875
+   },
+   "etiqueta": "Impacto",
+   "lado": "derecha",
+   "radio": 1.2
+  },
+  {
+   "ini": 29.177891330891338,
+   "fin": 31.264891330891338,
+   "impacto": 29.86489133089134,
+   "caja": {
+    "x": 93.796875,
+    "y": 634.5,
+    "width": 38.796875,
+    "height": 38.796875
+   },
+   "etiqueta": null,
+   "lado": "arriba",
+   "radio": 1.2
+  },
+  {
+   "ini": 31.964891330891344,
+   "fin": 33.128527694527705,
+   "impacto": 32.32852769452771,
+   "caja": {
+    "x": 29,
+    "y": 102,
+    "width": 250.515625,
+    "height": 34
+   },
+   "etiqueta": "Dispara por voz",
+   "lado": "abajo",
+   "radio": 0.6
+  }
+ ],
+ "zooms": [
+  {
+   "ini": 26.925946886446887,
+   "pico": 27.575946886446886,
+   "fin": 28.725946886446888,
+   "cx": 170,
+   "cy": 560,
+   "escala": 1.35
+  },
+  {
+   "ini": 29.46489133089134,
+   "pico": 30.11489133089134,
+   "fin": 31.66489133089134,
+   "cx": 200,
+   "cy": 540,
+   "escala": 1.6
+  }
+ ],
+ "sfx": [
+  {
+   "t": 0.25,
+   "nombre": "golpe_intro",
+   "vol": 1
+  },
+  {
+   "t": 0.55,
+   "nombre": "whoosh",
+   "vol": 0.8
+  },
+  {
+   "t": 1.75,
+   "nombre": "ping",
+   "vol": 0.7
+  },
+  {
+   "t": 3.25,
+   "nombre": "whoosh_corto",
+   "vol": 0.9
+  },
+  {
+   "t": 4.178241564855627,
+   "nombre": "clic",
+   "vol": 1
+  },
+  {
+   "t": 5.5129978333475265,
+   "nombre": "clic",
+   "vol": 1
+  },
+  {
+   "t": 7.800996160037631,
+   "nombre": "clic",
+   "vol": 1
+  },
+  {
+   "t": 8.720544217687078,
+   "nombre": "whoosh_corto",
+   "vol": 0.9
+  },
+  {
+   "t": 9.235544217687076,
+   "nombre": "clic",
+   "vol": 1
+  },
+  {
+   "t": 10.445544217687075,
+   "nombre": "clic",
+   "vol": 1
+  },
+  {
+   "t": 12.048544217687075,
+   "nombre": "clic",
+   "vol": 1
+  },
+  {
+   "t": 13.277544217687076,
+   "nombre": "whoosh_corto",
+   "vol": 0.7
+  },
+  {
+   "t": 13.513258503401362,
+   "nombre": "ping",
+   "vol": 0.55
+  },
+  {
+   "t": 14.185401360544217,
+   "nombre": "radio",
+   "vol": 1
+  },
+  {
+   "t": 15.546829931972791,
+   "nombre": "radio",
+   "vol": 1
+  },
+  {
+   "t": 16.4111156462585,
+   "nombre": "radio",
+   "vol": 1
+  },
+  {
+   "t": 17.63325850340136,
+   "nombre": "radio",
+   "vol": 1
+  },
+  {
+   "t": 18.885236525379383,
+   "nombre": "clic",
+   "vol": 1
+  },
+  {
+   "t": 20.51908267922554,
+   "nombre": "ping",
+   "vol": 0.55
+  },
+  {
+   "t": 21.336005756148616,
+   "nombre": "clic",
+   "vol": 1
+  },
+  {
+   "t": 22.924467294610153,
+   "nombre": "whoosh_corto",
+   "vol": 0.9
+  },
+  {
+   "t": 23.933217294610152,
+   "nombre": "canon",
+   "vol": 1
+  },
+  {
+   "t": 23.983217294610153,
+   "nombre": "agua",
+   "vol": 1
+  },
+  {
+   "t": 27.247196886446893,
+   "nombre": "canon",
+   "vol": 1
+  },
+  {
+   "t": 27.622196886446893,
+   "nombre": "impacto",
+   "vol": 1
+  },
+  {
+   "t": 29.84889133089134,
+   "nombre": "canon",
+   "vol": 1
+  },
+  {
+   "t": 30.14889133089134,
+   "nombre": "impacto",
+   "vol": 1
+  },
+  {
+   "t": 30.24889133089134,
+   "nombre": "explosion",
+   "vol": 1
+  },
+  {
+   "t": 30.748891330891343,
+   "nombre": "hundimiento",
+   "vol": 1
+  },
+  {
+   "t": 32.014891330891345,
+   "nombre": "whoosh_corto",
+   "vol": 0.7
+  },
+  {
+   "t": 32.32852769452771,
+   "nombre": "ping",
+   "vol": 0.55
+  },
+  {
+   "t": 33.00216405816407,
+   "nombre": "radio",
+   "vol": 1
+  },
+  {
+   "t": 34.734891330891344,
+   "nombre": "radio",
+   "vol": 1
+  },
+  {
+   "t": 36.239436785436794,
+   "nombre": "whoosh_corto",
+   "vol": 0.7
+  },
+  {
+   "t": 36.38034587634589,
+   "nombre": "canon",
+   "vol": 0.55
+  },
+  {
+   "t": 36.47125496725498,
+   "nombre": "impacto",
+   "vol": 0.6
+  },
+  {
+   "t": 36.68852769452771,
+   "nombre": "canon",
+   "vol": 0.55
+  },
+  {
+   "t": 36.7794367854368,
+   "nombre": "impacto",
+   "vol": 0.6
+  },
+  {
+   "t": 36.80973981573983,
+   "nombre": "explosion",
+   "vol": 0.7
+  },
+  {
+   "t": 36.99761860361862,
+   "nombre": "canon",
+   "vol": 0.55
+  },
+  {
+   "t": 37.088527694527706,
+   "nombre": "impacto",
+   "vol": 0.6
+  },
+  {
+   "t": 37.31004284604286,
+   "nombre": "canon",
+   "vol": 0.55
+  },
+  {
+   "t": 37.40095193695195,
+   "nombre": "impacto",
+   "vol": 0.6
+  },
+  {
+   "t": 37.623376179376194,
+   "nombre": "canon",
+   "vol": 0.55
+  },
+  {
+   "t": 37.71428527028528,
+   "nombre": "impacto",
+   "vol": 0.6
+  },
+  {
+   "t": 37.94095193695195,
+   "nombre": "canon",
+   "vol": 0.55
+  },
+  {
+   "t": 38.03186102786104,
+   "nombre": "impacto",
+   "vol": 0.6
+  },
+  {
+   "t": 38.269436785436795,
+   "nombre": "canon",
+   "vol": 0.55
+  },
+  {
+   "t": 38.36034587634589,
+   "nombre": "impacto",
+   "vol": 0.6
+  },
+  {
+   "t": 38.39064890664892,
+   "nombre": "explosion",
+   "vol": 0.7
+  },
+  {
+   "t": 38.60701254301256,
+   "nombre": "canon",
+   "vol": 0.55
+  },
+  {
+   "t": 38.697921633921645,
+   "nombre": "impacto",
+   "vol": 0.6
+  },
+  {
+   "t": 38.93519436119438,
+   "nombre": "canon",
+   "vol": 0.55
+  },
+  {
+   "t": 39.02610345210346,
+   "nombre": "impacto",
+   "vol": 0.6
+  },
+  {
+   "t": 39.25004284604286,
+   "nombre": "canon",
+   "vol": 0.55
+  },
+  {
+   "t": 39.340951936951946,
+   "nombre": "impacto",
+   "vol": 0.6
+  },
+  {
+   "t": 39.5624670884671,
+   "nombre": "canon",
+   "vol": 0.55
+  },
+  {
+   "t": 39.653376179376195,
+   "nombre": "impacto",
+   "vol": 0.6
+  },
+  {
+   "t": 39.68367920967923,
+   "nombre": "explosion",
+   "vol": 0.7
+  },
+  {
+   "t": 39.877618603618615,
+   "nombre": "canon",
+   "vol": 0.55
+  },
+  {
+   "t": 39.96852769452771,
+   "nombre": "impacto",
+   "vol": 0.6
+  },
+  {
+   "t": 40.198527694527705,
+   "nombre": "canon",
+   "vol": 0.55
+  },
+  {
+   "t": 40.2894367854368,
+   "nombre": "impacto",
+   "vol": 0.6
+  },
+  {
+   "t": 40.517618603618615,
+   "nombre": "canon",
+   "vol": 0.55
+  },
+  {
+   "t": 40.60852769452771,
+   "nombre": "impacto",
+   "vol": 0.6
+  },
+  {
+   "t": 40.63883072483074,
+   "nombre": "explosion",
+   "vol": 0.7
+  },
+  {
+   "t": 40.75186102786104,
+   "nombre": "whoosh_corto",
+   "vol": 0.8
+  },
+  {
+   "t": 40.957861027861036,
+   "nombre": "hundimiento",
+   "vol": 0.7
+  },
+  {
+   "t": 44.35186102786104,
+   "nombre": "fanfarria",
+   "vol": 1
+  },
+  {
+   "t": 44.651861027861045,
+   "nombre": "whoosh",
+   "vol": 0.7
+  },
+  {
+   "t": 46.70186102786104,
+   "nombre": "ping",
+   "vol": 0.6
+  }
+ ]
+}

@@ -6,5 +6,5 @@ import type { Plan } from './tipos';
 const plan = plan_json as unknown as Plan;
 
 export const Raiz = () => (
-  <Composition id="Partida" component={Partida} durationInFrames={plan.frames} fps={plan.fps} width={plan.ancho} height={plan.alto} defaultProps={{ plan }} />
+  <Composition id="Partida" component={Partida} durationInFrames={plan.frames} fps={plan.fps} width={plan.ancho} height={plan.alto} defaultProps={{ plan, audio: 'generado/mezcla.wav' }} />
 );

@@ -24,8 +24,8 @@
 ## 5. QA funcional (online-e2e-BS-tester-qa)
 
 - [ ] 5.1 Flujo completo con sesión real en QA con navegador: conquistar 2 países de niveles distintos, mejorar un récord, reintentar tras derrota y recargar viendo las conquistas. Aceptación: datos en `story_progress` coinciden con lo visto. Prueba: ampliación de `scripts/qa_real/ui_historia.mjs`.
-- [ ] 5.2 Regresión móvil 390 px y teclado: jugar solo con teclado (Espacio/flechas), foco, `prefers-reduced-motion` y sonido silenciado. Aceptación: sin desborde, sin errores de consola. Prueba: E2E nuevo.
-- [ ] 5.3 Sesión caducada: con token vencido el modo sigue en local con aviso. Aceptación: aviso visible y sin errores. Prueba: E2E con `page.route` devolviendo 401.
+- [x] 5.2 Regresión móvil 390 px y teclado: jugar solo con teclado (Espacio/flechas), foco, `prefers-reduced-motion` y sonido silenciado. Aceptación: sin desborde, sin errores de consola. Prueba: E2E nuevo.
+- [x] 5.3 Sesión caducada: con token vencido el modo sigue en local con aviso. Aceptación: aviso visible y sin errores. Prueba: E2E con `page.route` devolviendo 401.
 
 ## 6. Pulido (online-backend-BS-dev / online-frontend-BS-dev)
 

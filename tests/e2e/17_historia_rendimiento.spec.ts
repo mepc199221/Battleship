@@ -36,7 +36,7 @@ async function medir_ruta(page: Page, extra: string, cpu = 1): Promise<{ m: medi
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Performance.enable');
   if (cpu > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: cpu });
-  await page.goto(`/?test_mode=true&historia_rapida=1${extra}`);
+  await page.goto(`/?test_mode=true&historia_rapida=1&historia_desbloquear=todos${extra}`);
   await page.getByTestId('mode-historia').click();
   await page.getByTestId('historia-select-pais').selectOption(pais_nivel_3);
   await page.getByTestId('historia-zarpar').click();
@@ -146,7 +146,7 @@ test.describe('rendimiento de la escena 3D (WebGL por software)', () => {
 
   test('con prefers-reduced-motion la escena empieza en calidad reducida', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto('/?test_mode=true');
+    await page.goto('/?test_mode=true&historia_desbloquear=todos');
     await page.getByTestId('mode-historia').click();
     await page.getByTestId('historia-select-pais').selectOption(pais_nivel_3);
     await page.getByTestId('historia-zarpar').click();

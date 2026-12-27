@@ -11,6 +11,10 @@ const [ancho = 1280, alto = 900, solo = ''] = process.argv.slice(2);
 const usuario = `qf_d_${Math.random().toString(36).slice(2, 5)}`, clave = clave_aleatoria();
 const c = await crear_usuario(usuario, clave);
 if (!c.id) { console.error('no se pudo crear el usuario', c.status); process.exit(1); }
+
+// Campaña: el servidor solo deja jugar los países desbloqueados (3 al inicio: Afghanistan, Albania y Angola).
+// Para jugar Japón (nivel 3) se siembra una fila de story_progress que lo deja abierto (los conquistados siempre se pueden repetir).
+await sql(`insert into public.story_progress (user_id, country, best_score, best_time_ms, stars) values ('${c.id}', 'Japan', 0, 1, 0) on conflict do nothing`);
 const t0 = Date.now();
 const log = (m) => console.log(`[${Math.round((Date.now() - t0) / 1000)}s] ${m}`);
 const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -64,7 +68,7 @@ try {
     await page.getByTestId('historia-volver').click();
   }
   if (solo !== 'solo_victoria') {
-    const b = await ruta('Brazil', false);
+    const b = await ruta('Afghanistan', false);
     check('B) derrota legítima se registra (no «No se pudo guardar»)', b.res === 'derrota' && /guardado en su cuenta/i.test(b.guardado), JSON.stringify(b));
   }
   console.log(JSON.stringify(await sql(`select country, level, status, score, hull, duration_ms, started_at, finished_at from public.story_runs where user_id='${c.id}' order by started_at`)));

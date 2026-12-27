@@ -1,5 +1,5 @@
 import { pantalla_barco, proyectar, type evento_sim, type Simulacion, type tipo_objeto } from '../../engine/historia';
-import type { opciones_vista, vista_historia } from './vista';
+import type { disparo_dibujado, opciones_vista, vista_historia } from './vista';
 
 const colores: Record<tipo_objeto, string> = { roca: '#78716c', barco: '#94a3b8', misil: '#ef4444', jefe: '#b91c1c' };
 
@@ -10,12 +10,15 @@ export class Escena2D implements vista_historia {
   private observador: ResizeObserver;
   private destellos: { x: number; y: number; t: number; color: string }[] = [];
   private ultimo: Simulacion | null = null;
+  /** Proyectiles en vuelo: salen del cañón (que sigue al barco) y llegan al punto de impacto. */
+  private trazos: { x: number; y: number; edad: number; dur: number; acierto: boolean }[] = [];
+  private ultimo_trazo: disparo_dibujado | null = null;
 
   constructor(private contenedor: HTMLElement, _opciones: opciones_vista) {
     const ctx = this.canvas.getContext('2d');
     if (!ctx) throw new Error('canvas 2d no disponible');
     this.ctx = ctx;
-    this.canvas.style.cssText = 'width:100%;height:100%;display:block;touch-action:none';
+    this.canvas.style.cssText = 'width:100%;height:100%;display:block;touch-action:pan-y';
     contenedor.appendChild(this.canvas);
     this.observador = new ResizeObserver(() => this.redimensionar());
     this.observador.observe(contenedor);
@@ -58,6 +61,25 @@ export class Escena2D implements vista_historia {
     ctx.beginPath();
     ctx.ellipse(b.x * w, b.y * h, 0.09 * w, 0.06 * h, 0, 0, Math.PI * 2);
     ctx.fill();
+    this.trazos = this.trazos.filter((z) => {
+      z.edad += dt;
+      const o = this.canon(sim.x_barco);
+      const f = Math.min(1, z.edad / z.dur);
+      const hx = o.x + (z.x - o.x) * f;
+      const hy = o.y + (z.y - o.y) * f;
+      ctx.strokeStyle = '#fde68a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(o.x * w, o.y * h);
+      ctx.lineTo(hx * w, hy * h);
+      ctx.stroke();
+      ctx.fillStyle = '#fff4c2';
+      ctx.beginPath();
+      ctx.arc(hx * w, hy * h, 4, 0, Math.PI * 2);
+      ctx.fill();
+      if (z.edad >= z.dur) this.destellos.push({ x: z.x, y: z.y, t: 0.25, color: z.acierto ? '#fbbf24' : '#bfdbfe' }); // impacto al llegar
+      return z.edad < z.dur;
+    });
     this.destellos = this.destellos.filter((d) => (d.t -= dt) > 0);
     for (const d of this.destellos) {
       ctx.fillStyle = d.color;
@@ -69,11 +91,23 @@ export class Escena2D implements vista_historia {
     ctx.globalAlpha = 1;
   }
 
-  efectos(eventos: evento_sim[]): void {
+  /** Cañón del barco en coordenadas normalizadas. */
+  private canon(x_barco: number): { x: number; y: number } {
+    const b = pantalla_barco(x_barco);
+    return { x: b.x, y: b.y - 0.05 };
+  }
+
+  efectos(eventos: evento_sim[], x_barco = this.ultimo?.x_barco ?? 0): void {
     for (const e of eventos) {
-      if (e.tipo === 'disparo') this.destellos.push({ x: e.x, y: e.y, t: 0.25, color: e.acierto ? '#fbbf24' : '#bfdbfe' });
-      else if (e.tipo === 'derribo' || e.tipo === 'choque') this.destellos.push({ x: e.x, y: e.y, t: 0.5, color: '#f97316' });
+      if (e.tipo === 'disparo') {
+        this.trazos.push({ x: e.x, y: e.y, edad: 0, dur: 0.14, acierto: e.acierto });
+        this.ultimo_trazo = { origen: this.canon(x_barco), destino: { x: e.x, y: e.y } };
+      } else if (e.tipo === 'derribo' || e.tipo === 'choque') this.destellos.push({ x: e.x, y: e.y, t: 0.5, color: '#f97316' });
     }
+  }
+
+  ultimo_disparo(): disparo_dibujado | null {
+    return this.ultimo_trazo;
   }
 
   sobre_objeto(x: number, y: number): boolean {

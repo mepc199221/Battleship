@@ -26,7 +26,7 @@ async function preparar(page: Page, { con_sesion = false, fin_ms = 0, conquistad
   return errores;
 }
 
-async function zarpar(page: Page, pais = 'Fiji', extra = '') {
+async function zarpar(page: Page, pais = 'Afghanistan', extra = '') {
   await page.goto(`/?test_mode=true${extra}`);
   await page.getByTestId('mode-historia').click();
   await page.getByTestId('historia-select-pais').selectOption(pais);
@@ -75,7 +75,7 @@ test.describe('6.9 / 6.10 teclado y foco', () => {
 
   test('diálogo final: Tab y Mayús+Tab no salen; Esc vuelve al mapa y deja el foco en el selector', async ({ page }) => {
     await preparar(page);
-    await zarpar(page, 'Fiji', '&historia_rapida=1');
+    await zarpar(page, 'Afghanistan', '&historia_rapida=1');
     await terminar(page);
     const dentro = () => page.evaluate(() => !!document.activeElement?.closest('[data-testid="historia-fin"]'));
     await expect(page.getByTestId('historia-fin-titulo')).toBeFocused();
@@ -103,7 +103,7 @@ test.describe('6.11 estado del guardado', () => {
         if (el) (window as unknown as { __textos: Set<string> }).__textos.add(el.textContent ?? '');
       }).observe(document, { subtree: true, childList: true, characterData: true });
     });
-    await zarpar(page, 'Fiji', '&historia_rapida=1');
+    await zarpar(page, 'Afghanistan', '&historia_rapida=1');
     await terminar(page);
     await expect(page.getByTestId('historia-fin-guardado')).toHaveText('Guardando el resultado…');
     await expect(page.getByTestId('historia-fin-guardado')).toHaveText('Progreso guardado en su cuenta.', { timeout: 5_000 });
@@ -135,7 +135,7 @@ test.describe('6.12 pulido visual', () => {
     for (const vp of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
       await page.setViewportSize(vp);
       await preparar(page);
-      await zarpar(page, 'Fiji', '&historia_rapida=1');
+      await zarpar(page, 'Afghanistan', '&historia_rapida=1');
       await terminar(page);
       const alfa = await page.getByTestId('historia-fin').evaluate((e) => getComputedStyle(e).backgroundColor);
       expect(alfa).not.toMatch(/rgba\(.*,\s*0?\.\d+\)/); // sin transparencia
@@ -148,7 +148,7 @@ test.describe('6.12 pulido visual', () => {
 
   test('derrota en rojo con estrellas vacías visibles; el casco vacío y la leyenda se ven', async ({ page }) => {
     await preparar(page);
-    await zarpar(page, 'Fiji', '&historia_rapida=1');
+    await zarpar(page, 'Afghanistan', '&historia_rapida=1');
     await expect(page.getByTestId('historia-leyenda')).toContainText('Oleada');
     await expect(page.getByTestId('historia-leyenda')).toContainText('Jefe');
     await expect(page.getByTestId('historia-fin')).toBeVisible({ timeout: 25_000 });

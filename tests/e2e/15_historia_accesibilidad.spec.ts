@@ -33,12 +33,12 @@ async function preparar(page: Page, { con_sesion = false, api = {} as opciones_a
     }
     const f = api.fin;
     if (f && f.status !== 200) return json(f.status, f.cuerpo ?? { error: { code: 'x', message: 'x' } });
-    return json(200, { status: 'completada', score: 777, stars: 3, conquistado: true, progreso: { country: 'Fiji', conquered_at: new Date().toISOString(), best_score: 777, best_time_ms: 60000, stars: 3 } });
+    return json(200, { status: 'completada', score: 777, stars: 3, conquistado: true, progreso: { country: 'Afghanistan', conquered_at: new Date().toISOString(), best_score: 777, best_time_ms: 60000, stars: 3 } });
   });
   return { errores, llamadas };
 }
 
-async function zarpar(page: Page, pais = 'Fiji', extra = '') {
+async function zarpar(page: Page, pais = 'Afghanistan', extra = '') {
   await page.goto(url(extra));
   await page.getByTestId('mode-historia').click();
   await expect(page.getByTestId('screen-historia')).toBeVisible();
@@ -81,8 +81,8 @@ test.describe('modo historia · teclado y foco (5.2)', () => {
     expect(await activo(page)).toBe('historia-salir');
     await page.keyboard.press('Shift+Tab');
     expect(await activo(page)).toBe('historia-select-pais');
-    await page.keyboard.type('Fiyi');
-    await expect(select).toHaveValue('Fiji');
+    await page.keyboard.type('Afga');
+    await expect(select).toHaveValue('Afghanistan');
     await expect(page.getByTestId('historia-pais')).toContainText('Nivel');
     await page.keyboard.press('Tab');
     expect(await activo(page)).toBe('historia-zarpar');
@@ -98,7 +98,7 @@ test.describe('modo historia · teclado y foco (5.2)', () => {
     await page.goto(url());
     await page.getByTestId('mode-historia').click();
     await page.getByTestId('historia-select-pais').focus();
-    await page.keyboard.type('Fiyi');
+    await page.keyboard.type('Afga');
     await page.keyboard.press('Tab');
     await page.keyboard.press('Enter'); // zarpar sin ratón
     await expect(page.getByTestId('historia-escena')).toBeVisible();
@@ -145,7 +145,7 @@ test.describe('modo historia · teclado y foco (5.2)', () => {
 
   test('pantalla final: el foco va al título, luego Reintentar y Volver, con foco visible', async ({ page }) => {
     const v = await preparar(page);
-    await zarpar(page, 'Fiji', '&historia_rapida=1');
+    await zarpar(page, 'Afghanistan', '&historia_rapida=1');
     await terminar_ruta(page);
     await expect(page.getByTestId('historia-fin-titulo')).toBeFocused();
     await page.keyboard.press('Tab');
@@ -159,7 +159,7 @@ test.describe('modo historia · teclado y foco (5.2)', () => {
 
   test('pantalla final: Enter activa Reintentar y Volver', async ({ page }) => {
     await preparar(page);
-    await zarpar(page, 'Fiji', '&historia_rapida=1');
+    await zarpar(page, 'Afghanistan', '&historia_rapida=1');
     await terminar_ruta(page);
     await page.getByTestId('historia-volver').focus();
     await page.keyboard.press('Enter');
@@ -168,7 +168,7 @@ test.describe('modo historia · teclado y foco (5.2)', () => {
 
   test('la tecla Espacio activa el botón enfocado (Reintentar/Pausa) en vez de disparar', async ({ page }) => {
     await preparar(page);
-    await zarpar(page, 'Fiji', '&historia_rapida=1');
+    await zarpar(page, 'Afghanistan', '&historia_rapida=1');
     await page.getByTestId('historia-pausa').focus();
     await page.keyboard.press('Space');
     await expect(page.getByTestId('historia-pausa')).toHaveAttribute('aria-pressed', 'true');
@@ -176,13 +176,13 @@ test.describe('modo historia · teclado y foco (5.2)', () => {
 
   test('al zarpar el foco pasa a la escena de juego', async ({ page }) => {
     await preparar(page);
-    await zarpar(page, 'Fiji', '&historia_rapida=1');
+    await zarpar(page, 'Afghanistan', '&historia_rapida=1');
     expect(await activo(page)).toBe('historia-escena');
   });
 
   test('el diálogo final (aria-modal) atrapa el foco', async ({ page }) => {
     await preparar(page);
-    await zarpar(page, 'Fiji', '&historia_rapida=1');
+    await zarpar(page, 'Afghanistan', '&historia_rapida=1');
     await terminar_ruta(page);
     for (let i = 0; i < 3; i++) await page.keyboard.press('Tab');
     const dentro = await page.evaluate(() => !!document.activeElement?.closest('[data-testid="historia-fin"]'));
@@ -234,7 +234,7 @@ test.describe('modo historia · movimiento reducido, sonido y pantallas pequeña
     await page.getByTestId('sound-toggle').click();
     await expect(page.getByTestId('sound-toggle')).toContainText('OFF');
     await page.getByTestId('mode-historia').click();
-    await page.getByTestId('historia-select-pais').selectOption('Fiji');
+    await page.getByTestId('historia-select-pais').selectOption('Afghanistan');
     await page.getByTestId('historia-zarpar').click();
     await hay_objetos(page);
     await disparar_varias();
@@ -253,7 +253,7 @@ test.describe('modo historia · movimiento reducido, sonido y pantallas pequeña
       const v = await preparar(page);
       await page.goto(url('&historia_rapida=1'));
       await page.getByTestId('mode-historia').click();
-      await page.getByTestId('historia-select-pais').selectOption('Fiji');
+      await page.getByTestId('historia-select-pais').selectOption('Afghanistan');
       expect(await desborde(page)).toBeLessThanOrEqual(0);
       await page.getByTestId('historia-zarpar').click();
       await expect(page.getByTestId('historia-escena')).toBeVisible();
@@ -276,7 +276,7 @@ test.describe('modo historia · movimiento reducido, sonido y pantallas pequeña
   test('móvil horizontal 844x390: sin desborde horizontal, escena y controles utilizables', async ({ page }) => {
     await page.setViewportSize({ width: 844, height: 390 });
     const v = await preparar(page);
-    await zarpar(page, 'Fiji', '&historia_rapida=1');
+    await zarpar(page, 'Afghanistan', '&historia_rapida=1');
     expect(await desborde(page)).toBeLessThanOrEqual(0);
     const caja = (await page.getByTestId('historia-escena').boundingBox())!;
     expect(caja.height).toBeGreaterThanOrEqual(150);
@@ -296,7 +296,7 @@ test.describe('modo historia · sesión caducada y fallos del servidor (5.3)', (
 
   test('401 en inicio: la ruta sigue en local, con aviso visible y sin errores no controlados', async ({ page }) => {
     const v = await preparar(page, { con_sesion: true, api: { inicio: { status: 401, cuerpo: ERR_401 } }, ignorar: recurso });
-    await zarpar(page, 'Fiji', '&historia_rapida=1');
+    await zarpar(page, 'Afghanistan', '&historia_rapida=1');
     await expect(page.getByTestId('historia-aviso')).toBeVisible();
     await expect(page.getByTestId('historia-aviso')).toHaveText('Inicia sesión de nuevo para guardar tu progreso');
     expect(await page.locator('[data-testid="historia-escena"] canvas').count()).toBeGreaterThanOrEqual(1);
@@ -321,7 +321,7 @@ test.describe('modo historia · sesión caducada y fallos del servidor (5.3)', (
   ] as const) {
     test(`fin devuelve ${status}: la pantalla final no se rompe y explica que no se guardó`, async ({ page }) => {
       const v = await preparar(page, { con_sesion: true, api: { fin: { status, cuerpo } }, ignorar: recurso });
-      await zarpar(page, 'Fiji', '&historia_rapida=1');
+      await zarpar(page, 'Afghanistan', '&historia_rapida=1');
       await terminar_ruta(page);
       await expect(page.getByTestId('historia-fin-guardado')).toContainText(/no se guard/i);
       await expect(page.getByTestId('historia-fin-titulo')).toBeFocused();
@@ -340,7 +340,7 @@ test.describe('modo historia · sesión caducada y fallos del servidor (5.3)', (
   test('fin sin red (conexión abortada): no se rompe y avisa', async ({ page }) => {
     const v = await preparar(page, { con_sesion: true, ignorar: /Failed to load resource|net::ERR/ });
     await page.route('**/api/historia/fin', (r) => r.abort('failed'));
-    await zarpar(page, 'Fiji', '&historia_rapida=1');
+    await zarpar(page, 'Afghanistan', '&historia_rapida=1');
     await terminar_ruta(page);
     await expect(page.getByTestId('historia-fin-guardado')).toContainText(/no se guard/i);
     await page.getByTestId('historia-volver').click();

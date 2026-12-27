@@ -46,6 +46,13 @@ Navegas un barco por la ruta marítima de un país. Aparecen obstáculos (barcos
 - `GET /api/historia/progreso` → `{paises: [{country, conquered_at, best_score, best_time_ms, stars}]}`.
 - Errores con el mismo formato que el resto de la API (`api/_lib/errores.ts`); sin datos internos en los mensajes.
 
+## Campaña por países (8.1–8.3)
+
+- **Orden:** países atacables (`attackable_countries`, sin Antártida) por nivel ascendente y luego por `name_es` (`localeCompare('es')`). Módulo puro compartido: `src/engine/historia/campana.ts`.
+- **Desbloqueo:** al empezar hay 3 abiertos (los 3 primeros); cada país conquistado abre 2 más. Desbloqueados = los primeros (3 + 2 × conquistados) del orden ∪ los ya conquistados. Un conquistado siempre se puede repetir para mejorar récord.
+- **Puntos:** totales = suma de `best_score` de los países conquistados; estrellas totales = suma de `stars`. Se calculan siempre en el servidor desde `story_progress` (sin migración).
+- **API:** `inicio` de un país bloqueado (o no atacable) → `403 country_locked` («Ese país aún está bloqueado.», sin revelar el orden). `progreso` añade `desbloqueados`, `siguientes` (los 2 que abrirá la próxima conquista), `puntos_totales`, `estrellas_totales`, `conquistados_total`. `fin` añade `puntos_totales` y `desbloqueados_nuevos` (vacío si no hay conquista nueva). Los campos anteriores no cambian.
+
 ## Seguridad
 - Anti-trampas: resultado calculado en servidor por reejecución; límites de cadencia y de duración; semilla secreta hasta `inicio` (solo se conoce al empezar, no se puede precomputar).
 - RLS verificado con pruebas: un usuario no lee ni escribe lo de otro; `anon` no accede; el cliente no puede insertar `story_progress`.

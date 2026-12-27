@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { play_chat_ping } from '../../services/sound_engine';
 import type { room_events_source } from '../rooms/room_events';
 import { error_code, error_message, is_network_error } from '../rooms/errors';
 import type { chat_client } from './chat_client';
@@ -50,11 +51,42 @@ export default function RoomChat({ code, me_id, client, events, opponent_name, d
   const [report_error, set_report_error] = useState<string | null>(null);
   const list_ref = useRef<HTMLDivElement>(null);
   const alive = useRef(true);
+  const [unread, set_unread] = useState(0);
+  /** Ids ya vistos: el historial inicial, mis mensajes y los silenciados no suenan ni cuentan como nuevos. */
+  const seen = useRef(new Set<string>());
+  const history_loaded = useRef(false);
+  const collapsed_ref = useRef(default_collapsed);
+  const muted_ref = useRef(muted);
+  const loading_history = useRef(false);
+  const history_again = useRef(false);
+
+  /** Registra mensajes entrantes; suena y suma «sin leer» solo por mensajes nuevos del otro jugador no silenciados. */
+  const notify = useCallback(
+    (incoming: chat_message[], initial: boolean) => {
+      let fresh = 0;
+      for (const m of incoming) {
+        if (seen.current.has(m.id)) continue;
+        seen.current.add(m.id);
+        if (!initial && m.sender_id !== me_id && !muted_ref.current) fresh++;
+      }
+      if (fresh === 0) return;
+      play_chat_ping();
+      if (collapsed_ref.current) set_unread((n) => n + fresh);
+    },
+    [me_id],
+  );
 
   const load_history = useCallback(async () => {
+    if (loading_history.current) {
+      history_again.current = true; // sin peticiones en paralelo: repite al terminar
+      return;
+    }
+    loading_history.current = true;
     try {
       const history = await client.history(code);
       if (!alive.current) return;
+      notify(history, !history_loaded.current);
+      history_loaded.current = true;
       set_messages((current) => merge_messages(current, history));
       set_load('ready');
       set_offline(false);
@@ -62,8 +94,14 @@ export default function RoomChat({ code, me_id, client, events, opponent_name, d
       if (!alive.current) return;
       if (is_network_error(e)) set_offline(true);
       set_load((previous) => (previous === 'ready' ? 'ready' : 'error'));
+    } finally {
+      loading_history.current = false;
+      if (history_again.current && alive.current) {
+        history_again.current = false;
+        void load_history();
+      }
     }
-  }, [client, code]);
+  }, [client, code, notify]);
 
   useEffect(() => {
     alive.current = true;
@@ -71,6 +109,7 @@ export default function RoomChat({ code, me_id, client, events, opponent_name, d
     void load_history();
     const unsubscribe = events.subscribe(code, (event) => {
       if (event.type === 'chat') {
+        notify([event.message], false);
         set_messages((current) => merge_messages(current, [event.message]));
         set_load('ready');
       } else if (event.type === 'resync') {
@@ -81,7 +120,15 @@ export default function RoomChat({ code, me_id, client, events, opponent_name, d
       alive.current = false;
       unsubscribe();
     };
-  }, [code, events, client, load_history]);
+  }, [code, events, client, load_history, notify]);
+
+  useEffect(() => {
+    collapsed_ref.current = collapsed;
+    if (!collapsed) set_unread(0);
+  }, [collapsed]);
+  useEffect(() => {
+    muted_ref.current = muted;
+  }, [muted]);
 
   useEffect(() => {
     const el = list_ref.current;
@@ -103,6 +150,7 @@ export default function RoomChat({ code, me_id, client, events, opponent_name, d
     set_notice(null);
     try {
       const { message } = await client.send(code, trimmed);
+      seen.current.add(message.id);
       if (!alive.current) return true;
       set_messages((current) => merge_messages(current, [message]));
       set_offline(false);
@@ -159,6 +207,11 @@ export default function RoomChat({ code, me_id, client, events, opponent_name, d
       <div className="panel-title flex items-center justify-between gap-2">
         <button type="button" data-testid="chat-collapse" aria-expanded={!collapsed} onClick={() => set_collapsed((c) => !c)} className="text-left uppercase tracking-widest">
           Chat de sala {collapsed ? '▸' : '▾'}
+          {unread > 0 && (
+            <span data-testid="chat-unread" data-count={unread} role="status" aria-label={`${unread} mensajes sin leer`} className="ml-2 inline-block min-w-[1.25rem] rounded-full bg-amber-400 px-1.5 text-center text-xs font-bold normal-case tracking-normal text-radar-950">
+              {unread}
+            </span>
+          )}
         </button>
         <button type="button" data-testid="chat-mute-toggle" aria-pressed={muted} onClick={toggle_mute} className="rounded border border-radar-600 px-2 py-0.5 text-xs hover:bg-radar-700/50">
           {muted ? `Quitar silencio${opponent_name ? ` a ${opponent_name}` : ''}` : `Silenciar${opponent_name ? ` a ${opponent_name}` : ' al rival'}`}
@@ -200,17 +253,25 @@ export default function RoomChat({ code, me_id, client, events, opponent_name, d
             {visible.map((m) => {
               const mine = m.sender_id === me_id;
               return (
-                <div key={m.id} data-testid="chat-message" data-message-id={m.id} data-sender={mine ? 'me' : 'other'} className={`flex min-w-0 flex-col ${mine ? 'items-end' : 'items-start'}`}>
-                  <span className="text-[0.65rem] uppercase tracking-wider text-radar-400">{mine ? 'Usted' : (m.sender_nickname ?? opponent_name ?? 'Rival')}</span>
+                <div key={m.id} data-testid="chat-message" data-message-id={m.id} data-sender={mine ? 'me' : 'other'} className={`group flex min-w-0 flex-col ${mine ? 'items-end' : 'items-start'}`}>
+                  <div className="flex w-full items-center justify-between gap-2">
+                    <span className="text-[0.65rem] uppercase tracking-wider text-radar-400">{mine ? 'Usted' : (m.sender_nickname ?? opponent_name ?? 'Rival')}</span>
+                    {!mine && (
+                      <button
+                        type="button"
+                        data-testid={`chat-report-${m.id}`}
+                        aria-label="Reportar mensaje"
+                        className="-my-1.5 inline-flex min-h-[2rem] min-w-[2.75rem] items-center justify-end gap-0.5 px-1 text-[0.6rem] font-normal no-underline text-radar-500 opacity-70 hover:text-radar-300 focus-visible:text-radar-300 focus-visible:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-70 [@media(hover:hover)]:focus-visible:opacity-100"
+                        onClick={() => open_report(m.id)}
+                      >
+                        <span aria-hidden>⚑</span> Reportar
+                      </button>
+                    )}
+                  </div>
                   {/* Texto SIEMPRE como nodo de texto: React lo escapa; nunca HTML. */}
                   <span data-testid="chat-message-body" className={`max-w-full whitespace-pre-wrap break-words rounded px-2 py-1 ${mine ? 'bg-radar-600/50' : 'bg-radar-700/60'}`}>
                     {m.body}
                   </span>
-                  {!mine && (
-                    <button type="button" data-testid={`chat-report-${m.id}`} aria-label="Reportar mensaje" className="text-[0.65rem] text-radar-400 underline" onClick={() => open_report(m.id)}>
-                      Reportar
-                    </button>
-                  )}
                 </div>
               );
             })}

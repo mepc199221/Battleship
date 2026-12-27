@@ -62,7 +62,7 @@ try {
     await page.getByTestId('historia-fin').waitFor({ timeout: 200000 });
     const res = await page.getByTestId('historia-fin').getAttribute('data-resultado');
     // «Resultado sin guardar.» es también el texto provisional mientras `fin` está en vuelo: se espera al estado final.
-    await page.waitForFunction(() => !/^Resultado sin guardar\.$/.test(document.querySelector('[data-testid="historia-fin-guardado"]')?.textContent ?? ''), undefined, { timeout: 15000 }).catch(() => {});
+    await page.waitForFunction(() => !/^(Resultado sin guardar\.|Guardando el resultado…)$/.test((document.querySelector('[data-testid="historia-fin-guardado"]')?.textContent ?? '').trim()), undefined, { timeout: 15000 }).catch(() => {});
     await page.waitForTimeout(500);
     const out = {
       res,
@@ -126,7 +126,7 @@ try {
   // R4: Brasil (nivel 2), sin disparar → derrota; R5: «Reintentar» → victoria.
   await elegir('Brazil');
   const r4 = await jugar('R4 Brasil (derrota)', 'pasivo');
-  check('R4 Brasil: derrota por casco y texto claro', r4.res === 'derrota' && /Derrota/.test(r4.titulo), JSON.stringify(r4));
+  check('R4 Brasil: derrota por casco y texto claro', r4.res === 'derrota' && /derrota/i.test(r4.titulo), JSON.stringify(r4));
   await cap(page, 'desktop_fin_derrota');
   runs = await runs_db(); prog = await prog_db();
   const br = runs.filter((r) => r.country === 'Brazil');
@@ -159,7 +159,7 @@ try {
   await cap(page, 'movil_selector_tras_recarga');
   runs = await runs_db();
   check('story_runs: 5 partidas, ninguna en curso, estados esperados', runs.length === 5 && !runs.some((r) => r.status === 'en_curso') && runs.filter((r) => r.status === 'derrota').length === 1, JSON.stringify(runs.map((r) => `${r.country}:${r.status}:${r.score}`)));
-  check('duración registrada en servidor ≥ 80 % de la ruta en las victorias', runs.filter((r) => r.status === 'completada').every((r) => r.duration_ms >= 0.8 * { 1: 60000, 2: 75000, 3: 90000 }[r.level]), JSON.stringify(runs.map((r) => r.duration_ms)));
+  check('duración registrada en servidor plausible en las victorias (≥ 50 % de la ruta: abatir al jefe antes del final es válido; el servidor la valida contra el tiempo simulado)', runs.filter((r) => r.status === 'completada').every((r) => r.duration_ms >= 0.5 * { 1: 60000, 2: 75000, 3: 90000 }[r.level]), JSON.stringify(runs.map((r) => r.duration_ms)));
   check('sin errores de consola ni violaciones de CSP', errores.length === 0, errores.slice(0, 3).join(' | '));
 } catch (e) {
   check('ejecución sin excepción', false, String(e.message).slice(0, 400));

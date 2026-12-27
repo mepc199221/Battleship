@@ -37,7 +37,7 @@ function zoom_en(t: number, zooms: Zoom[], ancho: number, alto: number) {
   return { s, tx, ty };
 }
 
-export const Partida = ({ plan }: { plan: Plan }) => {
+export const Partida = ({ plan, audio = 'generado/mezcla.wav' }: { plan: Plan; audio?: string }) => {
   useFuentes();
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
@@ -49,7 +49,7 @@ export const Partida = ({ plan }: { plan: Plan }) => {
 
   return (
     <AbsoluteFill style={{ background: '#000' }}>
-      <Audio src={staticFile('generado/mezcla.wav')} />
+      <Audio src={staticFile(audio)} />
 
       <Sequence from={0} durationInFrames={f(plan.intro.fin)}>
         <Intro />

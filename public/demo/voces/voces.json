@@ -1,0 +1,125 @@
+{
+ "duracion": 50.447,
+ "voces": [
+  {
+   "id": "es-MX-JorgeNeural",
+   "nombre": "México · Jorge (hombre)",
+   "pais": "México",
+   "genero": "hombre",
+   "archivo": "es-MX-JorgeNeural.mp3",
+   "predeterminada": true
+  },
+  {
+   "id": "es-MX-DaliaNeural",
+   "nombre": "México · Dalia (mujer)",
+   "pais": "México",
+   "genero": "mujer",
+   "archivo": "es-MX-DaliaNeural.mp3",
+   "predeterminada": false
+  },
+  {
+   "id": "es-CO-GonzaloNeural",
+   "nombre": "Colombia · Gonzalo (hombre)",
+   "pais": "Colombia",
+   "genero": "hombre",
+   "archivo": "es-CO-GonzaloNeural.mp3",
+   "predeterminada": false
+  },
+  {
+   "id": "es-CO-SalomeNeural",
+   "nombre": "Colombia · Salomé (mujer)",
+   "pais": "Colombia",
+   "genero": "mujer",
+   "archivo": "es-CO-SalomeNeural.mp3",
+   "predeterminada": false
+  },
+  {
+   "id": "es-AR-TomasNeural",
+   "nombre": "Argentina · Tomás (hombre)",
+   "pais": "Argentina",
+   "genero": "hombre",
+   "archivo": "es-AR-TomasNeural.mp3",
+   "predeterminada": false
+  },
+  {
+   "id": "es-AR-ElenaNeural",
+   "nombre": "Argentina · Elena (mujer)",
+   "pais": "Argentina",
+   "genero": "mujer",
+   "archivo": "es-AR-ElenaNeural.mp3",
+   "predeterminada": false
+  },
+  {
+   "id": "es-CL-LorenzoNeural",
+   "nombre": "Chile · Lorenzo (hombre)",
+   "pais": "Chile",
+   "genero": "hombre",
+   "archivo": "es-CL-LorenzoNeural.mp3",
+   "predeterminada": false
+  },
+  {
+   "id": "es-CL-CatalinaNeural",
+   "nombre": "Chile · Catalina (mujer)",
+   "pais": "Chile",
+   "genero": "mujer",
+   "archivo": "es-CL-CatalinaNeural.mp3",
+   "predeterminada": false
+  },
+  {
+   "id": "es-PE-AlexNeural",
+   "nombre": "Perú · Alex (hombre)",
+   "pais": "Perú",
+   "genero": "hombre",
+   "archivo": "es-PE-AlexNeural.mp3",
+   "predeterminada": false
+  },
+  {
+   "id": "es-PE-CamilaNeural",
+   "nombre": "Perú · Camila (mujer)",
+   "pais": "Perú",
+   "genero": "mujer",
+   "archivo": "es-PE-CamilaNeural.mp3",
+   "predeterminada": false
+  },
+  {
+   "id": "es-US-AlonsoNeural",
+   "nombre": "Estados Unidos · Alonso (hombre)",
+   "pais": "Estados Unidos",
+   "genero": "hombre",
+   "archivo": "es-US-AlonsoNeural.mp3",
+   "predeterminada": false
+  },
+  {
+   "id": "es-US-PalomaNeural",
+   "nombre": "Estados Unidos · Paloma (mujer)",
+   "pais": "Estados Unidos",
+   "genero": "mujer",
+   "archivo": "es-US-PalomaNeural.mp3",
+   "predeterminada": false
+  },
+  {
+   "id": "es-VE-SebastianNeural",
+   "nombre": "Venezuela · Sebastián (hombre)",
+   "pais": "Venezuela",
+   "genero": "hombre",
+   "archivo": "es-VE-SebastianNeural.mp3",
+   "predeterminada": false
+  },
+  {
+   "id": "es-VE-PaolaNeural",
+   "nombre": "Venezuela · Paola (mujer)",
+   "pais": "Venezuela",
+   "genero": "mujer",
+   "archivo": "es-VE-PaolaNeural.mp3",
+   "predeterminada": false
+  },
+  {
+   "id": "es-ES-HelenaSAPI",
+   "nombre": "España · Helena (mujer)",
+   "pais": "España",
+   "genero": "mujer",
+   "archivo": "es-ES-HelenaSAPI.mp3",
+   "predeterminada": false
+  }
+ ]
+}

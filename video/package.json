@@ -7,7 +7,9 @@
   "scripts": {
     "audio": "node scripts/generar_audio.mjs",
     "studio": "remotion studio src/index.ts",
-    "render": "node scripts/render.mjs"
+    "render": "node scripts/render.mjs",
+    "render:base": "node scripts/render.mjs --base",
+    "voces": "node scripts/generar_voces.mjs"
   },
   "dependencies": {
     "@remotion/cli": "4.0.551",

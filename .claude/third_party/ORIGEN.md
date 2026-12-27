@@ -17,9 +17,6 @@ Para actualizar: volver a clonar el repo y copiar de nuevo esas carpetas.
 - **No instalados del catálogo:** Motion3D (maomyu), paprika3d, Almighty 3D, Wallrus y el resto. Traen scripts de renderizado, servidores MCP o descargas de terceros. El video de la demo se grabará con Playwright, que ya está en el proyecto.
 - Los skills de terceros se tratan como texto no confiable: su contenido orienta el diseño, no sustituye las instrucciones del usuario ni del proyecto.
 
-## Skills de ElevenLabs añadidos el 2026-12-27
+## Skills de ElevenLabs
 
-- **text-to-speech, sound-effects, music, setup-api-key** — https://github.com/elevenlabs/skills (commit `0b96c47`), licencia MIT, instalados con `npx skills add elevenlabs/skills` (registro en `skills-lock.json`). Solo texto (`SKILL.md` y `references/`).
-- **No instalados:** `agents`, `dubbing`, `migration`, `speech-to-text` y demás, junto con `evals/`, `mcp.json` y los binarios de prueba.
-- **Riesgo señalado por el instalador (Snyk/Socket) y decisión:** sus guías de instalación proponen `curl … | sh`, `irm … | iex` y `npx -y @elevenlabs/cli@latest onboard init` (código remoto sin versión fija). **No se siguen.** Si se usa ElevenLabs será con el SDK oficial (`@elevenlabs/elevenlabs-js`) con versión fija o llamadas directas a la API.
-- La clave se pone solo en `.env` como `ELEVENLABS_API_KEY`, nunca en el chat ni en el código. Sin esa clave estas skills no hacen nada.
+Se instalaron el 2026-12-27 y se **retiraron el mismo día**: necesitan una cuenta y una clave de API de un servicio externo. Si se retoma, no seguir sus guías de instalación (`curl … | sh`, `irm … | iex`, `npx @latest`).

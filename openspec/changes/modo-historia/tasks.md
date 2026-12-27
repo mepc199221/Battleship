@@ -31,5 +31,5 @@
 
 - [ ] 6.1 Error limpio (409) en vez de 500 cuando `inicio` choca con el índice único. Aceptación: dos `inicio` simultáneos dan 200 y 409 o 200 y 200 sin 500. Prueba: 4.2.
 - [ ] 6.2 Duración máxima de una partida abierta (cierre automático como `invalida`). Aceptación: una partida abierta más de 15 minutos se rechaza. Prueba: unitaria.
-- [ ] 6.3 Medir FPS y memoria de la escena 3D (Chromium con WebGL) y ajustar partículas si baja de 30 FPS. Aceptación: ≥ 30 FPS medido en la ruta del nivel 3. Prueba: medición con `performance` en E2E.
-- [ ] 6.4 Mensaje claro cuando el token caducó («Inicia sesión de nuevo para guardar») en lugar del aviso genérico de servidor. Aceptación: texto correcto en 401. Prueba: 5.3.
+- [x] 6.3 Medir FPS y memoria de la escena 3D (Chromium con WebGL) y ajustar partículas si baja de 30 FPS. Aceptación: ≥ 30 FPS medido en la ruta del nivel 3. Prueba: medición con `performance` en E2E.
+- [x] 6.4 Mensaje claro cuando el token caducó («Inicia sesión de nuevo para guardar») en lugar del aviso genérico de servidor. Aceptación: texto correcto en 401. Prueba: 5.3.

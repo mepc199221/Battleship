@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import WorldMap from '../WorldMap';
 import { attackable_countries, find_country_by_name_en, level_labels, type country_info } from '../../services/countries';
 import { random_seed } from '../../engine/rng';
+import { api_error } from '../../online/http';
 import { finalizar, hay_sesion, iniciar, progreso, type pais_progreso } from '../../online/historia/api';
 import HistoriaJuego, { type fin_ruta } from './HistoriaJuego';
 
@@ -15,9 +16,28 @@ interface partida {
   clave: number;
 }
 
+/** Por qué no se guardó una ruta y si tiene sentido reintentar el guardado (422 y 409: no). */
+export interface fallo_guardado {
+  mensaje: string;
+  reintentable: boolean;
+}
+
+/** Traduce el error de `finalizar` a un mensaje claro (sin culpar al usuario cuando el servidor no valida la partida). */
+export function describir_fallo_guardado(e: unknown): fallo_guardado {
+  const status = e instanceof api_error ? e.status : 0;
+  if (status === 401) return { mensaje: 'Esta ruta no se guardó porque su sesión caducó. Inicie sesión de nuevo y reintente el guardado.', reintentable: true };
+  if (status === 422) return { mensaje: 'Esta ruta no se guardó: el servidor no pudo validar la partida.', reintentable: false };
+  if (status === 409) return { mensaje: 'Esta ruta no se guardó: el servidor ya la había cerrado.', reintentable: false };
+  if (status === 429) return { mensaje: 'Esta ruta no se guardó: hay demasiadas peticiones. Espere un momento y reintente el guardado.', reintentable: true };
+  if (status >= 500) return { mensaje: 'Esta ruta no se guardó: el servidor tuvo un problema. Puede reintentar el guardado.', reintentable: true };
+  if (status === 0) return { mensaje: 'Esta ruta no se guardó: no hay conexión con el servidor. Puede reintentar el guardado.', reintentable: true };
+  return { mensaje: 'Esta ruta no se guardó por un error inesperado.', reintentable: false };
+}
+
 interface cierre {
   fin: fin_ruta;
-  guardado: 'si' | 'no' | 'error';
+  guardado: 'si' | 'no' | 'error' | 'guardando';
+  fallo?: fallo_guardado;
   conquistado: boolean;
   puntos: number;
   estrellas: number;
@@ -69,12 +89,28 @@ export default function HistoriaApp({ on_exit }: { on_exit: () => void }) {
       try {
         const r = await iniciar(pais.name_en);
         datos = { run_id: r.run_id, semilla: r.seed, nivel: r.level };
-      } catch {
-        set_aviso('No se pudo conectar con el servidor: esta ruta se juega sin guardar.');
+      } catch (e) {
+        set_aviso(
+          e instanceof api_error && e.status === 401
+            ? 'Inicia sesión de nuevo para guardar tu progreso'
+            : 'No se pudo conectar con el servidor: esta ruta se juega sin guardar.',
+        );
       }
     } else set_aviso('Sin sesión online: puede jugar, pero el progreso no se guarda.');
     set_partida({ pais, ...datos, clave: Date.now() });
     set_fase('jugando');
+  }, []);
+
+  /** Envía la ruta al servidor; actualiza la pantalla final con el resultado o con el motivo del fallo. */
+  const guardar = useCallback(async (run_id: string, base: Omit<cierre, 'guardado' | 'fallo'>) => {
+    set_cierre({ ...base, guardado: 'guardando' });
+    try {
+      const r = await finalizar(run_id, base.fin.disparos, base.fin.carriles);
+      set_cierre({ ...base, guardado: 'si', puntos: r.score, estrellas: r.stars, conquistado: r.conquistado });
+      if (r.progreso) set_avance((a) => ({ ...a, [r.progreso!.country]: r.progreso! }));
+    } catch (e) {
+      set_cierre({ ...base, guardado: 'error', fallo: describir_fallo_guardado(e) });
+    }
   }, []);
 
   const al_terminar = useCallback(
@@ -82,19 +118,22 @@ export default function HistoriaApp({ on_exit }: { on_exit: () => void }) {
       const p = partida;
       if (!p) return;
       const base = { fin, conquistado: fin.resultado.completada, puntos: fin.resultado.puntos, estrellas: fin.resultado.estrellas };
-      set_cierre({ ...base, guardado: 'no' });
       set_fase('fin');
-      if (!p.run_id) return;
-      try {
-        const r = await finalizar(p.run_id, fin.disparos, fin.carriles);
-        set_cierre({ ...base, guardado: 'si', puntos: r.score, estrellas: r.stars, conquistado: r.conquistado });
-        if (r.progreso) set_avance((a) => ({ ...a, [r.progreso!.country]: r.progreso! }));
-      } catch {
-        set_cierre({ ...base, guardado: 'error' });
+      if (!p.run_id) {
+        set_cierre({ ...base, guardado: 'no' });
+        return;
       }
+      await guardar(p.run_id, base);
     },
-    [partida],
+    [partida, guardar],
   );
+
+  const reintentar_guardado = () => {
+    if (!partida?.run_id || !cierre) return;
+    hay_sesion(); // por si se inició sesión de nuevo en otra pestaña
+    const { guardado: _g, fallo: _f, ...base } = cierre;
+    void guardar(partida.run_id, base);
+  };
 
   const conquistados = useMemo(() => new Set(Object.values(avance).filter((p) => p.conquered_at).map((p) => p.country)), [avance]);
 
@@ -132,9 +171,25 @@ export default function HistoriaApp({ on_exit }: { on_exit: () => void }) {
                 <dt className="text-radar-400">Precisión</dt>
                 <dd>{cierre.fin.resultado.disparos ? Math.round((cierre.fin.resultado.aciertos / cierre.fin.resultado.disparos) * 100) : 0}%</dd>
               </dl>
-              <p data-testid="historia-fin-guardado" role="status" className="mt-2 text-xs text-radar-400">
-                {cierre.guardado === 'si' ? 'Progreso guardado en su cuenta.' : cierre.guardado === 'error' ? 'No se pudo guardar el resultado.' : 'Resultado sin guardar.'}
+              <p
+                data-testid="historia-fin-guardado"
+                data-estado={cierre.guardado}
+                role={cierre.guardado === 'error' ? 'alert' : 'status'}
+                className={`mt-2 text-xs ${cierre.guardado === 'error' ? 'text-amber-400' : 'text-radar-400'}`}
+              >
+                {cierre.guardado === 'si'
+                  ? 'Progreso guardado en su cuenta.'
+                  : cierre.guardado === 'guardando'
+                    ? 'Guardando el resultado…'
+                    : cierre.guardado === 'error'
+                      ? cierre.fallo?.mensaje
+                      : 'Resultado sin guardar.'}
               </p>
+              {cierre.guardado === 'error' && cierre.fallo?.reintentable && (
+                <button type="button" data-testid="historia-reintentar-guardado" className="btn mt-2 min-h-11 w-full" onClick={reintentar_guardado}>
+                  Reintentar guardado
+                </button>
+              )}
               <div className="mt-3 flex flex-col gap-2 sm:flex-row">
                 <button type="button" data-testid="historia-reintentar" className="btn btn-primary min-h-11 flex-1" onClick={() => void zarpar(partida.pais)}>
                   Reintentar

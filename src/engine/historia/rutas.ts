@@ -1,7 +1,7 @@
-import { create_rng } from '../rng';
-import { duracion_ruta_s, jefe_antes_fin_s, type aparicion, type carril, type nivel_ruta, type ruta } from './tipos';
+import { create_rng } from '../rng.js';
+import { duracion_ruta_s, jefe_antes_fin_s, type aparicion, type carril, type nivel_ruta, type ruta } from './tipos.js';
 
-export { vida_para } from './tipos';
+export { vida_para } from './tipos.js';
 
 const inicio_ms = 3000;
 /** Margen entre la última aparición y el jefe. */

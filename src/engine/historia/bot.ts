@@ -1,4 +1,4 @@
-import { proyectar, type Simulacion, type objeto_sim } from './simulacion';
+import { proyectar, type Simulacion, type objeto_sim } from './simulacion.js';
 
 /** Elige el objeto más urgente (el más cercano al barco) y apunta a su centro; para pruebas y E2E. */
 export function bot_apuntar(sim: Simulacion, error = 0): { x: number; y: number } | null {

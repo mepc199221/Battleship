@@ -1,5 +1,5 @@
-import { generar_ruta } from './rutas';
-import { calcular_estrellas, calcular_puntos } from './puntuacion';
+import { generar_ruta } from './rutas.js';
+import { calcular_estrellas, calcular_puntos } from './puntuacion.js';
 import {
   casco_inicial,
   dt_s,
@@ -14,7 +14,7 @@ import {
   type ResultadoRuta,
   type ruta,
   type tipo_objeto,
-} from './tipos';
+} from './tipos.js';
 
 export interface objeto_sim {
   id: number;

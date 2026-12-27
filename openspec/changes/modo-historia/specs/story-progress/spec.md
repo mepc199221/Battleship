@@ -44,6 +44,29 @@ El sistema SHALL, al completar una ruta, registrar el país como conquistado y c
 - **WHEN** el jugador completa de nuevo un país con más puntos
 - **THEN** `best_score` sube y `conquered_at` no cambia
 
+### Requirement: Campaña por países desbloqueables
+El sistema SHALL ordenar los países atacables por nivel ascendente y luego por nombre en español, abrir al principio los 3 primeros y abrir 2 más por cada país conquistado; un país conquistado SHALL poder repetirse siempre. El servidor SHALL calcular los puntos totales como la suma del mejor `best_score` de cada país conquistado y las estrellas totales de igual modo, siempre desde `story_progress`.
+
+#### Scenario: País bloqueado
+- **WHEN** un usuario sin conquistas inicia una partida en un país fuera de los 3 primeros
+- **THEN** responde 403 `country_locked` con un mensaje genérico y no crea partida
+
+#### Scenario: Conquista que abre países
+- **WHEN** el usuario completa la ruta de un país por primera vez
+- **THEN** `fin` devuelve `desbloqueados_nuevos` con los 2 países que se abren y `puntos_totales` actualizado
+
+#### Scenario: Repetir un conquistado
+- **WHEN** el usuario vuelve a jugar un país ya conquistado
+- **THEN** se permite, `desbloqueados_nuevos` es vacío y los puntos totales solo suben si mejora su récord
+
+#### Scenario: Derrotas y repeticiones peores
+- **WHEN** el usuario pierde o repite un país con menos puntos
+- **THEN** `puntos_totales` no cambia
+
+#### Scenario: Progreso con campaña
+- **WHEN** consulta `GET /api/historia/progreso`
+- **THEN** recibe además `desbloqueados`, `siguientes`, `puntos_totales`, `estrellas_totales` y `conquistados_total`
+
 ### Requirement: Aislamiento de datos
 El sistema SHALL permitir leer solo lo propio (RLS), negar todo acceso a `anon`, impedir que un cliente inserte, actualice o borre filas y borrar los datos al borrar la cuenta.
 

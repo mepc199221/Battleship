@@ -1,5 +1,5 @@
 // QA funcional (tarea 5.1) del modo historia en QA real, con navegador, a velocidad normal y piloto automático.
-// Flujo: conquistar Fiji (nivel 1) con juego flojo → conquistar Japón (nivel 3, a 390 px) → volver a Fiji para mejorar
+// Flujo: conquistar Afghanistan (nivel 1) con juego flojo → conquistar Japón (nivel 3, a 390 px) → volver a Afghanistan para mejorar
 // el récord (best_score sube, conquered_at no cambia) → perder Brasil (nivel 2, sin disparar) → «Reintentar» y
 // conquistarlo → recargar y ver las conquistas en el selector y el mapa → contrastar todo con story_runs/story_progress.
 // 5 rutas reales (≈ 5–6 min). Usuario desechable `qf_h_*` (≤ 14 caracteres) que se borra siempre. Capturas en capturas/.
@@ -13,6 +13,10 @@ const usuario = `qf_h_${Math.random().toString(36).slice(2, 5)}`, clave = clave_
 const c = await crear_usuario(usuario, clave);
 if (!c.id) { console.error('no se pudo crear el usuario', c.status); process.exit(1); }
 const uid = c.id;
+
+// Campaña: el servidor solo deja jugar los países desbloqueados (3 al inicio: Afghanistan, Albania y Angola).
+// Para jugar Japón (nivel 3) y Brasil (nivel 2) se siembra una fila de story_progress que lo deja abierto (los conquistados siempre se pueden repetir).
+await sql(`insert into public.story_progress (user_id, country, best_score, best_time_ms, stars) values ('${uid}', 'Japan', 0, 1, 0), ('${uid}', 'Brazil', 0, 1, 0) on conflict do nothing`);
 const errores = [];
 const t0 = Date.now();
 const log = (m) => console.log(`[${Math.round((Date.now() - t0) / 1000)}s] ${m}`);
@@ -79,23 +83,23 @@ try {
   await abrir_historia();
   await cap(page, 'desktop_selector_vacio');
 
-  // R1: Fiji (nivel 1), juego flojo.
-  await elegir('Fiji');
-  let r1 = await jugar('R1 Fiji', 'floja', { capturas: 'desktop' });
-  if (r1.res !== 'victoria') { log('R1 no ganó con juego flojo; se reintenta con piloto completo'); r1 = await jugar('R1b Fiji', 'auto', { desde_reintentar: true }); }
-  check('R1 Fiji: victoria y guardado en la cuenta', r1.res === 'victoria' && /guardado en su cuenta/i.test(r1.guardado), JSON.stringify(r1));
+  // R1: Afghanistan (nivel 1), juego flojo.
+  await elegir('Afghanistan');
+  let r1 = await jugar('R1 Afghanistan', 'floja', { capturas: 'desktop' });
+  if (r1.res !== 'victoria') { log('R1 no ganó con juego flojo; se reintenta con piloto completo'); r1 = await jugar('R1b Afghanistan', 'auto', { desde_reintentar: true }); }
+  check('R1 Afghanistan: victoria y guardado en la cuenta', r1.res === 'victoria' && /guardado en su cuenta/i.test(r1.guardado), JSON.stringify(r1));
   let runs = await runs_db(), prog = await prog_db();
-  const f1 = prog.find((p) => p.country === 'Fiji');
-  const ult1 = runs.filter((r) => r.country === 'Fiji' && r.status === 'completada').at(-1);
-  check('R1 SQL: story_progress tiene Fiji con la puntuación mostrada', f1 && ult1 && f1.best_score === r1.puntos && ult1.score === r1.puntos && f1.runs >= 1, JSON.stringify({ f1, ult1, mostrado: r1.puntos }));
+  const f1 = prog.find((p) => p.country === 'Afghanistan');
+  const ult1 = runs.filter((r) => r.country === 'Afghanistan' && r.status === 'completada').at(-1);
+  check('R1 SQL: story_progress tiene Afghanistan con la puntuación mostrada', f1 && ult1 && f1.best_score === r1.puntos && ult1.score === r1.puntos && f1.runs >= 1, JSON.stringify({ f1, ult1, mostrado: r1.puntos }));
   check('R1 SQL: la partida es de nivel 1 y completada', ult1?.level === 1 && ult1?.status === 'completada', JSON.stringify(ult1));
   const conquistada_fiji = f1?.conquered_at;
   const score_fiji_1 = f1?.best_score;
   await page.getByTestId('historia-volver').click();
   await page.getByTestId('screen-historia').waitFor();
-  await elegir('Fiji');
+  await elegir('Afghanistan');
   const est = await page.getByTestId('historia-estado').innerText();
-  check('selector: Fiji aparece conquistada con su mejor puntuación', /Conquistado/.test(est) && est.includes(String(score_fiji_1)), est);
+  check('selector: Afghanistan aparece conquistada con su mejor puntuación', /Conquistado/.test(est) && est.includes(String(score_fiji_1)), est);
   await cap(page, 'desktop_selector_conquistado');
 
   // R2: Japón (nivel 3) a 390 px.
@@ -112,12 +116,12 @@ try {
   await page.getByTestId('historia-volver').click();
   await page.setViewportSize({ width: 1280, height: 900 });
 
-  // R3: Fiji otra vez, piloto completo: debe mejorar el récord (best_score sube) sin tocar conquered_at.
-  await elegir('Fiji');
-  const r3 = await jugar('R3 Fiji (mejora)', 'auto');
+  // R3: Afghanistan otra vez, piloto completo: debe mejorar el récord (best_score sube) sin tocar conquered_at.
+  await elegir('Afghanistan');
+  const r3 = await jugar('R3 Afghanistan (mejora)', 'auto');
   runs = await runs_db(); prog = await prog_db();
-  const f3 = prog.find((p) => p.country === 'Fiji');
-  check('R3 Fiji: victoria y guardado', r3.res === 'victoria' && /guardado en su cuenta/i.test(r3.guardado), JSON.stringify(r3));
+  const f3 = prog.find((p) => p.country === 'Afghanistan');
+  check('R3 Afghanistan: victoria y guardado', r3.res === 'victoria' && /guardado en su cuenta/i.test(r3.guardado), JSON.stringify(r3));
   check('R3 SQL: best_score = máximo de las dos rutas y runs = 2', f3 && f3.best_score === Math.max(score_fiji_1, r3.puntos) && f3.runs === 2, JSON.stringify({ f3, antes: score_fiji_1, ahora: r3.puntos }));
   check('R3 SQL: la segunda ruta superó a la primera y el récord SUBIÓ', r3.puntos > score_fiji_1 && f3?.best_score === r3.puntos, JSON.stringify({ antes: score_fiji_1, ahora: r3.puntos, best: f3?.best_score }));
   check('R3 SQL: conquered_at no cambia al mejorar el récord', f3 && new Date(f3.conquered_at).getTime() === new Date(conquistada_fiji).getTime(), JSON.stringify({ antes: conquistada_fiji, despues: f3?.conquered_at }));
@@ -152,8 +156,8 @@ try {
     const txt = await page.getByTestId('historia-estado').innerText();
     check(`tras recargar, ${p.country} muestra «Conquistado · mejor ${p.best_score} pts · ${'★'.repeat(p.stars)}»`, txt.includes(`mejor ${p.best_score} pts`) && txt.includes('★'.repeat(p.stars) + '☆'.repeat(3 - p.stars)), txt);
   }
-  await elegir('Canada');
-  check('un país no conquistado sigue «Sin conquistar»', /Sin conquistar/.test(await page.getByTestId('historia-estado').innerText()));
+  await elegir('Albania');
+  check('un país no conquistado sigue sin conquistar (abierto)', /Disponible/.test(await page.getByTestId('historia-estado').innerText()));
   await cap(page, 'desktop_selector_tras_recarga');
   await page.setViewportSize({ width: 390, height: 844 });
   await cap(page, 'movil_selector_tras_recarga');

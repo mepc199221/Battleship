@@ -28,6 +28,9 @@ export interface fin_respuesta {
   stars: 0 | 1 | 2 | 3;
   conquistado: boolean;
   progreso?: pais_progreso;
+  /** Campaña: puntos de historia acumulados y países que esta conquista acaba de abrir. */
+  puntos_totales?: number;
+  desbloqueados_nuevos?: string[];
 }
 
 export interface pais_progreso {
@@ -43,7 +46,17 @@ export const iniciar = (country: string) => api.post<inicio_respuesta>('/api/his
 export const finalizar = (run_id: string, eventos: evento_disparo[], carriles: evento_carril[]) =>
   api.post<fin_respuesta>('/api/historia/fin', { run_id, eventos, carril: carriles });
 
-export const progreso = () => api.get<{ paises: pais_progreso[] }>('/api/historia/progreso');
+export interface progreso_respuesta {
+  paises: pais_progreso[];
+  /** Campaña (servidor): países abiertos, próximos a abrir y totales. Ausentes en servidores antiguos. */
+  desbloqueados?: string[];
+  siguientes?: string[];
+  puntos_totales?: number;
+  estrellas_totales?: number;
+  conquistados_total?: number;
+}
+
+export const progreso = () => api.get<progreso_respuesta>('/api/historia/progreso');
 
 /**
  * ¿Hay sesión online con la que guardar? Si el token aún no está en memoria (la web se abrió directamente en el

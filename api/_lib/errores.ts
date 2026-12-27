@@ -44,6 +44,7 @@ export const codigos_error = {
   // Modo historia
   run_closed: 409,
   run_in_progress: 409,
+  country_locked: 403,
   invalid_run: 422,
 } as const;
 

@@ -10,6 +10,8 @@ interface world_map_props {
   title?: string;
   /** Países ya conquistados en el modo historia (se pintan en dorado). */
   conquered_names?: Set<string>;
+  /** Países aún bloqueados en la campaña del modo historia (oscuros y con candado). */
+  locked_names?: Set<string>;
 }
 
 interface tooltip_state {
@@ -41,7 +43,7 @@ function punto_marca(geometry: { type: string; coordinates: unknown }): [number,
 
 const level_fill: Record<number, string> = { 1: '#134e2f', 2: '#14532d', 3: '#166534' };
 
-export default function WorldMap({ selected_name, on_select, title = 'Mapa táctico mundial — seleccione país enemigo', conquered_names }: world_map_props) {
+export default function WorldMap({ selected_name, on_select, title = 'Mapa táctico mundial — seleccione país enemigo', conquered_names, locked_names }: world_map_props) {
   const [tooltip, set_tooltip] = useState<tooltip_state | null>(null);
   const [zoom, set_zoom] = useState(1);
   const [center, set_center] = useState<[number, number]>([0, 15]);
@@ -56,6 +58,11 @@ export default function WorldMap({ selected_name, on_select, title = 'Mapa táct
     <div data-testid="world-map" className="panel relative overflow-hidden" onMouseLeave={() => set_tooltip(null)}>
       <div className="panel-title flex items-center justify-between">
         <span>{title}</span>
+        {locked_names && (
+          <span data-testid="map-leyenda-bloqueado" className="flex items-center gap-1 text-[0.7rem] normal-case tracking-normal text-radar-300">
+            🔒 bloqueado
+          </span>
+        )}
         {conquered_names && (
           <span data-testid="map-leyenda-conquistado" className="flex items-center gap-1 text-[0.7rem] normal-case tracking-normal text-amber-300">
             <span aria-hidden className="inline-block h-2.5 w-2.5 rounded-full border border-amber-100 bg-amber-400" /> conquistado
@@ -91,6 +98,7 @@ export default function WorldMap({ selected_name, on_select, title = 'Mapa táct
                   const country = find_country_by_name_en(name_en);
                   const is_selected = selected_name === name_en;
                   const conquered = conquered_names?.has(name_en) ?? false;
+                  const locked = !conquered && (locked_names?.has(name_en) ?? false);
                   return (
                     <Geography
                       key={geo.rsmKey}
@@ -98,7 +106,8 @@ export default function WorldMap({ selected_name, on_select, title = 'Mapa táct
                       data-testid={country_test_id(name_en)}
                       data-selected={is_selected ? 'true' : 'false'}
                       data-conquered={conquered ? 'true' : 'false'}
-                      aria-label={country ? `${country.name_es}, nivel ${level_labels[country.level]}${conquered ? ', conquistado' : ''}` : name_en}
+                      data-locked={locked ? 'true' : 'false'}
+                      aria-label={country ? `${country.name_es}, nivel ${level_labels[country.level]}${conquered ? ', conquistado' : locked ? ', bloqueado' : ''}` : name_en}
                       role="button"
                       tabIndex={-1}
                       vectorEffect="non-scaling-stroke"
@@ -108,7 +117,7 @@ export default function WorldMap({ selected_name, on_select, title = 'Mapa táct
                       onMouseLeave={() => set_tooltip(null)}
                       style={{
                         default: {
-                          fill: is_selected ? '#dc2626' : conquered ? '#b45309' : level_fill[country?.level ?? 1],
+                          fill: is_selected ? '#dc2626' : conquered ? '#b45309' : locked ? '#0a1a12' : level_fill[country?.level ?? 1],
                           stroke: is_selected ? '#fecaca' : '#22c55e',
                           strokeWidth: is_selected ? 1.6 : 0.5,
                           outline: 'none',
@@ -122,6 +131,26 @@ export default function WorldMap({ selected_name, on_select, title = 'Mapa táct
                 })
             }
           </Geographies>
+          {/* Candado sobre los países bloqueados (campaña del modo historia). */}
+          {locked_names && locked_names.size > 0 && (
+            <Geographies geography={world_topology}>
+              {({ geographies }) =>
+                geographies
+                  .filter((geo) => locked_names.has(geo.properties.name) && !conquered_names?.has(geo.properties.name))
+                  .map((geo) => {
+                    const punto = punto_marca(geo.geometry);
+                    if (!punto) return null;
+                    return (
+                      <Marker key={`l-${geo.rsmKey}`} coordinates={punto}>
+                        <text data-testid={`mapa-candado-${country_test_id(geo.properties.name)}`} textAnchor="middle" dominantBaseline="central" fontSize={7 / zoom} pointerEvents="none" opacity={0.85}>
+                          🔒
+                        </text>
+                      </Marker>
+                    );
+                  })
+              }
+            </Geographies>
+          )}
           {/* Marca visible para los países conquistados (los pequeños, como Fiyi, no se distinguen solo por el color). */}
           {conquered_names && (
             <Geographies geography={world_topology}>

@@ -18,7 +18,7 @@ if (/battleship-online-roan\.vercel\.app|battleship-online\.vercel\.app/i.test(B
 const env = Object.fromEntries(fs.readFileSync(new URL('../../.env', import.meta.url), 'utf8').split(/\r?\n/).filter((l) => /^[A-Za-z_]+=/.test(l)).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
 const DOMINIO = env.AUTH_EMAIL_DOMAIN || 'jugadores.interno';
 const JWT_SECRET = env.SUPABASE_JWT_SECRET;
-const PAIS = 'Fiji'; // nivel 1 (60 s)
+const PAIS = 'Afghanistan'; // nivel 1 (60 s); uno de los 3 desbloqueados al empezar
 const ids = [];
 const infos = [];
 const info = (t) => { infos.push(t); console.log(`INFO  ${t}`); };
@@ -200,7 +200,7 @@ try {
     check(`inicio bruto [${n}] → 4xx (no 5xx)`, r.status >= 400 && r.status < 500, `${r.status} ${r.texto.slice(0, 100)}`);
   }
   check('inicio con country repetido y campos extra no cambia nivel ni semilla elegidos por el servidor', await (async () => {
-    const r = await raw('/api/historia/inicio', U.beto.token, '{"country":"Fiji","level":3,"seed":1,"user_id":"' + U.ana.id + '"}');
+    const r = await raw('/api/historia/inicio', U.beto.token, '{"country":"Afghanistan","level":3,"seed":1,"user_id":"' + U.ana.id + '"}');
     if (r.status !== 200) return false;
     seeds.add(String(r.datos.seed)); U.beto.run = r.datos.run_id;
     const f = (await sv(`story_runs?id=eq.${r.datos.run_id}&select=user_id,level,seed`))[0];
@@ -495,7 +495,7 @@ try {
     }
     check(`la semilla (${seeds.size} vistas) no aparece en NINGUNA respuesta distinta de inicio (${sospechosas.length} respuestas revisadas)`, fugas.length === 0, fugas.slice(0, 5).join(' | '));
     const claves = todas.filter((r) => r.status === 200 && r.ruta.endsWith('/fin')).flatMap((r) => Object.keys(r.datos ?? {}));
-    check('respuestas de fin solo con status/score/stars/conquistado/progreso (sin seed ni user_id)', claves.every((k) => ['status', 'score', 'stars', 'conquistado', 'progreso'].includes(k)), [...new Set(claves)].join(','));
+    check('respuestas de fin solo con status/score/stars/conquistado/progreso (sin seed ni user_id)', claves.every((k) => ['status', 'score', 'stars', 'conquistado', 'progreso', 'puntos_totales', 'desbloqueados_nuevos'].includes(k)), [...new Set(claves)].join(','));
     const errores = todas.filter((r) => r.status >= 400 && r.datos?.error);
     const filtra = errores.filter((r) => /stack|\bat [\w.]+ \(|\.ts:|postgres|supabase|relation |violates|SELECT |INSERT |duplicate key|story_runs|service_role|\buser_id\b/i.test(JSON.stringify(r.datos)));
     check(`los errores JSON (${errores.length}) no filtran trazas, SQL, tablas ni ids internos`, filtra.length === 0, filtra.slice(0, 3).map((r) => `${r.ruta} ${r.status} ${r.texto.slice(0, 80)}`).join(' | '));

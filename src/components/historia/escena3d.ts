@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { pantalla_barco, proyectar, type evento_sim, type Simulacion, type objeto_sim, type tipo_objeto } from '../../engine/historia';
 import { build_ship_model, dispose_object } from '../../services/ship_models';
-import type { estadisticas_vista, fugas_vista, opciones_vista, vista_historia } from './vista';
+import type { disparo_dibujado, estadisticas_vista, fugas_vista, opciones_vista, vista_historia } from './vista';
 
 const fov = 50;
 const altura_camara = 4;
@@ -38,6 +38,12 @@ export class Escena3D implements vista_historia {
   private particulas: particula[] = [];
   private rastro: THREE.Mesh;
   private rastro_vida = 0;
+  /** Destino (mundo) del rayo visible mientras dura; su origen sigue al cañón del barco. */
+  private rastro_destino = new THREE.Vector3();
+  private proyectiles: { mesh: THREE.Mesh; a: THREE.Vector3; b: THREE.Vector3; t: number; dur: number }[] = [];
+  private impactos: { en: number; f: () => void }[] = [];
+  private x_barco_vis = 0;
+  private ultimo: disparo_dibujado | null = null;
   private sacudida = 0;
   private reloj = 0;
   private desde_dibujo = 0;
@@ -58,7 +64,7 @@ export class Escena3D implements vista_historia {
     // Lanza si no hay WebGL: el llamador usa la vista 2D.
     this.renderer = new THREE.WebGLRenderer({ antialias: !opciones.reducido, alpha: false, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(this.ratio_pixel());
-    this.renderer.domElement.style.cssText = 'width:100%;height:100%;display:block;touch-action:none';
+    this.renderer.domElement.style.cssText = 'width:100%;height:100%;display:block;touch-action:pan-y';
     contenedor.appendChild(this.renderer.domElement);
     this.scene.background = new THREE.Color(0x0b2438);
     this.scene.add(new THREE.AmbientLight(0xffffff, 0.9));
@@ -140,6 +146,16 @@ export class Escena3D implements vista_historia {
     this.rastro = new THREE.Mesh(geo_rastro, mat_rastro);
     this.rastro.visible = false;
     this.scene.add(this.rastro);
+    // Proyectiles visibles (grupo fijo): salen del cañón y viajan hasta el punto de impacto.
+    const geo_bala = new THREE.SphereGeometry(0.5, 8, 6);
+    const mat_bala = new THREE.MeshBasicMaterial({ color: 0xfff4c2 });
+    this.compartidos.push(geo_bala, mat_bala);
+    for (let i = 0; i < 4; i++) {
+      const mesh = new THREE.Mesh(geo_bala, mat_bala);
+      mesh.visible = false;
+      this.scene.add(mesh);
+      this.proyectiles.push({ mesh, a: new THREE.Vector3(), b: new THREE.Vector3(), t: 0, dur: 0 });
+    }
 
     this.observador = new ResizeObserver(() => this.redimensionar());
     this.observador.observe(contenedor);
@@ -294,6 +310,7 @@ export class Escena3D implements vista_historia {
     const reducido = this.opciones.reducido;
 
     // Barco propio.
+    this.x_barco_vis = sim.x_barco;
     const pb = pantalla_barco(sim.x_barco);
     const ancho_b = this.ancho_mundo(pb.x, pb.y, 0.1);
     this.en_mar(pb.x, pb.y, 0, this.barco.position);
@@ -368,7 +385,45 @@ export class Escena3D implements vista_historia {
     if (this.rastro_vida > 0) {
       this.rastro_vida -= dt;
       this.rastro.visible = this.rastro_vida > 0;
+      // El rayo sigue al barco: su origen es el cañón actual, no el del instante del disparo.
+      if (this.rastro.visible) this.colocar_rastro(this.canon(this.x_barco_vis, new THREE.Vector3()), this.rastro_destino);
     }
+    for (const b of this.proyectiles) {
+      if (b.t >= b.dur) continue;
+      b.t += dt;
+      b.mesh.visible = b.t < b.dur;
+      b.mesh.position.copy(b.a).lerp(b.b, Math.min(1, b.t / b.dur));
+    }
+    for (let i = this.impactos.length - 1; i >= 0; i--) {
+      const im = this.impactos[i];
+      im.en -= dt;
+      if (im.en <= 0) {
+        this.impactos.splice(i, 1);
+        im.f();
+      }
+    }
+  }
+
+  /** Cañón del barco (mundo) para una posición lateral dada. */
+  private canon(x_barco: number, salida: THREE.Vector3): THREE.Vector3 {
+    const pb = pantalla_barco(x_barco);
+    return this.en_mar(pb.x, pb.y - 0.05, 1.2, salida);
+  }
+
+  private colocar_rastro(a: THREE.Vector3, b: THREE.Vector3): void {
+    const d = a.distanceTo(b);
+    this.rastro.position.copy(a).lerp(b, 0.5);
+    this.rastro.scale.set(0.04 + d * 0.0004, 0.04 + d * 0.0004, d);
+    this.rastro.lookAt(b);
+  }
+
+  private pantalla_de(p: THREE.Vector3): { x: number; y: number } {
+    this.v.copy(p).project(this.camera);
+    return { x: (this.v.x + 1) / 2, y: (1 - this.v.y) / 2 };
+  }
+
+  ultimo_disparo(): disparo_dibujado | null {
+    return this.ultimo;
   }
 
   private lanzar(x: number, y: number, altura: number, n: number, fuerza: number, tam: number, vida = 0.6): void {
@@ -389,21 +444,36 @@ export class Escena3D implements vista_historia {
     }
   }
 
-  efectos(eventos: evento_sim[]): void {
+  efectos(eventos: evento_sim[], x_barco = this.x_barco_vis): void {
+    // El impacto (y el derribo que provoca) ocurre cuando el proyectil llega, no al pulsar.
+    let retraso = 0;
     for (const e of eventos) {
       if (e.tipo === 'disparo') {
-        const pb = pantalla_barco(0);
-        const a = this.en_mar(pb.x, pb.y - 0.05, 1.2, new THREE.Vector3());
+        const a = this.canon(x_barco, new THREE.Vector3());
         const b = this.en_mar(e.x, e.y, 0.6, new THREE.Vector3());
-        this.rastro.position.copy(a).lerp(b, 0.5);
-        this.rastro.scale.set(0.06 * a.distanceTo(b) * 0.02 + 0.04, 0.04, a.distanceTo(b));
-        this.rastro.lookAt(b);
+        const d = a.distanceTo(b);
+        retraso = Math.min(0.3, 0.1 + d / 2500);
+        this.rastro_destino.copy(b);
+        this.colocar_rastro(a, b);
         this.rastro.visible = true;
-        this.rastro_vida = 0.08;
-        if (e.acierto) this.lanzar(e.x, e.y, 0.6, 5, 4, 0.12, 0.35);
-        else this.lanzar(e.x, e.y, 0, 6, 4, 0.1, 0.5);
+        this.rastro_vida = retraso + 0.04;
+        const libre = this.proyectiles.find((p) => p.t >= p.dur) ?? this.proyectiles[0];
+        libre.a.copy(a);
+        libre.b.copy(b);
+        libre.t = 0;
+        libre.dur = retraso;
+        libre.mesh.position.copy(a);
+        libre.mesh.scale.setScalar(Math.max(0.05, this.ancho_mundo(pantalla_barco(x_barco).x, pantalla_barco(x_barco).y, 0.05) * 0.2));
+        libre.mesh.visible = true;
+        // Fogonazo en el cañón (sigue al barco: nace donde está ahora).
+        const pb = pantalla_barco(x_barco);
+        this.lanzar(pb.x, pb.y - 0.05, 1.2, 3, 2, 0.08, 0.15);
+        this.ultimo = { origen: this.pantalla_de(a), destino: this.pantalla_de(b) };
+        const { x, y, acierto } = e;
+        this.impactos.push({ en: retraso, f: () => (acierto ? this.lanzar(x, y, 0.6, 5, 4, 0.12, 0.35) : this.lanzar(x, y, 0, 6, 4, 0.1, 0.5)) });
       } else if (e.tipo === 'derribo') {
-        this.lanzar(e.x, e.y, 0.6, e.objeto === 'jefe' ? 28 : 14, 6, e.objeto === 'jefe' ? 0.5 : 0.28, 0.8);
+        const { x, y, objeto } = e;
+        this.impactos.push({ en: retraso, f: () => this.lanzar(x, y, 0.6, objeto === 'jefe' ? 28 : 14, 6, objeto === 'jefe' ? 0.5 : 0.28, 0.8) });
       } else if (e.tipo === 'choque') {
         this.lanzar(e.x, e.y, 0.8, 16, 6, 0.3, 0.7);
         this.sacudida = 0.5;
@@ -440,6 +510,7 @@ export class Escena3D implements vista_historia {
     this.entradas.clear();
     dispose_object(this.barco);
     for (const c of this.compartidos) c.dispose();
+    this.impactos.length = 0;
     this.scene.clear();
     this.renderer.dispose();
     this.renderer.forceContextLoss();

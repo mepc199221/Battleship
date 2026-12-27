@@ -4,8 +4,13 @@ import type { evento_sim, Simulacion } from '../../engine/historia';
 export interface vista_historia {
   /** Sincroniza con la simulación y dibuja un cuadro. `dt` en segundos reales. */
   actualizar(sim: Simulacion, dt: number): void;
-  /** Efectos de los eventos del último paso de simulación. */
-  efectos(eventos: evento_sim[]): void;
+  /**
+   * Efectos de los eventos del último paso de simulación. `x_barco` es la posición lateral actual del barco
+   * (carril o transición entre carriles): el disparo nace en su cañón, no en un punto fijo.
+   */
+  efectos(eventos: evento_sim[], x_barco?: number): void;
+  /** Solo diagnóstico: origen y destino (coordenadas normalizadas de pantalla) del último disparo dibujado. */
+  ultimo_disparo?(): disparo_dibujado | null;
   /** ¿Hay un objeto bajo las coordenadas normalizadas? (para el cursor de mira). */
   sobre_objeto(x: number, y: number): boolean;
   redimensionar(): void;
@@ -14,6 +19,11 @@ export interface vista_historia {
   /** Solo diagnóstico (pruebas y mediciones): recursos vivos de la escena. */
   estadisticas?(): estadisticas_vista;
   dispose(): void;
+}
+
+export interface disparo_dibujado {
+  origen: { x: number; y: number };
+  destino: { x: number; y: number };
 }
 
 export interface estadisticas_vista {

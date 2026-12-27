@@ -2,6 +2,7 @@
  * Modo historia: `inicio`, `fin`, `progreso`. La identidad sale del JWT; el servidor elige semilla y nivel y
  * reejecuta la simulación (el cliente solo aporta sus eventos). Nunca se registra ni devuelve la semilla fuera de `inicio`.
  */
+import { estrellas_totales, paises_desbloqueados, puntos_totales, siguiente_a_desbloquear } from '../../../src/engine/historia/campana.js';
 import { ApiError } from '../errores.js';
 import { crear_handler } from '../handler.js';
 import { ConflictoRunEnCurso, UsuarioInexistente, duracion_ruta_ms, type simulador } from './tipos.js';
@@ -73,6 +74,9 @@ export function crear_handlers_historia(deps: dependencias_historia) {
         if (typeof country !== 'string' || country.length === 0 || country.length > 80) throw new ApiError('invalid_request', 'País no válido.');
         const level = deps.nivel_de_pais(country);
         if (!level) throw new ApiError('invalid_request', 'País no válido.');
+        // Campaña: solo los países desbloqueados (3 al inicio, +2 por conquista; los conquistados siempre se pueden repetir).
+        const conquistados = (await deps.almacen.progreso(ctx.user_id)).map((f) => f.country);
+        if (!paises_desbloqueados(conquistados).includes(country)) throw new ApiError('country_locked', 'Ese país aún está bloqueado.');
         const ahora = deps.ahora();
         const { total, mas_antiguo } = await deps.almacen.inicios_desde(ctx.user_id, ahora - ventana_inicios_ms);
         if (total >= limite_inicios_hora) {
@@ -144,6 +148,8 @@ export function crear_handlers_historia(deps: dependencias_historia) {
         }
 
         const status = r.completada ? 'completada' : r.derrota ? 'derrota' : 'invalida';
+        // Solo una conquista puede abrir países: se lee el progreso antes para comparar.
+        const antes = status === 'completada' ? paises_desbloqueados((await deps.almacen.progreso(ctx.user_id)).map((f) => f.country)) : [];
         const cierre = await deps.almacen.registrar_fin({
           run_id,
           user_id: ctx.user_id,
@@ -156,22 +162,34 @@ export function crear_handlers_historia(deps: dependencias_historia) {
           stars: status === 'completada' ? r.estrellas : 0,
         });
         if (!cierre) throw new ApiError('run_closed', 'La partida ya está cerrada.');
+        const filas = await deps.almacen.progreso(ctx.user_id);
+        const ahora_abiertos = paises_desbloqueados(filas.map((f) => f.country));
         return {
           status,
           score: status === 'invalida' ? 0 : Math.round(r.puntos),
           stars: status === 'completada' ? r.estrellas : 0,
           conquistado: status === 'completada',
           progreso: cierre.progreso,
+          puntos_totales: puntos_totales(filas),
+          desbloqueados_nuevos: status === 'completada' ? ahora_abiertos.filter((c) => !antes.includes(c)) : [],
         };
       },
     }),
 
-    /** GET /api/historia/progreso → { paises: [...] } ordenado por país */
+    /** GET /api/historia/progreso → { paises, desbloqueados, siguientes, puntos_totales, estrellas_totales, conquistados_total } */
     progreso: crear_handler({
       metodos: ['GET'],
       async ejecutar(ctx) {
         const filas = await deps.almacen.progreso(ctx.user_id);
-        return { paises: [...filas].sort((a, b) => a.country.localeCompare(b.country)) };
+        const conquistados = filas.map((f) => f.country);
+        return {
+          paises: [...filas].sort((a, b) => a.country.localeCompare(b.country)),
+          desbloqueados: paises_desbloqueados(conquistados),
+          siguientes: siguiente_a_desbloquear(conquistados),
+          puntos_totales: puntos_totales(filas),
+          estrellas_totales: estrellas_totales(filas),
+          conquistados_total: new Set(conquistados).size,
+        };
       },
     }),
   };

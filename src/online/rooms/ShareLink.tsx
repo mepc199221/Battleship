@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import ClipShare from '../ClipShare';
 import { room_link } from './room_client';
 import { can_native_share, mensaje_reto, native_share, whatsapp_url } from '../share';
 
@@ -46,6 +47,7 @@ export default function ShareLink({ code, testid_prefix }: { code: string; testi
           Compartir…
         </button>
       )}
+      <ClipShare message={message} testid_prefix={testid_prefix} />
       <p data-testid={`${testid_prefix}-message-preview`} className="whitespace-pre-line rounded border border-radar-600/60 bg-radar-950/60 px-2 py-1.5 text-xs text-radar-400">
         {message}
       </p>

@@ -43,7 +43,7 @@ export class Escena3D implements vista_historia {
   private desde_dibujo = 0;
   private observador: ResizeObserver;
   private geo_barra = new THREE.PlaneGeometry(1, 1);
-  private mat_fondo = new THREE.MeshBasicMaterial({ color: 0x020617, transparent: true, opacity: 0.75, depthTest: false });
+  private mat_fondo = new THREE.MeshBasicMaterial({ color: 0x020617, depthTest: false });
   private mat_barra = [0x22c55e, 0xfbbf24, 0xef4444].map((c) => new THREE.MeshBasicMaterial({ color: c, depthTest: false }));
   private compartidos: { dispose(): void }[] = [];
   private v = new THREE.Vector3();

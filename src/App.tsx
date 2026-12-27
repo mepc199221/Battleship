@@ -36,6 +36,7 @@ import { is_online_enabled } from './online/app/online_flag';
 import { parse_online_route } from './online/app/online_routes';
 
 // Modo online: solo se descarga si el interruptor está activo (VITE_ONLINE=on o ?online=on en pruebas).
+const HistoriaApp = lazy(() => import('./components/historia/HistoriaApp'));
 const OnlineApp = lazy(() => import('./online/app/OnlineApp'));
 
 type screen = 'map' | 'placement' | 'battle';
@@ -421,6 +422,14 @@ export default function App() {
           set_mode('cpu');
           set_show_home(false);
         }}
+        on_start_historia={() => {
+          set_mode('historia');
+          if (screen !== 'map') {
+            battle.reset();
+            set_screen('map');
+          }
+          set_show_home(false);
+        }}
         on_start_versus={() => {
           set_mode('versus');
           if (screen !== 'map') {
@@ -508,12 +517,20 @@ export default function App() {
         />
       )}
 
-      {screen === 'map' && mode !== 'online' && <ModeMenu mode={mode} on_change={set_mode} online_enabled={online_enabled} />}
+      {screen === 'map' && mode !== 'online' && mode !== 'historia' && <ModeMenu mode={mode} on_change={set_mode} online_enabled={online_enabled} />}
 
       {screen === 'map' && mode === 'online' && online_enabled && (
         <main data-testid="screen-online">
           <Suspense fallback={<p data-testid="online-loading" role="status" className="p-4 text-center text-sm text-radar-400">Cargando el modo online…</p>}>
             <OnlineApp on_exit={() => set_mode('cpu')} initial_route={online_route} />
+          </Suspense>
+        </main>
+      )}
+
+      {screen === 'map' && mode === 'historia' && (
+        <main data-testid="screen-historia-modo">
+          <Suspense fallback={<p role="status" data-testid="historia-carga" className="p-4 text-center text-sm text-radar-400">Cargando el modo historia…</p>}>
+            <HistoriaApp on_exit={() => set_mode('cpu')} />
           </Suspense>
         </main>
       )}

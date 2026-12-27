@@ -3,7 +3,8 @@ import { duracion_ruta_s, prorroga_jefe_s, tiempo_paso_ms, type EntradaRuta, typ
 
 export type { EntradaRuta, ResultadoRuta } from './tipos';
 export { generar_ruta } from './rutas';
-export { Simulacion, proyectar, pantalla_barco } from './simulacion';
+export { Simulacion, proyectar, pantalla_barco, max_cambios_carril } from './simulacion';
+export type { evento_sim, objeto_sim, pantalla_objeto } from './simulacion';
 export { calcular_puntos, calcular_estrellas, precision_de } from './puntuacion';
 export * from './tipos';
 

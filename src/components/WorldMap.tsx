@@ -6,6 +6,10 @@ import { country_test_id, find_country_by_name_en, level_labels, type country_in
 interface world_map_props {
   selected_name: string | null;
   on_select: (country: country_info) => void;
+  /** Título del panel (por defecto, el del modo clásico). */
+  title?: string;
+  /** Países ya conquistados en el modo historia (se pintan en dorado). */
+  conquered_names?: Set<string>;
 }
 
 interface tooltip_state {
@@ -16,7 +20,7 @@ interface tooltip_state {
 
 const level_fill: Record<number, string> = { 1: '#134e2f', 2: '#14532d', 3: '#166534' };
 
-export default function WorldMap({ selected_name, on_select }: world_map_props) {
+export default function WorldMap({ selected_name, on_select, title = 'Mapa táctico mundial — seleccione país enemigo', conquered_names }: world_map_props) {
   const [tooltip, set_tooltip] = useState<tooltip_state | null>(null);
   const [zoom, set_zoom] = useState(1);
   const [center, set_center] = useState<[number, number]>([0, 15]);
@@ -30,7 +34,7 @@ export default function WorldMap({ selected_name, on_select }: world_map_props) 
   return (
     <div data-testid="world-map" className="panel relative overflow-hidden" onMouseLeave={() => set_tooltip(null)}>
       <div className="panel-title flex items-center justify-between">
-        <span>Mapa táctico mundial — seleccione país enemigo</span>
+        <span>{title}</span>
         <span className="flex gap-1">
           <button type="button" className="btn px-2 py-0" aria-label="Acercar mapa" data-testid="map-zoom-in" onClick={() => set_zoom((z) => Math.min(8, z * 1.5))}>
             +
@@ -60,13 +64,15 @@ export default function WorldMap({ selected_name, on_select }: world_map_props) 
                   const name_en: string = geo.properties.name;
                   const country = find_country_by_name_en(name_en);
                   const is_selected = selected_name === name_en;
+                  const conquered = conquered_names?.has(name_en) ?? false;
                   return (
                     <Geography
                       key={geo.rsmKey}
                       geography={geo}
                       data-testid={country_test_id(name_en)}
                       data-selected={is_selected ? 'true' : 'false'}
-                      aria-label={country ? `${country.name_es}, nivel ${level_labels[country.level]}` : name_en}
+                      data-conquered={conquered ? 'true' : 'false'}
+                      aria-label={country ? `${country.name_es}, nivel ${level_labels[country.level]}${conquered ? ', conquistado' : ''}` : name_en}
                       role="button"
                       tabIndex={-1}
                       vectorEffect="non-scaling-stroke"
@@ -76,7 +82,7 @@ export default function WorldMap({ selected_name, on_select }: world_map_props) 
                       onMouseLeave={() => set_tooltip(null)}
                       style={{
                         default: {
-                          fill: is_selected ? '#dc2626' : level_fill[country?.level ?? 1],
+                          fill: is_selected ? '#dc2626' : conquered ? '#b45309' : level_fill[country?.level ?? 1],
                           stroke: is_selected ? '#fecaca' : '#22c55e',
                           strokeWidth: is_selected ? 1.6 : 0.5,
                           outline: 'none',

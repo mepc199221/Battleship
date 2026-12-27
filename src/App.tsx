@@ -30,12 +30,13 @@ import GuidedTour, { is_tour_auto_enabled, mark_tour_seen } from './components/G
 import { is_arsenal_enabled, is_home_enabled, is_memory_enabled, is_test_mode, is_voice_confirm_default_on } from './services/test_mode';
 import { cargar_memoria, guardar_partida, type origen_memoria } from './services/memory_store';
 import { construir_partida, crear_memoria_vacia, registrar_partida, type memoria as tipo_memoria } from './engine/memory';
-import { cancel_speech, set_voice_replies_enabled, speak_es } from './services/radio_speech';
+import { cancel_speech, is_narrative_enabled, set_voice_replies_enabled, speak_es } from './services/radio_speech';
 import { play_ui_click, set_sound_enabled } from './services/sound_engine';
 import { is_online_enabled } from './online/app/online_flag';
 import { parse_online_route } from './online/app/online_routes';
 
 // Modo online: solo se descarga si el interruptor está activo (VITE_ONLINE=on o ?online=on en pruebas).
+const HistoriaApp = lazy(() => import('./components/historia/HistoriaApp'));
 const OnlineApp = lazy(() => import('./online/app/OnlineApp'));
 
 type screen = 'map' | 'placement' | 'battle';
@@ -65,7 +66,7 @@ export default function App() {
   const [player_fleet, set_player_fleet] = useState<board>(initial_fleet);
   const lang = VOICE_LANG;
   const [feedback, set_feedback] = useState('');
-  const [tts_enabled, set_tts_enabled] = useState(true);
+  const [tts_enabled, set_tts_enabled] = useState(is_narrative_enabled);
   const [sound_enabled, set_sound_on] = useState(true);
   const [memoria, set_memoria] = useState<tipo_memoria | null>(null);
   const [memoria_origen, set_memoria_origen] = useState<origen_memoria | null>(null);
@@ -421,6 +422,14 @@ export default function App() {
           set_mode('cpu');
           set_show_home(false);
         }}
+        on_start_historia={() => {
+          set_mode('historia');
+          if (screen !== 'map') {
+            battle.reset();
+            set_screen('map');
+          }
+          set_show_home(false);
+        }}
         on_start_versus={() => {
           set_mode('versus');
           if (screen !== 'map') {
@@ -433,9 +442,10 @@ export default function App() {
     );
   }
 
+  const en_historia = screen === 'map' && mode === 'historia';
   return (
-    <div className="mx-auto flex min-h-screen max-w-7xl flex-col gap-4 p-4">
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-radar-600 pb-3">
+    <div className={`mx-auto flex min-h-screen max-w-7xl flex-col p-4 ${en_historia ? 'gap-2 sm:gap-3' : 'gap-4'}`}>
+      <header className={`flex flex-wrap items-center justify-between gap-2 border-b border-radar-600 ${en_historia ? 'pb-1' : 'pb-3'}`}>
         <div>
           <h1 className="text-xl font-bold uppercase tracking-[0.3em] text-radar-400">
             <button
@@ -451,12 +461,19 @@ export default function App() {
               Batalla Naval · Centro de mando
             </button>
           </h1>
-          <p className="text-xs text-radar-400/70">General, la flota espera sus órdenes.</p>
+          {!en_historia && <p className="text-xs text-radar-400/70">General, la flota espera sus órdenes.</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs uppercase tracking-wider sm:gap-3">
-          <span data-testid="phase-indicator" data-screen={screen} className="rounded border border-radar-600 px-2 py-1">
-            Fase: {screen === 'map' && mode === 'versus' ? 'Versus' : screen === 'map' ? '1 · Objetivo' : screen === 'placement' ? '2 · Despliegue' : '3 · Combate'}
-          </span>
+          {en_historia ? (
+            // Modo historia: sin panel de voz; el silencio global sigue al alcance en la cabecera.
+            <button type="button" data-testid="sound-toggle" aria-pressed={sound_enabled} className="btn px-2 py-1 text-xs" onClick={toggle_sound}>
+              Sonido: {sound_enabled ? 'ON' : 'OFF'}
+            </button>
+          ) : (
+            <span data-testid="phase-indicator" data-screen={screen} className="rounded border border-radar-600 px-2 py-1">
+              Fase: {screen === 'map' && mode === 'versus' ? 'Versus' : screen === 'map' ? '1 · Objetivo' : screen === 'placement' ? '2 · Despliegue' : '3 · Combate'}
+            </span>
+          )}
           <button type="button" data-testid="home-button" className="btn px-2 py-1 text-xs" onClick={() => {
               set_tour_open(false);
               set_show_home(true);
@@ -464,18 +481,16 @@ export default function App() {
           >
             Inicio
           </button>
-          <button type="button" data-testid="tour-open-button" className="btn px-2 py-1 text-xs" onClick={start_tour}>
+          <button type="button" data-testid="tour-open-button" className={`btn px-2 py-1 text-xs ${en_historia ? 'hidden sm:inline-block' : ''}`} onClick={start_tour}>
             Cómo se juega
           </button>
-          <button type="button" data-testid="bitacora-button" className="btn px-2 py-1 text-xs" onClick={() => set_bitacora_abierta(true)}>
+          <button type="button" data-testid="bitacora-button" className={`btn px-2 py-1 text-xs ${en_historia ? 'hidden sm:inline-block' : ''}`} onClick={() => set_bitacora_abierta(true)}>
             Bitácora{memoria_activa && memoria ? ` (${memoria.aprendizaje.partidas_totales})` : ''}
           </button>
-          <span data-testid="control-mode" className="rounded border border-radar-600 px-2 py-1">
-            Control: {voice.listening ? 'Clic + Voz' : 'Clic'}
-          </span>
         </div>
       </header>
 
+      {!en_historia && (
       <VoiceControls
         help_context={screen === 'battle' ? 'battle' : screen === 'map' ? 'map' : null}
         voice={voice}
@@ -491,6 +506,7 @@ export default function App() {
           set_pending(null);
         }}
       />
+      )}
 
       {pending && (
         <PendingOrder
@@ -508,12 +524,20 @@ export default function App() {
         />
       )}
 
-      {screen === 'map' && mode !== 'online' && <ModeMenu mode={mode} on_change={set_mode} online_enabled={online_enabled} />}
+      {screen === 'map' && mode !== 'online' && mode !== 'historia' && <ModeMenu mode={mode} on_change={set_mode} online_enabled={online_enabled} />}
 
       {screen === 'map' && mode === 'online' && online_enabled && (
         <main data-testid="screen-online">
           <Suspense fallback={<p data-testid="online-loading" role="status" className="p-4 text-center text-sm text-radar-400">Cargando el modo online…</p>}>
             <OnlineApp on_exit={() => set_mode('cpu')} initial_route={online_route} />
+          </Suspense>
+        </main>
+      )}
+
+      {screen === 'map' && mode === 'historia' && (
+        <main data-testid="screen-historia-modo">
+          <Suspense fallback={<p role="status" data-testid="historia-carga" className="p-4 text-center text-sm text-radar-400">Cargando el modo historia…</p>}>
+            <HistoriaApp on_exit={() => set_mode('cpu')} />
           </Suspense>
         </main>
       )}

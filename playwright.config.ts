@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const port = 5273;
+const port = Number(process.env.PW_PORT ?? 5273); // PW_PORT permite varios worktrees a la vez
 const base_url = `http://localhost:${port}`;
 
 export default defineConfig({

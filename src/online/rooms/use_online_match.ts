@@ -41,6 +41,11 @@ export function use_online_match({ code, client, events, heartbeat_ms = 20_000, 
   const [connection, set_connection] = useState<match_connection>('online');
   const [busy, set_busy] = useState(false);
   const [action_error, set_action_error] = useState<string | null>(null);
+  /** Casilla que acabo de pulsar y aún espera la respuesta del servidor (actualización optimista). */
+  const [pending_cell, set_pending_cell] = useState<string | null>(null);
+  const pending_lock = useRef(false);
+  /** Mi último disparo confirmado, hasta que un estado del servidor lo incluya (evita parpadeos por respuestas viejas). */
+  const confirmed_shot = useRef<room_shot | null>(null);
   const [tick_now, set_tick_now] = useState(() => Date.now());
   const skew = useRef(0);
   const state_ref = useRef<room_state | null>(null);
@@ -49,7 +54,13 @@ export function use_online_match({ code, client, events, heartbeat_ms = 20_000, 
   const alive = useRef(true);
   const ticked_for = useRef<string | null>(null);
 
-  const apply = useCallback((next: room_state) => {
+  const apply = useCallback((incoming: room_state) => {
+    let next = incoming;
+    const mine = confirmed_shot.current;
+    if (mine) {
+      if (next.shots.some((s) => s.n >= mine.n)) confirmed_shot.current = null;
+      else if (next.shots.length === mine.n - 1) next = { ...next, shots: [...next.shots, mine], turn_player_id: next.opponent?.id ?? next.turn_player_id };
+    }
     skew.current = Date.parse(next.server_time) - Date.now();
     state_ref.current = next;
     set_state(next);
@@ -109,6 +120,13 @@ export function use_online_match({ code, client, events, heartbeat_ms = 20_000, 
     const timer = setInterval(() => void refresh(), retry_ms);
     return () => clearInterval(timer);
   }, [connection, refresh, retry_ms]);
+
+  // Ritmo del sondeo de respaldo: rápido mientras se espera al rival, lento en reposo.
+  const waiting_rival = state?.status === 'waiting' || state?.status === 'placing' || (state?.status === 'battle' && state.turn_player_id !== state.me.id);
+  useEffect(() => {
+    events.set_pace?.(waiting_rival);
+    return () => events.set_pace?.(false);
+  }, [events, waiting_rival]);
 
   // Latido (detección de desconexión en el servidor).
   const live_status = state?.status;
@@ -182,15 +200,63 @@ export function use_online_match({ code, client, events, heartbeat_ms = 20_000, 
     [refresh],
   );
 
+  /**
+   * Disparo optimista: la casilla queda en `pending_cell` al instante (sin `busy`), la respuesta de `shoot` se
+   * aplica al estado local y el estado completo se reconcilia en segundo plano. Un cerrojo por referencia
+   * impide un segundo disparo mientras el primero vuela.
+   */
+  const shoot = useCallback(
+    async (cell: string): Promise<boolean> => {
+      if (pending_lock.current) return false;
+      pending_lock.current = true;
+      set_pending_cell(cell);
+      set_action_error(null);
+      try {
+        const response = await client.shoot(code, cell);
+        const current = state_ref.current;
+        if (current && alive.current) {
+          const shot: room_shot = {
+            n: (current.shots.length ? current.shots[current.shots.length - 1].n : 0) + 1,
+            shooter_id: current.me.id,
+            cell,
+            result: response.result,
+            ...(response.ship_id ? { ship_id: response.ship_id } : {}),
+            ...(response.sunk_cells ? { sunk_cells: response.sunk_cells } : {}),
+          };
+          const next = apply_shot_event(current, shot);
+          if (next && next !== current) {
+            confirmed_shot.current = shot;
+            const handed_over = !response.game_over && current.opponent ? { turn_player_id: current.opponent.id } : {};
+            state_ref.current = { ...next, ...handed_over };
+            set_state(state_ref.current);
+          }
+        }
+        void refresh();
+        return true;
+      } catch (e) {
+        if (alive.current) {
+          set_action_error(error_message(e));
+          if (is_network_error(e)) set_connection('reconnecting');
+          else void refresh();
+        }
+        return false;
+      } finally {
+        pending_lock.current = false;
+        if (alive.current) set_pending_cell(null);
+      }
+    },
+    [client, code, refresh],
+  );
+
   const actions = useMemo(
     () => ({
       mark_ready: (b: board) => act(() => client.submit_fleet(code, board_to_ships(b))),
-      shoot: (cell: string) => act(() => client.shoot(code, cell)),
+      shoot,
       abandon: () => act(() => client.abandon(code)),
       rematch: () => act(() => client.rematch(code)),
       clear_action_error: () => set_action_error(null),
     }),
-    [act, client, code],
+    [act, client, code, shoot],
   );
 
   return {
@@ -199,6 +265,7 @@ export function use_online_match({ code, client, events, heartbeat_ms = 20_000, 
     error,
     connection,
     busy,
+    pending_cell,
     action_error,
     seconds_left,
     abandon_seconds_left,

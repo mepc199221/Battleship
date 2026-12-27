@@ -1,4 +1,4 @@
-import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type Page, type Route } from '@playwright/test';
 import { api_error } from '../../src/online/http';
 import { create_fixed_fleet, create_fixed_player_fleet } from '../../src/engine/fleet';
 import { board_to_ships } from '../../src/online/rooms/fleet_codec';
@@ -16,8 +16,18 @@ export interface player {
   name: string;
 }
 
-async function attach_backend(context: BrowserContext, server: mock_rooms_server): Promise<void> {
+async function attach_backend(context: BrowserContext, server: mock_rooms_server, latency_ms = 0): Promise<void> {
   await context.route('**/api/**', async (route) => {
+    if (latency_ms) await new Promise((r) => setTimeout(r, latency_ms)); // viaje de ida y vuelta simulado
+    try {
+      await atender(route);
+    } catch (error) {
+      // Al cerrar el contexto puede quedar una petición simulada en vuelo (latencia): no es un fallo de la prueba.
+      if (!/closed|disposed|Target page/i.test(String(error))) throw error;
+    }
+  });
+
+  async function atender(route: Route): Promise<void> {
     const request = route.request();
     const token = (await request.headerValue('authorization'))?.replace('Bearer ', '') ?? '';
     const user = users[token];
@@ -36,14 +46,15 @@ async function attach_backend(context: BrowserContext, server: mock_rooms_server
       if (e instanceof api_error) return route.fulfill({ status: e.status, contentType: 'application/json', body: JSON.stringify({ error: { code: e.code, message: e.message } }) });
       return route.abort('internetdisconnected'); // sin red simulada
     }
-  });
+  }
 }
 
-export async function open_player(browser: Browser, server: mock_rooms_server, name: string, options: { sala?: string; viewport?: { width: number; height: number } } = {}): Promise<player> {
+export async function open_player(browser: Browser, server: mock_rooms_server, name: string, options: { sala?: string; viewport?: { width: number; height: number }; latency_ms?: number; poll?: number; init_script?: string } = {}): Promise<player> {
   const context = await browser.newContext({ locale: 'es-ES', reducedMotion: 'reduce', permissions: ['clipboard-read', 'clipboard-write'], viewport: options.viewport ?? { width: 1280, height: 900 } });
-  await attach_backend(context, server);
+  await attach_backend(context, server, options.latency_ms);
+  if (options.init_script) await context.addInitScript(options.init_script);
   const page = await context.newPage();
-  await page.goto(`/online-dev.html?mode=http&user=${name}&poll=300&test_mode=true${options.sala ? `&sala=${options.sala}` : ''}`);
+  await page.goto(`/online-dev.html?mode=http&user=${name}&poll=${options.poll ?? 300}&test_mode=true${options.sala ? `&sala=${options.sala}` : ''}`);
   return { context, page, name };
 }
 

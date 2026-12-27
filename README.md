@@ -7,7 +7,7 @@ Juego web de estrategia militar: elige un país enemigo en el mapa mundial y dir
 | **Versión** | 1.4.0 |
 | **Autor** | Miguel Pérez ([@mepc199221](https://github.com/mepc199221)) |
 | **Repositorio** | https://github.com/mepc199221/Battleship |
-| **Stack** | React 18 · TypeScript · Vite · Tailwind · Playwright · PWA · Electron · Capacitor |
+| **Stack** | React 18 · TypeScript · Vite · Tailwind · three.js · Supabase · Vercel · Playwright · PWA · Electron · Capacitor (detalle y versiones en [Stack tecnológico](#stack-tecnológico)) |
 
 ### Historial de versiones
 
@@ -177,6 +177,8 @@ El menú **Modo de juego** (arriba, en la fase del mapa) permite elegir:
 - **Contra la computadora:** el flujo de siempre (país enemigo en el mapa, IA con memoria, ráfagas y control por voz).
 - **Versus · 2 a 4 jugadores (local):** todos en el mismo equipo, por turnos. Se elige el número de jugadores y sus nombres; cada uno despliega su flota en secreto (pantalla de relevo «Pase el dispositivo»). En cada turno el jugador elige **un solo tablero rival** y dispara **una vez** en él; después aparece el relevo con el resultado del disparo para el siguiente jugador. Quien se queda sin buques queda **eliminado** (sale del turno y ya no es objetivo) y gana el último con flota. Código: `src/engine/versus.ts` (motor puro) y `src/components/VersusGame.tsx`.
 
+- **Modo historia · «Conquista los mares»:** se navega un barco en 3D por la ruta de un país y se derriban rocas, barcos pequeños y misiles apuntando con el cursor o tocando el objeto (cada uno tiene vida y barra); un timeline superior marca oleadas y jefe final. Una ruta por país, con dificultad según su nivel; al completarla se conquista y el progreso se guarda en la cuenta online. El servidor elige la semilla y reejecuta la partida para validar el resultado. Diseño en `docs/historia/DISENO.md` y especificación en `openspec/changes/modo-historia/`.
+
 > El versus es local (mismo dispositivo). Una partida en red necesitaría un servidor (WebSocket) y no está incluida. En el versus no hay ráfagas ni control por voz.
 
 ## Potenciadores: la Ráfaga
@@ -268,7 +270,7 @@ npm run memoria:reiniciar -- --confirmar   # destructivo: guarda un respaldo y v
 
 Partidas entre dos personas con cuenta (usuario y clave), amigos, retos, chat, ranking y récord. El juego local contra la computadora sigue funcionando sin cuenta ni conexión.
 
-- **Arquitectura:** cliente React en Vercel + 7 funciones serverless (`api/`) + Supabase (Postgres, Auth y Realtime). El servidor es la autoridad: el tablero del rival nunca llega al navegador, y cada tabla tiene políticas RLS.
+- **Arquitectura:** cliente React en Vercel + 8 funciones serverless (`api/`, una por ámbito, dentro del límite de 12 del plan Hobby) + Supabase (Postgres, Auth y Realtime). El servidor es la autoridad: el tablero del rival nunca llega al navegador, y cada tabla tiene políticas RLS.
 - **Cuentas y amigos:** inicio de sesión con usuario y clave, perfil con apodo y avatar, código de amigo, lista con presencia en línea en tiempo real y bloqueo.
 - **Retos:** por amigo en línea, con aviso en vivo, o por enlace. «Retar por WhatsApp» y «Copiar enlace» comparten el mensaje *«¡Te reto a una batalla naval! Veamos quién tiene mejor estrategia»* junto con el enlace.
 - **Partida:** despliegue de flota, turnos de 45 s, chat con límite de ritmo, reconexión y revancha. Al terminar se muestra «¡Victoria!» o «Derrota». Un abandono o 120 s sin señal de vida cierran la sala (`pg_cron`).
@@ -290,34 +292,89 @@ Variables de entorno: copia `.env.example` a `.env` (nunca se versiona). Las mig
 - **Locales:** `npx playwright test` (incluye un servidor simulado del modo online, sin red).
 - **Reales contra QA:** guiones en `scripts/qa_real/` — usuarios de prueba `qa_*`, partidas de 2 y 4 jugadores con un oráculo que valida cada disparo, dos navegadores visibles (`ui_dos_navegadores.mjs`, `ui_continuar.mjs`), fase de seguridad (tokens falsos, acceso cruzado, Realtime, fuerza bruta) y `analisis_db.mjs`, que compara la base de datos con lo jugado (disparos, tableros, ganador, resultados, chat y cierre por cron). Requieren las credenciales de QA en `.env` y no se ejecutan en CI.
 
-## Costo en tokens de crear este juego
+## Stack tecnológico
 
-Medido con el registro real de la sesión de Claude Code (campo `usage` de cada llamada al modelo), no con una estimación.
+Versiones instaladas (leídas de `package.json`/`node_modules` y de las herramientas del equipo el 2026-12-27). Cada versión se fija con `package-lock.json`.
 
-**Modelo:** `claude-sonnet-5-5` · **Llamadas al modelo:** 30 · **Medido hasta justo antes de escribir esta sección.**
+| Capa | Tecnología | Versión | Para qué se usa |
+|---|---|---|---|
+| **Entorno** | Node.js · npm | 24.14 · 11.11 | Ejecuta el proyecto, las funciones y los scripts |
+| **Lenguaje** | TypeScript | 5.9.3 | Todo el código (cliente, motor, API); nombres en `snake_case` |
+| **Cliente** | React · React DOM | 18.3.1 | Interfaz |
+| | Vite · `@vitejs/plugin-react` | 5.4.21 · 4.7.0 | Servidor de desarrollo y empaquetado |
+| | Tailwind CSS · PostCSS · Autoprefixer | 3.4.19 · 8.5.35 · 10.7.1 | Estilos |
+| | three.js (`@types/three`) | 0.170.0 | Flota 3D y escena del modo historia |
+| | react-simple-maps · world-atlas | 3.0.0 · 2.0.2 | Mapa mundial interactivo |
+| | `@fontsource/share-tech-mono` | 5.3.1 | Tipografía local (sin CDN, por la política CSP) |
+| **Voz y sonido** | Web Speech API (reconocimiento y `speechSynthesis`) | del navegador | Órdenes por voz y modo narrativo |
+| | Web Audio API | del navegador | Efectos y música sintetizados |
+| **Servidor** | Vercel (funciones serverless, plan Hobby) | — | Hospedaje del cliente y 8 funciones en `api/` |
+| | Supabase: Postgres · Auth · Realtime · `pg_cron` | — (plan gratuito) | Cuentas, amigos, salas, chat, ranking e historia, con RLS |
+| | `@supabase/supabase-js` | 2.121.0 | Cliente de Supabase (navegador y servidor) |
+| | Supabase CLI | 3.8.0 | Migraciones (`supabase/migrations/`, `0001`–`0010`) |
+| **Monitoreo** | Sentry (`@sentry/react`, `@sentry/node`, `@sentry/vite-plugin`) | 11.29.0 | Errores sin datos personales (integrado; DSN pendiente) |
+| **Pruebas** | Playwright (`@playwright/test`) | 1.66.0 | E2E y unitarias (≈ 870 pruebas) |
+| | PGlite (`@electric-sql/pglite`) | 0.6.4 | Base de datos en memoria para probar el servidor |
+| **Aplicaciones** | Electron · electron-builder | 45.8.0 · 26.18.1 | Instaladores de escritorio (Windows, macOS, Linux) |
+| | Capacitor (`core`, `cli`, `android`) | 9.2.0 | Aplicación Android |
+| | PWA (service worker + manifiesto) | — | Instalación desde el navegador |
+| **Video y audio** | Remotion (`remotion`, `@remotion/cli`) | 4.0.551 | Video de la portada y clip vertical (proyecto aparte en `video/`) |
+| | `video/`: React · TypeScript | 19.3.1 · 7.1.2 | Dependencias propias del proyecto de video |
+| | FFmpeg | 9.1 | Mezcla de voz y música, medición de sonoridad |
+| | edge-tts (Python) | ver `video/.venv` | Voces neuronales para generar la narración |
+| **Desarrollo con IA** | Claude Code · modelo `claude-sonnet-5-5` | — | Construcción asistida con agentes `BS-dev` / `BS-QA` (OpenSpec) |
+| | OpenSpec | — | Cambios con propuesta, diseño, especificaciones y tareas (`openspec/`) |
 
-| Tipo de token | Cantidad | Tarifa (USD por millón) | Costo |
-|---|---:|---:|---:|
-| Entrada sin caché | 62 | $2.00 | $0.0001 |
-| Salida (código, razonamiento, respuestas) | 91,407 | $10.00 | $0.91 |
-| Escritura de caché | 227,666 | $4.00 (TTL 1 h) · $2.50 (TTL 5 min) | $0.91 · $0.57 |
-| Lectura de caché | 3,707,753 | $0.10 | $0.37 |
-| **Total** | **4,026,888** | | **≈ $2.20** (TTL 1 h) · **≈ $1.85** (TTL 5 min) |
+Notas: el **proyecto de video** (`video/`) tiene su propio `package.json` y no forma parte de la aplicación; Remotion es gratis para personas y organizaciones de hasta 3 personas. La versión de edge-tts usa un servicio no oficial de Microsoft (válido para una demo personal; para uso comercial, Azure AI Speech). Para volver a listar versiones: `npm ls --depth=0`.
 
-**Cómo leerlo**
+## Costo de crear este juego (se actualiza a medida que avanza)
 
-- El **costo real de construir el juego completo fue de unos 2 dólares** a precio de API. El rango depende de la vigencia del caché: la sesión usa TTL de 1 hora ($2.20); con 5 minutos serían $1.85.
-- Casi el 99 % de los tokens son **lecturas de caché**: en cada llamada se reenvía todo el contexto (archivos creados, salidas de pruebas) y se cobra a un décimo del precio. Por eso el total de 4 millones de tokens cuesta poco.
-- Lo más caro es la **salida** (el 42 % del costo): cada archivo escrito, unas 3,000 líneas entre código y pruebas, se paga como salida.
-- Las tarifas de Sonnet 5.5 ($2 entrada, $10 salida, $0.10 lectura de caché) son las de la API pública. Los dos precios de escritura de caché son los múltiplos habituales (1.25× para 5 minutos y 2× para 1 hora) aplicados a la entrada; no están publicados en una tabla específica del modelo.
-- Si usas Claude Code con una suscripción, no se factura por token: esta cifra es el equivalente a precio de API.
+Medido con los registros reales de Claude Code (campo `usage` de cada respuesta del modelo, sesión principal **y** subagentes), no con una estimación. Lo calcula `scripts/medir_costo.mjs`; ejecútalo para actualizar estas cifras.
 
-**Qué no incluye**
+**Última medición: 2026-12-27** · modelo `claude-sonnet-5-5` · 1,668 respuestas del modelo.
 
-- Los tokens de esta última tarea (medir y documentar el costo), que añaden unos centavos.
-- Una sesión pequeña anterior de otro propósito, que no es parte de la construcción del juego.
-- Que se repitan estos números exactos si se rehace el proyecto: depende de cuántas correcciones haya, y aquí hubo tres (el puerto ocupado, el patrón de "confirmar" del parser y el clic en Rusia en las pruebas).
+| Concepto | Llamadas | Entrada sin caché | Salida | Escritura de caché | Lectura de caché | Costo (USD) |
+|---|---:|---:|---:|---:|---:|---:|
+| **Total acumulado** | 1,668 | 3,606 | 2,378,928 | 6,058,140 | 252,563,164 | **≈ $68** |
+| Sesión principal | 778 | 1,782 | 999,875 | 2,655,978 | 171,789,696 | $37.81 |
+| Subagentes (`BS-dev`, `BS-QA`, video…) | 890 | 1,824 | 1,379,053 | 3,402,162 | 80,773,468 | $30.24 |
 
-**Cómo volver a medirlo**
+### Cómo se fue generando
 
-Los registros están en `~/.claude/projects/<proyecto>/*.jsonl`. Cada respuesta del modelo trae `message.usage` con `input_tokens`, `output_tokens`, `cache_creation_input_tokens` y `cache_read_input_tokens`. Se toma el último valor de cada `message.id` (en streaming se registra varias veces) y se aplica la tarifa.
+| Día | Etapa | Llamadas | Costo (USD) | Acumulado |
+|---|---|---:|---:|---:|
+| 2026-12-16 | Juego base: mapa mundial, voz, IA con memoria, banda sonora, flota 3D, versus, bóveda Obsidian | 51 | $3.74 | $3.74 |
+| 2026-12-17 | Ajustes y diseño previo del modo online | 175 | $8.62 | $12.36 |
+| 2026-12-23 | Modo online: OpenSpec, Supabase, Vercel, cuentas, amigos, salas, chat y ranking | 575 | $23.56 | $35.92 |
+| 2026-12-26 | Pruebas reales, seguridad, claves y registro, producción, video con audio | 246 | $8.96 | $44.88 |
+| 2026-12-27 | Voces del video, clip vertical, modo historia, mejoras del online, QA con agentes y README | 621 | $23.17 | $68.04 |
+
+Las etapas son aproximadas: se agrupan por el día natural (UTC) de los registros y algunos trabajos cruzan de un día a otro.
+
+### Cómo leerlo
+
+- Es el **equivalente a precio de API** (Sonnet 5.5: $2 por millón de tokens de entrada, $10 de salida, $0.10 de lectura de caché, $4 de escritura de caché a 1 hora y $2.50 a 5 minutos). Con una suscripción de Claude Code no se factura por token.
+- El 97 % de los tokens son **lecturas de caché**: en cada llamada se reenvía el contexto acumulado y se cobra a un décimo. Desglose aproximado del total: **lectura de caché ≈ $25** (252 millones de tokens), **salida ≈ $24** (código, pruebas y razonamiento: 2.4 millones de tokens) y **escritura de caché ≈ $19** (6 millones de tokens).
+- **Los subagentes son el 44 % del costo.** Cada agente parte de cero y relee archivos, así que repartir el trabajo en muchos agentes cuesta más que hacerlo en una sola sesión, a cambio de paralelismo y de que cada uno se enfoque en su área.
+- **Lo que más encarece** es probar contra el entorno real (QA con navegadores, seguridad, partidas reales) y las rondas de corrección; el código nuevo en sí pesa menos.
+- No incluye: 5 respuestas de `claude-haiku-5-5` sin tarifa conocida (céntimos), el costo de la infraestructura ni mi tiempo.
+
+### Infraestructura
+
+| Servicio | Plan | Costo mensual |
+|---|---|---:|
+| Vercel | Hobby | $0 |
+| Supabase | Gratuito (500 MB, 200 conexiones Realtime, pausa tras 7 días sin actividad) | $0 |
+| Sentry | Gratuito (previsto; los DSN aún están pendientes de configurar) | $0 |
+| Voces (edge-tts), Remotion, FFmpeg | Gratuitos (uso personal) | $0 |
+
+Si el juego crece conviene revisar los límites del plan gratuito (`docs/online/SETUP.md`) y pasar Supabase a Pro, que además habilita la protección contra contraseñas filtradas.
+
+### Cómo volver a medirlo
+
+```bash
+node scripts/medir_costo.mjs            # lee ~/.claude/projects/<este proyecto>
+node scripts/medir_costo.mjs <carpeta>  # o una carpeta de registros concreta
+```
+
+Se toma el último valor de cada `message.id` (en streaming se registra varias veces) y se suman entrada, salida, escritura y lectura de caché por modelo, por origen (principal o subagentes) y por día. Solo lee los números; no imprime el contenido de las conversaciones.

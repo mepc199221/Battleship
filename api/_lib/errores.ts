@@ -41,6 +41,10 @@ export const codigos_error = {
   not_in_match: 403,
   invalid_cursor: 400,
   not_found: 404,
+  // Modo historia
+  run_closed: 409,
+  run_in_progress: 409,
+  invalid_run: 422,
 } as const;
 
 export type codigo_error = keyof typeof codigos_error;

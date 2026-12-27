@@ -4,7 +4,8 @@ import type { peticion_api, respuesta_api } from '../../api/_lib/handler';
 import {
   crear_handlers_historia, limite_inicios_hora, type almacen_historia, type cierre_run, type fila_progreso, type run_guardada,
 } from '../../api/_lib/historia/servicio';
-import { duracion_ruta_ms, type EntradaRuta, type ResultadoRuta } from '../../api/_lib/historia/tipos';
+import { es_error_pg } from '../../api/_lib/historia/almacen_supabase';
+import { ConflictoRunEnCurso, UsuarioInexistente, duracion_max_abierta_ms, duracion_ruta_ms, type EntradaRuta, type ResultadoRuta } from '../../api/_lib/historia/tipos';
 import { comprobar_trampas } from '../../api/_lib/historia/validar';
 import { country_catalog } from '../../src/data/country_catalog';
 
@@ -65,7 +66,8 @@ function montar(simulado: Partial<ResultadoRuta> | (() => ResultadoRuta) = {}) {
     semilla: () => 4242,
     ahora: () => reloj,
   });
-  return { h, runs, progreso, entradas, avanzar: (ms: number) => { reloj += ms; } };
+  const deps_base = { almacen, simular: () => ({ ...base, ...(typeof simulado === 'function' ? {} : simulado) }), nivel_de_pais: (c: string) => country_catalog.find((x) => x.name_en === c)?.level, semilla: () => 4242, ahora: () => reloj };
+  return { h, deps_base, almacen, runs, progreso, entradas, avanzar: (ms: number) => { reloj += ms; } };
 }
 
 const eventos = (n: number, paso = 400) => Array.from({ length: n }, (_, i) => ({ t: 1000 + i * paso, x: 0.1, y: -0.2 }));
@@ -170,7 +172,7 @@ test.describe('historia · servidor', () => {
       ['tiempos no crecientes', () => [{ t: 2000, x: 0, y: 0 }, { t: 1000, x: 0, y: 0 }]],
       ['tiempos repetidos', () => [{ t: 2000, x: 0, y: 0 }, { t: 2000, x: 0, y: 0 }]],
       ['tiempo negativo', () => [{ t: -5, x: 0, y: 0 }]],
-      ['tiempo fuera de la ruta', () => [{ t: duracion_ruta_ms(1) + 5001, x: 0, y: 0 }]],
+      ['tiempo fuera de la ruta', () => [{ t: duracion_ruta_ms(1) + 25_001, x: 0, y: 0 }]],
       ['x fuera de rango', () => [{ t: 1000, x: 1.5, y: 0 }]],
       ['y fuera de rango', () => [{ t: 1000, x: 0, y: -1.01 }]],
       ['cadencia sostenida de 5 disparos/s', () => eventos(60, 200)],
@@ -188,14 +190,14 @@ test.describe('historia · servidor', () => {
     }
   });
 
-  test('duración real menor al 80 % de la ruta: invalida; justo el 80 % pasa', async () => {
+  test('victoria con duración real menor al 80 % de su duración simulada: invalida; justo el 80 % pasa', async () => {
     for (const nivel of [1, 2, 3] as const) {
       const pais = country_catalog.find((c) => c.level === nivel)!.name_en;
-      const corto = montar();
+      const corto = montar({ duracion_ms: duracion_ruta_ms(nivel) });
       const a = (await llamar(corto.h.inicio, 'POST', yo, { country: pais })).cuerpo.run_id;
       corto.avanzar(duracion_ruta_ms(nivel) * 0.8 - 1);
       expect((await llamar(corto.h.fin, 'POST', yo, { run_id: a, eventos: [] })).estado).toBe(422);
-      const justo = montar();
+      const justo = montar({ duracion_ms: duracion_ruta_ms(nivel) });
       const b = (await llamar(justo.h.inicio, 'POST', yo, { country: pais })).cuerpo.run_id;
       justo.avanzar(duracion_ruta_ms(nivel) * 0.8);
       expect((await llamar(justo.h.fin, 'POST', yo, { run_id: b, eventos: [] })).estado).toBe(200);
@@ -239,5 +241,132 @@ test.describe('historia · servidor', () => {
     const fin = await llamar(m.h.fin, 'POST', yo, { run_id, eventos: [] });
     const prog = await llamar(m.h.progreso, 'GET', yo);
     expect(JSON.stringify([fin.cuerpo, prog.cuerpo])).not.toMatch(/seed|semilla|4242/);
+  });
+
+  test('inicio concurrente: un 23505 se reintenta una vez sin duplicar partidas en curso', async () => {
+    const m = montar();
+    const ajena = await m.almacen.crear_run({ user_id: yo, country: 'Fiji', level: 1, seed: 1, started_at: T0 });
+    let primera = true;
+    const h = crear_handlers_historia({
+      ...m.deps_base,
+      almacen: {
+        ...m.almacen,
+        // La otra petición ya creó su partida: la primera inserción choca con el índice único.
+        async crear_run(r) { if (primera) { primera = false; throw new ConflictoRunEnCurso(); } return m.almacen.crear_run(r); },
+      },
+    });
+    const r = await llamar(h.inicio, 'POST', yo, { country: 'Fiji' });
+    expect(r.estado).toBe(200);
+    expect(m.runs.get(ajena)!.status).toBe('invalida');
+    expect([...m.runs.values()].filter((x) => x.user_id === yo && x.status === 'en_curso')).toHaveLength(1);
+  });
+
+  test('inicio con 23505 persistente: 409 run_in_progress, nunca 500', async () => {
+    const m = montar();
+    const h = crear_handlers_historia({ ...m.deps_base, almacen: { ...m.almacen, async crear_run() { throw new ConflictoRunEnCurso(); } } });
+    const r = await llamar(h.inicio, 'POST', yo, { country: 'Fiji' });
+    expect(r.estado).toBe(409);
+    expect(r.cuerpo).toEqual({ error: { code: 'run_in_progress', message: 'Ya hay una partida en curso.' } });
+  });
+
+  test('inicio: otros errores del almacén siguen siendo 500 y no se reintentan', async () => {
+    const m = montar();
+    let llamadas = 0;
+    const h = crear_handlers_historia({ ...m.deps_base, almacen: { ...m.almacen, async crear_run() { llamadas++; throw new Error('boom'); } } });
+    expect((await llamar(h.inicio, 'POST', yo, { country: 'Fiji' })).estado).toBe(500);
+    expect(llamadas).toBe(1);
+  });
+
+  test('duración máxima abierta: fin pasada ruta + 15 min es invalida (422) y no cierra con progreso', async () => {
+    const m = montar();
+    const { run_id } = (await llamar(m.h.inicio, 'POST', yo, { country: 'Fiji' })).cuerpo;
+    m.avanzar(duracion_max_abierta_ms(1) + 1);
+    const r = await llamar(m.h.fin, 'POST', yo, { run_id, eventos: [] });
+    expect(r.estado).toBe(422);
+    expect(r.cuerpo.error.code).toBe('invalid_run');
+    expect(m.runs.get(run_id)!.status).toBe('invalida');
+    expect(m.progreso.size).toBe(0);
+  });
+
+  test('duración máxima abierta: justo en el límite sigue siendo válida y un inicio cierra la vieja como invalida', async () => {
+    expect(duracion_max_abierta_ms(1)).toBe(duracion_ruta_ms(1) + 15 * 60 * 1000);
+    expect(() => comprobar_trampas([], [], 1, duracion_max_abierta_ms(1))).not.toThrow();
+    expect(() => comprobar_trampas([], [], 1, duracion_max_abierta_ms(1) + 1)).toThrow();
+    const m = montar();
+    const vieja = (await llamar(m.h.inicio, 'POST', yo, { country: 'Fiji' })).cuerpo.run_id;
+    m.avanzar(60 * 60 * 1000 - 1);
+    await llamar(m.h.inicio, 'POST', yo, { country: 'Fiji' });
+    expect(m.runs.get(vieja)!.status).toBe('invalida');
+  });
+
+  test('JSON inválido: el getter de req.body lanza y la respuesta es 400 invalid_request en inicio y fin', async () => {
+    const m = montar();
+    for (const h of [m.h.inicio, m.h.fin]) {
+      const salida = { estado: 0, cuerpo: undefined as any };
+      const res: respuesta_api = { status(n) { salida.estado = n; return res; }, json(c) { salida.cuerpo = c; }, setHeader() {} };
+      const req = { method: 'POST', headers: { authorization: `Bearer ${token(yo)}` }, query: {} } as peticion_api;
+      Object.defineProperty(req, 'body', { get() { throw new SyntaxError('Invalid JSON'); } });
+      await h(req, res);
+      expect(salida.estado).toBe(400);
+      expect(salida.cuerpo.error.code).toBe('invalid_request');
+    }
+    expect(m.runs.size).toBe(0);
+  });
+
+  test('usuario borrado (23503): inicio da 401 sin filtrar detalles', async () => {
+    const m = montar();
+    const h = crear_handlers_historia({ ...m.deps_base, almacen: { ...m.almacen, async crear_run() { throw new UsuarioInexistente(); } } });
+    const r = await llamar(h.inicio, 'POST', yo, { country: 'Fiji' });
+    expect(r.estado).toBe(401);
+    expect(JSON.stringify(r.cuerpo)).not.toMatch(/auth\.users|fkey|23503|foreign/i);
+  });
+
+  test('detección de errores de Postgres robusta a code, message y details', async () => {
+    expect(es_error_pg({ code: '23505' }, '23505', /duplicate key/i)).toBe(true);
+    expect(es_error_pg({ message: 'duplicate key value violates unique constraint "story_runs_en_curso_uidx"' }, '23505', /duplicate key/i)).toBe(true);
+    expect(es_error_pg({ details: 'Key (user_id)=(x) already exists. 23505' }, '23505', /duplicate key/i)).toBe(true);
+    expect(es_error_pg({ code: '23503', message: 'x' }, '23505', /duplicate key/i)).toBe(false);
+    expect(es_error_pg(null, '23505', /duplicate key/i)).toBe(false);
+    expect(es_error_pg({ message: 'insert or update violates foreign key constraint "story_runs_user_id_fkey"' }, '23503', /foreign key/i)).toBe(true);
+  });
+
+  test('derrota rápida legítima: 10 s simulados con 9 s reales es derrota (no conquista); con 1 s real, invalida', async () => {
+    const derrota = { completada: false, derrota: true, casco: 0, puntos: 120, estrellas: 0 as const, duracion_ms: 10_000 };
+    const ok = montar(derrota);
+    const a = (await llamar(ok.h.inicio, 'POST', yo, { country: 'Fiji' })).cuerpo.run_id;
+    ok.avanzar(9000);
+    const r = await llamar(ok.h.fin, 'POST', yo, { run_id: a, eventos: [] });
+    expect(r.estado).toBe(200);
+    expect(r.cuerpo).toMatchObject({ status: 'derrota', score: 120, stars: 0, conquistado: false, progreso: null });
+    expect(ok.runs.get(a)!.cierre!.duration_ms).toBe(10_000);
+    expect(ok.progreso.size).toBe(0);
+
+    const trampa = montar(derrota);
+    const b = (await llamar(trampa.h.inicio, 'POST', yo, { country: 'Fiji' })).cuerpo.run_id;
+    trampa.avanzar(1000);
+    const t = await llamar(trampa.h.fin, 'POST', yo, { run_id: b, eventos: [] });
+    expect(t.estado).toBe(422);
+    expect(trampa.runs.get(b)!.status).toBe('invalida');
+  });
+
+  test('victoria cerrada antes del 80 % de su duración simulada: invalida y sin progreso', async () => {
+    const m = montar({ duracion_ms: 60_000 });
+    const { run_id } = (await llamar(m.h.inicio, 'POST', yo, { country: 'Fiji' })).cuerpo;
+    m.avanzar(30_000);
+    expect((await llamar(m.h.fin, 'POST', yo, { run_id, eventos: [] })).estado).toBe(422);
+    expect(m.progreso.size).toBe(0);
+  });
+
+  test('jefe que cae después de ruta + 5 s (hasta la prórroga de 25 s) es una victoria válida (6.8)', async () => {
+    const dur = duracion_ruta_ms(3) + 8000; // p. ej. 98 s en Japón
+    const nivel3 = country_catalog.find((c) => c.level === 3)!.name_en;
+    const m = montar({ duracion_ms: dur });
+    const { run_id } = (await llamar(m.h.inicio, 'POST', yo, { country: nivel3 })).cuerpo;
+    m.avanzar(dur + 2000);
+    const r = await llamar(m.h.fin, 'POST', yo, { run_id, eventos: [{ t: dur - 500, x: 0, y: 0 }] });
+    expect(r.estado).toBe(200);
+    expect(r.cuerpo.status).toBe('completada');
+    expect(() => comprobar_trampas([], [{ t: duracion_ruta_ms(3) + 25_000, c: 1 }], 3, dur)).not.toThrow();
+    expect(() => comprobar_trampas([], [{ t: duracion_ruta_ms(3) + 25_001, c: 1 }], 3, dur)).toThrow();
   });
 });

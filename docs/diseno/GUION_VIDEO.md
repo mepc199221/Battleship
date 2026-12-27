@@ -39,3 +39,11 @@ Capas: rótulo de paso, círculos/recuadros ámbar con flecha y etiqueta, subtí
 ## Licencia de Remotion
 
 Remotion es gratuito para personas y organizaciones de hasta 3 personas; las empresas mayores necesitan una licencia de empresa (https://www.remotion.dev/docs/license). Solo se usa para producir el video (no se distribuye con la app). Confirmar qué caso aplica al propietario antes de publicar.
+
+## Clip vertical para compartir el reto (WhatsApp)
+
+`public/demo/reto_vertical.mp4` (1080x1920, H.264+AAC, ~19,5 s, unos 3,2 MB, menos de 4 MB) con `reto_vertical.jpg` (póster) y `reto_vertical.webm` (VP9+Opus, segunda fuente y verificación en navegadores sin H.264). Guion: gancho «¿Te animas?» (0-2,6 s) → 1 «¡Dispara!» (radar enemigo con zoom al hundimiento) → 2 «¡Sigue atacando!» (ráfaga x3,6) → 3 «¡Victoria!» → cierre «Ven y prueba» / «Te reto a una batalla naval» / `battleship-online-roan.vercel.app` con fanfarria. Narración con `es-MX-JorgeNeural` (edge-tts, velocidad natural; ver la advertencia de arriba): aquí el guion se ajusta a la duración real de la voz. Subtítulos en la zona segura (fuera de los 150 px superiores y los 250 inferiores); audio normalizado a -14 LUFS.
+
+Regenerar (Windows): metraje crudo en la raíz (`node scripts/grabar_demo.mjs --crudo`), `video/.venv` con edge-tts, ffmpeg, y en `video/`: `npm run render:vertical` (`CRF_VERTICAL=26` por defecto; súbalo si el mp4 supera 4 MB; `VOZ_LATAM=...` cambia la voz; `-- --sin-audio` reutiliza el audio). Guion y tiempos: `video/scripts/plan_vertical.mjs`; audio: `generar_vertical.mjs`; composición: `video/src/Vertical.tsx`.
+
+En la app: bloque «Reta a tus amigos» en la portada (`RetoClip.tsx`) y botón «🎬 Compartir clip» en `ShareLink.tsx` (sala de espera y lobby): con Web Share de archivos (`navigator.canShare({files})`) comparte el MP4 y el mensaje del reto; si no, descarga el MP4 con `<a download>` y explica cómo adjuntarlo en WhatsApp.

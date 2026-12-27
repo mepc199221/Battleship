@@ -3,6 +3,7 @@ import { country_catalog } from '../data/country_catalog';
 import { general_profile } from '../services/general_avatar';
 import { level_labels } from '../services/countries';
 import DemoVideo from './DemoVideo';
+import RetoClip from './RetoClip';
 import pkg from '../../package.json';
 
 interface home_page_props {
@@ -97,6 +98,8 @@ export default function HomePage({ on_start_cpu, on_start_versus, on_start_onlin
         <p id="home-demo-texto" className="mt-2 text-xs text-radar-300/80">
           Resumen de 50 segundos con sonido: se elige Brasil, se despliega la flota por clic y por voz, se dispara, se hunde un buque y se gana la batalla. Un narrador explica cada paso (elija su voz debajo del video: 14 acentos de Latinoamérica o España), con efectos y música de fondo; use los controles del video para pausar o subir el volumen. El video no se reproduce solo.</p>
       </section>
+
+      <RetoClip />
 
       <section aria-labelledby="home-generales">
         <h2 id="home-generales" className="font-display mb-3 text-center text-2xl tracking-wide text-radar-300">

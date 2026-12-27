@@ -91,6 +91,8 @@ export class mock_auth_api implements http_transport {
     if (method === 'POST' && path === '/api/auth/login') return this.login(body);
     const user = this.current_user();
     if (method === 'GET' && path === '/api/profile') return this.profile_of(this.require(user));
+    // Como el backend real: la tarjeta de amistades trae mi apodo y mi código (de ahí sale el perfil del cliente).
+    if (method === 'GET' && path === '/api/friends') { const p = this.profile_of(this.require(user)); return { my_nickname: p.usuario, my_code: p.friend_code }; }
     if (method === 'POST' && path === '/api/auth/change-password') return this.change_password(this.require(user), body);
     if (method === 'POST' && path === '/api/auth/logout-all') {
       const u = this.require(user);

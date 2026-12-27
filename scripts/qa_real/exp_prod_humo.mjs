@@ -14,7 +14,7 @@ console.log('reto con clip vertical:', await p.getByText('Reta a tus amigos').co
 await p.getByTestId('home-start-cpu').click();
 await p.getByTestId('mode-historia').click();
 await p.getByTestId('screen-historia').waitFor({ timeout: 15000 });
-await p.getByTestId('historia-select-pais').selectOption('Fiji');
+await p.getByTestId('historia-select-pais').selectOption('Afghanistan');
 await p.getByTestId('historia-zarpar').click();
 await p.getByTestId('historia-escena').waitFor({ timeout: 15000 });
 console.log('escena 3D con canvas:', (await p.locator('[data-testid="historia-escena"] canvas').count()) >= 1);

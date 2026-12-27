@@ -1,6 +1,7 @@
 /* Service worker de Batalla Naval: shell sin conexión + stale-while-revalidate.
  * Escrito a mano. Todas las rutas son relativas al alcance del worker (sirve en / y en /Battleship/). */
-const VERSION = 'batalla-naval-v1.4.0';
+// El build estampa aquí su identificador (vite.config.ts → version_plugin): sin ello el navegador no detecta versiones nuevas.
+const VERSION = 'batalla-naval-dev';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './favicon.svg', './icons/icon-192.png', './icons/icon-512.png'];
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 
@@ -33,6 +34,23 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.includes('/api/')) return;
   const mismo_origen = url.origin === self.location.origin;
   if (!mismo_origen && !FONT_HOSTS.includes(url.hostname)) return;
+
+  // La página y version.json: primero la red (así una versión publicada se ve en la siguiente carga), la copia solo sin conexión.
+  // Los recursos con hash (assets/*) no cambian de contenido: esos sí salen de la copia local.
+  if (peticion.mode === 'navigate' || url.pathname.endsWith('/version.json')) {
+    event.respondWith(
+      fetch(peticion)
+        .then((respuesta) => {
+          if (respuesta && respuesta.ok && peticion.mode === 'navigate') caches.open(VERSION).then((c) => c.put(en_alcance('./index.html'), respuesta.clone()));
+          return respuesta;
+        })
+        .catch(async () => {
+          const cache = await caches.open(VERSION);
+          return (await cache.match(en_alcance('./index.html'))) || (await cache.match(en_alcance('./'))) || new Response('Sin conexión', { status: 503, statusText: 'Sin conexión', headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+        }),
+    );
+    return;
+  }
 
   event.respondWith(
     caches.open(VERSION).then(async (cache) => {

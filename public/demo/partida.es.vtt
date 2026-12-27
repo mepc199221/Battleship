@@ -1,41 +1,77 @@
 WEBVTT
 
 1
-00:00:02.494 --> 00:00:05.847
-Bienvenido, General. Esta es una partida completa de Batalla Naval.
+00:00:00.900 --> 00:00:02.683
+Batalla Naval: ¡usted da las órdenes!
 
 2
-00:00:06.000 --> 00:00:11.111
-Elija un país enemigo en el mapa. Cada país tiene su general.
+00:00:03.400 --> 00:00:03.914
+Paso uno.
 
 3
-00:00:11.263 --> 00:00:15.500
-Despliegue la flota con un clic: elija la casilla de proa de cada buque.
+00:00:03.914 --> 00:00:06.428
+Elige a tu enemigo: toca un país en el mapa.
 
 4
-00:00:15.652 --> 00:00:22.921
-También puede desplegar por voz: «Coloca el crucero en B6 horizontal».
+00:00:06.428 --> 00:00:08.371
+Cada país tiene su propio general.
 
 5
-00:00:23.074 --> 00:00:28.989
-El último buque, otra vez con un clic. La flota está completa.
+00:00:08.871 --> 00:00:09.348
+Paso dos.
 
 6
-00:00:29.143 --> 00:00:32.553
-Toque una casilla del radar enemigo. El punto es agua.
+00:00:09.348 --> 00:00:12.425
+Despliega tu flota: toca la casilla de proa de cada buque.
 
 7
-00:00:32.709 --> 00:00:35.356
-Dos impactos seguidos hunden el destructor.
+00:00:13.428 --> 00:00:14.391
+¿Prefieres hablar?
 
 8
-00:00:35.508 --> 00:00:39.959
-O dispare por voz: «Fuego en A7» y confirme con «sí».
+00:00:14.391 --> 00:00:17.551
+Da la orden por voz: «Coloca el crucero en B6, horizontal».
 
 9
-00:00:40.111 --> 00:00:54.731
-Siga atacando hasta hundir los cinco buques enemigos.
+00:00:18.778 --> 00:00:21.249
+Con la flota lista, pulsa «Iniciar batalla».
 
 10
-00:00:54.890 --> 00:00:58.746
-¡Victoria, General! La flota enemiga ha sido destruida.
+00:00:22.974 --> 00:00:24.130
+Paso tres: ¡dispara!
+
+11
+00:00:24.130 --> 00:00:26.153
+Toca una casilla del radar enemigo.
+
+12
+00:00:26.553 --> 00:00:28.878
+El punto azul es agua; el rojo, ¡impacto!
+
+13
+00:00:29.278 --> 00:00:30.858
+Dos impactos seguidos hunden el destructor.
+
+14
+00:00:32.165 --> 00:00:35.747
+También puedes disparar por voz: «Fuego en A7», y confirmar con «sí».
+
+15
+00:00:36.289 --> 00:00:38.274
+Sigue atacando hasta hundir los cinco buques enemigos.
+
+16
+00:00:40.902 --> 00:00:41.969
+¡Victoria, General!
+
+17
+00:00:41.969 --> 00:00:43.935
+La flota enemiga ha sido destruida.
+
+18
+00:00:46.002 --> 00:00:46.904
+Ven y prueba.
+
+19
+00:00:46.904 --> 00:00:48.847
+Te reto a una batalla naval.

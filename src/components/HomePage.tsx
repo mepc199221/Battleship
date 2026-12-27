@@ -95,8 +95,7 @@ export default function HomePage({ on_start_cpu, on_start_versus, on_start_onlin
         </h2>
         <DemoVideo on_play={on_start_online ?? on_start_cpu} play_label={on_start_online ? '🌐 Jugar online' : '🤖 Jugar ahora'} />
         <p id="home-demo-texto" className="mt-2 text-xs text-radar-300/80">
-          Resumen de 50 segundos: se elige Brasil, se despliega la flota por clic y por voz, se dispara, se hunde un buque y se gana la batalla. Un narrador cuenta la partida con voz (se puede apagar) y los subtítulos acompañan lo que ocurre.
-        </p>
+          Resumen de 50 segundos con sonido: se elige Brasil, se despliega la flota por clic y por voz, se dispara, se hunde un buque y se gana la batalla. Un narrador explica cada paso, con efectos y música de fondo; use los controles del video para pausar o subir el volumen. El video no se reproduce solo.</p>
       </section>
 
       <section aria-labelledby="home-generales">

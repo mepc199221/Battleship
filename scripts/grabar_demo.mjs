@@ -1,6 +1,8 @@
 // Graba la partida de demostración de la portada: public/demo/partida.webm, poster.jpg y partida.es.vtt.
 // Determinista: modo de prueba (flota enemiga fija, semilla fija), pausas calculadas y globos superpuestos.
 // Uso: node scripts/grabar_demo.mjs            (levanta su propio servidor de Vite en el puerto 5275)
+//      node scripts/grabar_demo.mjs --crudo    (metraje limpio para el video con audio: sin globos, con marcas de tiempo;
+//                                               escribe video/public/generado/metraje_crudo.webm y marcas.json; ver video/README.md)
 //      BASE=http://localhost:5273 node scripts/grabar_demo.mjs   (usa uno ya levantado)
 import { chromium } from '@playwright/test';
 import { spawn, spawnSync } from 'node:child_process';
@@ -8,7 +10,8 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, wri
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-const salida = 'public/demo';
+const modo_crudo = process.argv.includes('--crudo');
+const salida = modo_crudo ? join('video', 'public', 'generado') : 'public/demo';
 const crudo = join('node_modules', '.cache', 'demo_crudo');
 mkdirSync(salida, { recursive: true });
 rmSync(crudo, { recursive: true, force: true });
@@ -48,7 +51,7 @@ const cursor_y_globo = `document.addEventListener('DOMContentLoaded', () => {
   addEventListener('mousemove', (e) => { c.style.left = e.clientX + 'px'; c.style.top = e.clientY + 'px'; }, true);
   addEventListener('mousedown', () => c.classList.add('p'), true);
   addEventListener('mouseup', () => c.classList.remove('p'), true);
-  window.__globo__ = (t) => { g.textContent = t; g.classList.toggle('v', !!t); };
+  window.__globo__ = (t) => { g.textContent = t; g.classList.toggle('v', !!t && !window.__sin_globo__); };
 });`;
 
 const navegador = await chromium.launch();
@@ -63,10 +66,13 @@ const contexto = await navegador.newContext({
   recordVideo: { dir: crudo, size: { width: 1280, height: 720 } },
 });
 await contexto.addInitScript(mock_voz);
+if (modo_crudo) await contexto.addInitScript('window.__sin_globo__ = true;');
 await contexto.addInitScript(cursor_y_globo);
 const page = await contexto.newPage();
 const t0 = Date.now();
 const cues = [];
+const marcas = []; // modo crudo: eventos con su tiempo (s) y caja en pantalla para sincronizar efectos y señales
+const ahora = () => (Date.now() - t0) / 1000;
 const pausa = (ms) => page.waitForTimeout(ms);
 
 /** Globo en pantalla (resumen corto) y línea de subtítulo (narración) con su tiempo en el vídeo. */
@@ -77,19 +83,24 @@ function cerrar_cue() {
 }
 async function escena(globo, subtitulo, ms) {
   cerrar_cue();
+  marcas.push({ t: +ahora().toFixed(3), tipo: 'escena', globo });
   await page.evaluate((t) => window.__globo__ && window.__globo__(t), globo);
   abierta = { inicio: (Date.now() - t0) / 1000, texto: subtitulo };
   if (ms) await pausa(ms);
 }
 async function ir_a(locator) {
+  await locator.scrollIntoViewIfNeeded();
   const caja = await locator.boundingBox();
   await page.mouse.move(caja.x + caja.width / 2, caja.y + caja.height / 2, { steps: 12 });
   await pausa(180);
+  return caja;
 }
 async function tocar(testid, espera = 900) {
   const el = page.getByTestId(testid);
-  await ir_a(el);
+  const caja = await ir_a(el);
+  const t = ahora();
   await el.click();
+  marcas.push({ t: +t.toFixed(3), tipo: 'clic', testid, caja });
   await pausa(espera);
 }
 async function turno() {
@@ -97,9 +108,14 @@ async function turno() {
 }
 async function disparar(casilla, espera = 1200) {
   await turno();
-  await tocar(`enemy-cell-${casilla}`, espera);
+  await tocar(`enemy-cell-${casilla}`, 0);
+  // resultado del disparo (unknown/miss/hit/sunk) para elegir el efecto de sonido
+  const resultado = await page.getByTestId(`enemy-cell-${casilla}`).getAttribute('data-state');
+  marcas.push({ t: +ahora().toFixed(3), tipo: 'disparo', casilla, resultado });
+  await pausa(espera);
 }
 async function decir(frase, espera) {
+  marcas.push({ t: +ahora().toFixed(3), tipo: 'voz', frase });
   await page.evaluate((t) => window.__decir__(t), frase);
   await pausa(espera);
 }
@@ -111,7 +127,8 @@ await page.screenshot({ path: join(salida, 'poster.jpg'), type: 'jpeg', quality:
 
 await escena('Batalla Naval · Centro de mando', 'Bienvenido, General. Esta es una partida completa de Batalla Naval.', 3500);
 await escena('Elija al enemigo', 'Elija un país enemigo en el mapa. Cada país tiene su general.', 0);
-await ir_a(page.getByTestId('home-start-cpu'));
+const caja_inicio = await ir_a(page.getByTestId('home-start-cpu'));
+marcas.push({ t: +ahora().toFixed(3), tipo: 'clic', testid: 'home-start-cpu', caja: caja_inicio });
 await page.getByTestId('home-start-cpu').click();
 await pausa(700);
 await tocar('country-brazil', 1600);
@@ -155,6 +172,16 @@ await page.evaluate(() => window.__globo__ && window.__globo__(''));
 const duracion = (Date.now() - t0) / 1000;
 await contexto.close();
 await navegador.close();
+
+if (modo_crudo) {
+  // Metraje limpio: se conserva la grabación de Playwright tal cual (sin recomprimir); Remotion la lee directamente.
+  if (servidor) servidor.kill();
+  const bruto_crudo = readdirSync(crudo).find((f) => f.endsWith('.webm'));
+  copyFileSync(join(crudo, bruto_crudo), join(salida, 'metraje_crudo.webm'));
+  writeFileSync(join(salida, 'marcas.json'), JSON.stringify({ duracion: +duracion.toFixed(3), ancho: 1280, alto: 720, marcas }, null, 1));
+  console.log(`Metraje crudo: ${duracion.toFixed(1)} s, ${marcas.length} marcas -> ${salida}`);
+  process.exit(0);
+}
 
 // Subtítulos (WebVTT)
 const t = (s) => {

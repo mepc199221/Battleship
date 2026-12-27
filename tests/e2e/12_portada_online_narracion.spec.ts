@@ -24,49 +24,31 @@ test.describe('Portada: título, acceso online y video narrado', () => {
     await expect(page.getByText('Modo online').first()).toBeVisible();
   });
 
-  test('el video se narra con voz, se puede apagar y al terminar invita: «Ven y prueba, te reto a una batalla naval»', async ({ page }) => {
+  test('el video lleva audio propio (mp4 y webm), no se reproduce solo y al terminar invita: «Ven y prueba, te reto a una batalla naval»', async ({ page, request }) => {
     await page.goto('/?test_mode=true&inicio=on&online=on');
     const video = page.getByTestId('home-demo-video');
     await video.scrollIntoViewIfNeeded();
-    await expect(page.getByTestId('home-demo-narration')).toBeChecked();
-
-    // Se simula el avance del video: la narración sigue a los subtítulos
-    await page.evaluate(() => {
-      const v = document.querySelector('[data-testid="home-demo-video"]') as HTMLVideoElement;
-      (window as unknown as { __v: HTMLVideoElement }).__v = v;
-      Object.defineProperty(v, 'currentTime', { configurable: true, writable: true, value: 3 });
-      v.dispatchEvent(new Event('timeupdate'));
-    });
-    let dicho = await page.evaluate(() => (window as unknown as { __battleship_spoken__?: string[] }).__battleship_spoken__ ?? []);
-    expect(dicho.at(-1)).toContain('Bienvenido, General');
-
-    await page.evaluate(() => {
-      const v = (window as unknown as { __v: HTMLVideoElement }).__v;
-      (v as unknown as { currentTime: number }).currentTime = 36;
-      v.dispatchEvent(new Event('timeupdate'));
-    });
-    dicho = await page.evaluate(() => (window as unknown as { __battleship_spoken__?: string[] }).__battleship_spoken__ ?? []);
-    expect(dicho.at(-1)).toContain('Fuego en A7');
-
-    // Apagada la narración no se dice nada más
-    await page.getByTestId('home-demo-narration').uncheck();
-    const antes = dicho.length;
-    await page.evaluate(() => {
-      const v = (window as unknown as { __v: HTMLVideoElement }).__v;
-      (v as unknown as { currentTime: number }).currentTime = 55;
-      v.dispatchEvent(new Event('timeupdate'));
-    });
-    expect(await page.evaluate(() => ((window as unknown as { __battleship_spoken__?: string[] }).__battleship_spoken__ ?? []).length)).toBe(antes);
-
-    // Al terminar: invitación final con botón para jugar online
-    await page.getByTestId('home-demo-narration').check();
-    await page.evaluate(() => (window as unknown as { __v: HTMLVideoElement }).__v.dispatchEvent(new Event('ended')));
+    // sin narración del navegador ni casilla para apagarla; el video no está silenciado y no arranca solo
+    await expect(page.getByTestId('home-demo-narration')).toHaveCount(0);
+    await expect(video).not.toHaveAttribute('muted', /.*/);
+    await expect(video).not.toHaveAttribute('autoplay', /.*/);
+    expect(await video.evaluate((v: HTMLVideoElement) => v.muted && v.defaultMuted)).toBe(false);
+    expect(await video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
+    // las dos fuentes existen y responden 200 con un tamaño razonable
+    for (const [tipo, minimo] of [['mp4', 500_000], ['webm', 500_000]] as const) {
+      await expect(video.locator(`source[type="video/${tipo}"]`)).toHaveCount(1);
+      const r = await request.get(`/demo/partida.${tipo}`);
+      expect(r.status()).toBe(200);
+      expect((await r.body()).length).toBeGreaterThan(minimo);
+    }
+    // el panel final aparece en el evento «ended»
+    await expect(page.getByTestId('home-demo-cta')).toHaveCount(0);
+    await video.evaluate((v) => v.dispatchEvent(new Event('ended')));
     const cta = page.getByTestId('home-demo-cta');
     await expect(cta).toBeVisible();
     await expect(cta).toContainText('Ven y prueba');
     await expect(cta).toContainText('Te reto a una batalla naval');
-    dicho = await page.evaluate(() => (window as unknown as { __battleship_spoken__?: string[] }).__battleship_spoken__ ?? []);
-    expect(dicho.at(-1)).toContain('Ven y prueba');
+    await expect(page.getByTestId('home-demo-replay')).toBeVisible();
     await page.getByTestId('home-demo-cta-play').click();
     await expect(page.getByTestId('home-page')).toHaveCount(0);
   });

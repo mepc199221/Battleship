@@ -46,3 +46,8 @@ scripts/qa_real/.resultado_*.json
 scripts/qa_real/.salas_*.json
 scripts/qa_real/.informe_*.json
 scripts/qa_real/capturas/
+
+# Video con audio (Remotion): dependencias, salidas y archivos generados (se regeneran con `npm run render` en video/)
+video/node_modules
+video/out
+video/public/generado

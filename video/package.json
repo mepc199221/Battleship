@@ -1,0 +1,20 @@
+{
+  "name": "batalla-naval-video",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Video de la portada de Batalla Naval (Remotion). Independiente del proyecto raíz.",
+  "type": "module",
+  "scripts": {
+    "audio": "node scripts/generar_audio.mjs",
+    "studio": "remotion studio src/index.ts",
+    "render": "node scripts/render.mjs"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.551",
+    "@types/react": "19.3.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.551",
+    "typescript": "7.1.2"
+  }
+}

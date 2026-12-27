@@ -16,7 +16,7 @@ try {
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errores.push(`pageerror: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error' && !/status of (404|409)/.test(m.text())) errores.push(`consola: ${m.text().slice(0, 200)}`); });
-  await page.goto(BASE + '/?historia_rapida=1');
+  await page.goto(BASE + '/');
   await page.getByTestId('home-start-cpu').click({ timeout: 20000 });
   await page.getByTestId('mode-online').click({ timeout: 20000 });
   await page.getByTestId('auth-usuario').fill(usuario);
@@ -24,7 +24,7 @@ try {
   await page.getByTestId('auth-submit').click();
   await page.getByTestId('online-menu').waitFor({ timeout: 20000 });
   check('inicio de sesión online', true);
-  await page.goto(BASE + '/?historia_rapida=1');
+  await page.goto(BASE + '/');
   await page.getByTestId('home-start-cpu').click({ timeout: 20000 });
   await page.getByTestId('mode-historia').click({ timeout: 10000 });
   await page.getByTestId('screen-historia').waitFor({ timeout: 10000 });
@@ -36,9 +36,9 @@ try {
   check('con sesión NO aparece «no se guarda»', (await page.getByTestId('historia-aviso').count()) === 0 || !/no se guarda/i.test(await page.getByTestId('historia-aviso').innerText()));
   await page.waitForFunction(() => (window.__historia__?.objetos().length ?? 0) > 0, undefined, { timeout: 20000 });
   await page.evaluate(() => window.__historia__.autojugar(true));
-  await page.getByTestId('historia-fin').waitFor({ timeout: 60000 });
+  await page.getByTestId('historia-fin').waitFor({ timeout: 150000 });
   const res = await page.getByTestId('historia-fin').getAttribute('data-resultado');
-  check('la ruta rápida termina en victoria', res === 'victoria', `resultado=${res}`);
+  check('la ruta a velocidad normal termina en victoria', res === 'victoria', `resultado=${res}`);
   await page.waitForTimeout(2500);
   const runs = await sql(`select status, score, stars, hull from public.story_runs where user_id='${c.id}' order by started_at desc`);
   check('el servidor cerró la partida como completada', runs.length >= 1 && runs[0].status === 'completada', JSON.stringify(runs[0] ?? null));

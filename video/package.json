@@ -9,7 +9,8 @@
     "studio": "remotion studio src/index.ts",
     "render": "node scripts/render.mjs",
     "render:base": "node scripts/render.mjs --base",
-    "voces": "node scripts/generar_voces.mjs"
+    "voces": "node scripts/generar_voces.mjs",
+    "render:vertical": "node scripts/render_vertical.mjs"
   },
   "dependencies": {
     "@remotion/cli": "4.0.551",

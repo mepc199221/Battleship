@@ -152,3 +152,19 @@ export function play_powerup(): void {
   if (!ctx) return;
   [523, 659, 784, 1047].forEach((freq, i) => tone(ctx, { freq, start: i * 0.08, duration: 0.18, type: 'square', gain: 0.06 }));
 }
+
+/** Cañonazo del modo historia: estampido corto y seco. */
+export function play_cannon(): void {
+  const ctx = get_context();
+  if (!ctx) return;
+  tone(ctx, { freq: 140, end_freq: 42, duration: 0.22, type: 'triangle', gain: 0.3 });
+  noise(ctx, { duration: 0.14, gain: 0.25, filter_freq: 4200, filter_end: 350 });
+}
+
+/** Explosión inmediata (sin el retardo de `play_hit`). */
+export function play_boom(): void {
+  const ctx = get_context();
+  if (!ctx) return;
+  noise(ctx, { duration: 0.45, gain: 0.3, filter_freq: 1800, filter_end: 120 });
+  tone(ctx, { freq: 110, end_freq: 40, duration: 0.4, type: 'triangle', gain: 0.25 });
+}

@@ -2,7 +2,7 @@ import { api, api_error } from '../http';
 import type { add_result, friends_overview, invite_info } from './types';
 
 /**
- * Rutas de amistades (a acordar con online-backend-BS-dev; el contrato solo define las RPC):
+ * Rutas de amistades (a acordar con BS-dev-backend-online; el contrato solo define las RPC):
  *   GET  /api/friends                      → friends_overview
  *   POST /api/friends/request   { target } → { result: 'sent' | 'accepted' }   (target: código, apodo o código de enlace)
  *   POST /api/friends/respond   { id, accept }

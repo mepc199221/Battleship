@@ -98,7 +98,7 @@ test.describe('Ayuda de voz', () => {
     await expect(page.getByTestId('voice-help-map')).toHaveCount(0);
   });
 
-  test('en la batalla se explica cómo disparar; el idioma es solo español Latinoamérica y se elige la voz', async ({ page }) => {
+  test('en la batalla se explica cómo disparar; solo hay voces en español (Latinoamérica primero) y se elige la voz', async ({ page }) => {
     await page.addInitScript(() => {
       const voces = [
         { name: 'Voz España', lang: 'es-ES', voiceURI: 'v-es' },
@@ -117,7 +117,8 @@ test.describe('Ayuda de voz', () => {
     expect(texto).toContain('Sofía');
     expect(texto).toContain('Paulina');
     expect(texto).toContain('Diego');
-    expect(texto).not.toContain('España');
+    expect(texto).toContain('España'); // es-ES sigue siendo español, pero va después de Latinoamérica
+    expect(opciones.findIndex((o) => o.includes('España'))).toBeGreaterThan(opciones.findIndex((o) => o.includes('Diego')));
     expect(texto).not.toContain('Alex');
     await page.getByTestId('voice-hq-select').selectOption('v-mx');
     expect(await page.evaluate(() => localStorage.getItem('battleship.voz_hq'))).toBe('v-mx');

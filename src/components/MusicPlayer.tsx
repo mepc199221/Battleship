@@ -1,8 +1,12 @@
+import { useEffect, useState } from 'react';
 import type { music_control } from '../hooks/use_music';
+import { music_is_muted, music_on_mute_change } from '../services/music_engine';
 
 export default function MusicPlayer({ music }: { music: music_control }) {
+  const [muted, set_muted] = useState(music_is_muted);
+  useEffect(() => music_on_mute_change(set_muted), []);
   return (
-    <section data-testid="music-player" data-playing={music.playing ? 'true' : 'false'} data-track={music.track.id} className="panel text-xs">
+    <section data-testid="music-player" data-playing={music.playing ? 'true' : 'false'} data-muted={muted ? 'true' : 'false'} data-track={music.track.id} className="panel text-xs">
       <div className="panel-title flex items-center justify-between">
         <span>Banda sonora</span>
         <span data-testid="music-now-playing" className="normal-case tracking-normal text-radar-300">

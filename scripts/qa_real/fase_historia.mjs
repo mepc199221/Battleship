@@ -1,0 +1,114 @@
+// Fase del modo historia contra el entorno QA (QA_BASE_URL + bypass de Vercel + Supabase QA). NO ejecutar contra producción.
+// Requiere la migración 0010 aplicada y el motor desplegado. Usuarios desechables `qa_hist_*`, borrados al final.
+// Nota: la prueba feliz espera ~50 s reales (la ruta del nivel 1 dura 60 s y se exige el 80 %).
+import { ANON, SERVICE, SUPABASE_URL, BASE, api, borrar_usuario, check, clave_aleatoria, crear_usuario, dormir, resumen } from './lib.mjs';
+
+if (/battleship-online\.vercel\.app|mepc/i.test(BASE) && !process.env.QA_PERMITIR_PROD) {
+  console.error('Rechazado: QA_BASE_URL parece producción.');
+  process.exit(2);
+}
+
+const PAIS = 'Fiji'; // nivel 1 (60 s)
+const ids = [];
+async function usuario(nombre) {
+  const clave = clave_aleatoria();
+  const u = `qa_hist_${nombre}_${Math.random().toString(36).slice(2, 6)}`;
+  const c = await crear_usuario(u, clave);
+  if (!c.id) throw new Error(`no se pudo crear ${nombre}: ${c.status}`);
+  ids.push(c.id);
+  const l = await api('POST', '/api/auth/login', { cuerpo: { usuario: u, clave } });
+  return { id: c.id, token: l.datos.access_token };
+}
+const rest = (token, metodo, ruta, cuerpo) =>
+  fetch(`${SUPABASE_URL}/rest/v1/${ruta}`, {
+    method: metodo,
+    headers: { apikey: ANON, authorization: `Bearer ${token ?? ANON}`, 'content-type': 'application/json', prefer: 'return=representation' },
+    body: cuerpo ? JSON.stringify(cuerpo) : undefined,
+  }).then(async (r) => ({ status: r.status, datos: await r.json().catch(() => null) }));
+const servicio = (ruta) => fetch(`${SUPABASE_URL}/rest/v1/${ruta}`, { headers: { apikey: SERVICE, authorization: `Bearer ${SERVICE}` } }).then((r) => r.json());
+const eventos = (n, paso = 400) => Array.from({ length: n }, (_, i) => ({ t: 1000 + i * paso, x: 0, y: 0 }));
+
+try {
+  const ana = await usuario('ana');
+  const beto = await usuario('beto');
+  const ini = (u, country = PAIS) => api('POST', '/api/historia/inicio', { token: u.token, cuerpo: { country } });
+  const fin = (u, cuerpo) => api('POST', '/api/historia/fin', { token: u.token, cuerpo });
+
+  console.log('\n### Acceso y entradas');
+  check('sin token: inicio 401', (await api('POST', '/api/historia/inicio', { cuerpo: { country: PAIS } })).status === 401);
+  check('sin token: progreso 401', (await api('GET', '/api/historia/progreso')).status === 401);
+  check('país inexistente 400', (await ini(ana, 'Atlantida')).status === 400);
+  check('acción desconocida 404', (await api('GET', '/api/historia/nada', { token: ana.token })).status === 404);
+
+  console.log('\n### Trampas (cada una invalida su partida)');
+  const intento = async (nombre, cuerpo_fin, esperado, espera_ms = 0) => {
+    const r = await ini(ana);
+    if (r.status !== 200) return check(`${nombre}: inicio`, false, r.status);
+    if (espera_ms) await dormir(espera_ms);
+    const f = await fin(ana, { run_id: r.datos.run_id, ...cuerpo_fin });
+    return check(nombre, f.status === esperado, `${f.status} ${JSON.stringify(f.datos).slice(0, 120)}`);
+  };
+  await intento('fin inmediato (duración < 80 %) rechazado', { eventos: [] }, 422);
+  await intento('tiempos no crecientes rechazados', { eventos: [{ t: 2000, x: 0, y: 0 }, { t: 1000, x: 0, y: 0 }] }, 422);
+  await intento('coordenadas fuera de [-1,1] rechazadas', { eventos: [{ t: 1000, x: 9, y: 0 }] }, 422);
+  await intento('cadencia imposible (5 disparos/s) rechazada', { eventos: eventos(100, 200) }, 422);
+  await intento('más de 600 eventos rechazados (400)', { eventos: eventos(700, 10) }, 400);
+  check('run_id no uuid → 400', (await fin(ana, { run_id: 'x', eventos: [] })).status === 400);
+
+  console.log('\n### Ajena, doble cierre, puntuación inflada, límite');
+  const a = await ini(ana);
+  check('inicio ok: run_id, seed y level 1', a.status === 200 && a.datos.run_id && Number.isInteger(a.datos.seed) && a.datos.level === 1, JSON.stringify(a.datos));
+  const ajena = await fin(beto, { run_id: a.datos.run_id, eventos: [] });
+  check('partida ajena: 404 y no la cierra', ajena.status === 404);
+  console.log('  (esperando ~50 s para la duración real mínima)');
+  await dormir(50_000);
+  const f = await fin(ana, { run_id: a.datos.run_id, eventos: [], carril: [], score: 999999, stars: 3, status: 'completada' });
+  check('fin feliz 200 con resultado del servidor', f.status === 200 && ['completada', 'derrota', 'invalida'].includes(f.datos.status), JSON.stringify(f.datos));
+  check('la puntuación inflada se ignora', f.datos.score !== 999999 && f.datos.stars <= 3 && f.datos.score < 5000, JSON.stringify(f.datos));
+  const f2 = await fin(ana, { run_id: a.datos.run_id, eventos: [] });
+  check('cierre doble: 409 run_closed', f2.status === 409 && f2.datos.error?.code === 'run_closed', JSON.stringify(f2.datos));
+  const p = await api('GET', '/api/historia/progreso', { token: ana.token });
+  check('progreso 200 con lista de países', p.status === 200 && Array.isArray(p.datos.paises), JSON.stringify(p.datos));
+  const pb = await api('GET', '/api/historia/progreso', { token: beto.token });
+  check('progreso de otro usuario vacío', pb.status === 200 && pb.datos.paises.length === 0);
+
+  console.log('\n### RLS directo a PostgREST');
+  const runs_ana = await rest(ana.token, 'GET', 'story_runs?select=id,seed');
+  check('ana lee sus partidas', runs_ana.status === 200 && runs_ana.datos.length >= 1);
+  const runs_beto = await rest(beto.token, 'GET', 'story_runs?select=id');
+  check('beto no ve las partidas de ana', runs_beto.status === 200 && runs_beto.datos.length === 0, JSON.stringify(runs_beto.datos).slice(0, 100));
+  const ajeno = await rest(beto.token, 'GET', `story_runs?id=eq.${a.datos.run_id}&select=id`);
+  check('beto no lee la partida concreta de ana', ajeno.status === 200 && ajeno.datos.length === 0);
+  const anon = await rest(null, 'GET', 'story_runs?select=id');
+  check('anon sin acceso a story_runs', anon.status >= 400 || (Array.isArray(anon.datos) && anon.datos.length === 0), `${anon.status}`);
+  const anon2 = await rest(null, 'GET', 'story_progress?select=user_id');
+  check('anon sin acceso a story_progress', anon2.status >= 400 || (Array.isArray(anon2.datos) && anon2.datos.length === 0), `${anon2.status}`);
+  const ins = await rest(ana.token, 'POST', 'story_progress', { user_id: ana.id, country: 'Canada', best_score: 9999, best_time_ms: 1, stars: 3 });
+  check('el cliente NO puede insertar story_progress', ins.status === 401 || ins.status === 403, `${ins.status} ${JSON.stringify(ins.datos).slice(0, 100)}`);
+  const insr = await rest(ana.token, 'POST', 'story_runs', { user_id: ana.id, country: PAIS, level: 1, seed: 1, status: 'completada', score: 9999, stars: 3 });
+  check('el cliente NO puede insertar story_runs', insr.status === 401 || insr.status === 403, `${insr.status}`);
+  const upd = await rest(ana.token, 'PATCH', `story_runs?id=eq.${a.datos.run_id}`, { score: 9999 });
+  check('el cliente NO puede actualizar story_runs', upd.status === 401 || upd.status === 403 || (Array.isArray(upd.datos) && upd.datos.length === 0), `${upd.status}`);
+  const del = await rest(ana.token, 'DELETE', `story_runs?id=eq.${a.datos.run_id}`);
+  check('el cliente NO puede borrar story_runs', del.status === 401 || del.status === 403 || (Array.isArray(del.datos) && del.datos.length === 0), `${del.status}`);
+  const rpc = await fetch(`${SUPABASE_URL}/rest/v1/rpc/historia_registrar_fin`, { method: 'POST', headers: { apikey: ANON, authorization: `Bearer ${ana.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ p_run: a.datos.run_id, p_user: ana.id, p_status: 'completada', p_score: 9999, p_hull: 5, p_shots: 1, p_hits: 1, p_duration_ms: 1, p_stars: 3 }) });
+  check('el cliente NO puede llamar a historia_registrar_fin', rpc.status === 401 || rpc.status === 403 || rpc.status === 404, `${rpc.status}`);
+
+  console.log('\n### Límite de inicios (30/hora)');
+  let ultimo = 0;
+  for (let i = 0; i < 40 && ultimo !== 429; i++) ultimo = (await ini(beto)).status;
+  check('el 429 llega antes de 40 inicios (límite 30/h)', ultimo === 429, `${ultimo}`);
+
+  console.log('\n### Borrado de cuenta');
+  const antes = await servicio(`story_runs?user_id=eq.${ana.id}&select=id`);
+  check('ana tiene partidas antes de borrar', antes.length >= 1);
+  await borrar_usuario(ana.id);
+  const despues = await servicio(`story_runs?user_id=eq.${ana.id}&select=id`);
+  const despues_p = await servicio(`story_progress?user_id=eq.${ana.id}&select=user_id`);
+  check('borrar la cuenta borra story_runs y story_progress', despues.length === 0 && despues_p.length === 0);
+} catch (e) {
+  check('ejecución sin excepción', false, e.message);
+} finally {
+  for (const id of ids) await borrar_usuario(id).catch(() => undefined);
+}
+resumen();

@@ -31,6 +31,15 @@ Navegas un barco por la ruta marítima de un país. Aparecen obstáculos (barcos
 - `story_progress(user_id, country text, conquered_at, best_score, best_time_ms, stars, runs int, primary key(user_id,country))`.
 - RLS activado: el usuario solo **lee** lo suyo (`auth.uid()`); `insert/update/delete` solo por `service_role`. Borrado de cuenta en cascada (privacidad). Índices por `(user_id)` y ranking opcional por país.
 
+### Implementación del servidor (v1)
+- `story_runs` añade `duration_ms`; índice único parcial: una sola partida `en_curso` por usuario. `story_progress` solo guarda países conquistados (`runs` = veces completado).
+- `historia_registrar_fin()` (SECURITY DEFINER, `search_path` vacío, solo `service_role`) cierra la partida y acumula mejores marcas en una transacción; devuelve `null` si ya estaba cerrada.
+- Código: `api/historia/[accion].ts` (una función), lógica en `api/_lib/historia/` (`validar.ts`, `servicio.ts`, `almacen_supabase.ts`, `motor.ts` adaptador de `src/engine/historia`). País = `name_en` exacto de `country_catalog`. Semilla con `crypto.randomInt` (1..2^31-2).
+- Errores nuevos: `404 not_found` (partida ajena o inexistente, indistinguibles), `409 run_closed`, `422 invalid_run` (trampa: la partida pasa a `invalida`; no se puede reintentar `fin`), `429 rate_limited` con `retry_after_s`, `400 invalid_request` (forma del cuerpo, no toca la partida).
+- Cadencia: máximo 16 disparos en cualquier ventana de 5 s (3,2/s sostenidos). Cuerpo ≤ 64 KB, ≤ 600 eventos por lista, tiempos estrictamente crecientes en [0, ruta + 5 s], `x`,`y` en [-1,1].
+- Límite de inicios: 30/hora por usuario contando filas de `story_runs` (sin tabla extra).
+- `fin` sin completar ni derrota (ruta abandonada) se cierra como `invalida` con 200.
+
 ## Contrato de API (todas autenticadas con el token del usuario)
 - `POST /api/historia/inicio` `{country}` → `{run_id, seed, level, started_at}`. El **servidor elige la semilla** y el nivel (el cliente no puede escoger una ruta fácil). Límite: 1 partida en curso por usuario (la anterior pasa a `invalida`) y 30 inicios/hora.
 - `POST /api/historia/fin` `{run_id, eventos: [{t, x, y}...], carril: [{t, c}...]}` → `{status, score, stars, conquistado, progreso}`. **El servidor reejecuta la simulación determinista** con la semilla y los eventos y calcula el resultado; ignora puntuación enviada por el cliente. Rechaza: partida ajena o ya cerrada, duración real (`now - started_at`) menor que el 80 % de la ruta, más de 3,2 disparos/s sostenidos, listas de más de 600 eventos, tiempos no crecientes.

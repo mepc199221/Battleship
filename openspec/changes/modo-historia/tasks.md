@@ -18,8 +18,8 @@
 
 ## 4. QA de seguridad (BS-QA-seguridad-online)
 
-- [ ] 4.1 Auditoría del backend de historia: RLS, `service_role`, fuzzing de `fin` (tipos, NaN, números enormes, JSON profundo), fuga de la semilla, enumeración de partidas, límites de ritmo y de tamaño, y SQL de la función `historia_registrar_fin`. Aceptación: informe con hallazgos clasificados y prueba que reproduce cada uno. Prueba: `scripts/qa_real/fase_historia_seguridad.mjs`.
-- [ ] 4.2 Carrera en `inicio` (peticiones concurrentes) y cierre concurrente de la misma partida. Aceptación: ninguna respuesta 500 ni doble conquista. Prueba: script de concurrencia en QA.
+- [x] 4.1 Auditoría del backend de historia: RLS, `service_role`, fuzzing de `fin` (tipos, NaN, números enormes, JSON profundo), fuga de la semilla, enumeración de partidas, límites de ritmo y de tamaño, y SQL de la función `historia_registrar_fin`. Aceptación: informe con hallazgos clasificados y prueba que reproduce cada uno. Prueba: `scripts/qa_real/fase_historia_seguridad.mjs`.
+- [ ] 4.2 Carrera en `inicio` (peticiones concurrentes) y cierre concurrente de la misma partida. Aceptación: ninguna respuesta 500 ni doble conquista. Prueba: script de concurrencia en QA (`scripts/qa_real/fase_historia_seguridad.mjs`, secciones 7 y 10). Estado: prueba hecha; sin doble conquista, pero `inicio` concurrente da 500 hasta cerrar 6.1, por eso queda abierta.
 
 ## 5. QA funcional (BS-QA-e2e-online)
 

@@ -15,8 +15,8 @@ if (!c.id) { console.error('no se pudo crear el usuario', c.status); process.exi
 const uid = c.id;
 
 // Campaña: el servidor solo deja jugar los países desbloqueados (3 al inicio: Afghanistan, Albania y Angola).
-// Para jugar Japón (nivel 3) se siembra una fila de story_progress que lo deja abierto (los conquistados siempre se pueden repetir).
-await sql(`insert into public.story_progress (user_id, country, best_score, best_time_ms, stars) values ('${uid}', 'Japan', 0, 1, 0) on conflict do nothing`);
+// Para jugar Japón (nivel 3) y Brasil (nivel 2) se siembra una fila de story_progress que lo deja abierto (los conquistados siempre se pueden repetir).
+await sql(`insert into public.story_progress (user_id, country, best_score, best_time_ms, stars) values ('${uid}', 'Japan', 0, 1, 0), ('${uid}', 'Brazil', 0, 1, 0) on conflict do nothing`);
 const errores = [];
 const t0 = Date.now();
 const log = (m) => console.log(`[${Math.round((Date.now() - t0) / 1000)}s] ${m}`);

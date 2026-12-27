@@ -1,7 +1,7 @@
 /** Validación pura del cuerpo de `fin` y de las reglas anti-trampa. Sin E/S. */
 import { ApiError } from '../errores.js';
 import type { EntradaRuta } from './tipos.js';
-import { duracion_ruta_ms } from './tipos.js';
+import { duracion_max_abierta_ms, duracion_ruta_ms } from './tipos.js';
 
 export const max_eventos = 600;
 export const max_cuerpo_bytes = 64 * 1024;
@@ -50,7 +50,7 @@ export function leer_cuerpo_fin(cuerpo: unknown): { run_id: string; disparos: En
 /** Reglas anti-trampa (422 `invalid_run`): tiempos, coordenadas, cadencia y duración real. */
 export function comprobar_trampas(disparos: EntradaRuta['disparos'], carriles: EntradaRuta['carriles'], nivel: 1 | 2 | 3, real_ms: number): void {
   const ruta = duracion_ruta_ms(nivel);
-  if (real_ms < ruta * fraccion_duracion_minima) throw imposible();
+  if (real_ms < ruta * fraccion_duracion_minima || real_ms > duracion_max_abierta_ms(nivel)) throw imposible();
   const limite = ruta + margen_tiempo_ms;
   for (const lista of [disparos, carriles]) {
     let previo = -Infinity;

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { almacen_historia, fila_progreso } from './servicio.js';
+import { ConflictoRunEnCurso } from './tipos.js';
 
 /** Almacén real: Supabase con la service role (única que puede escribir; las tablas tienen RLS de solo lectura). */
 export function crear_almacen_historia(admin: () => SupabaseClient): almacen_historia {
@@ -33,6 +34,8 @@ export function crear_almacen_historia(admin: () => SupabaseClient): almacen_his
         .insert({ user_id: r.user_id, country: r.country, level: r.level, seed: r.seed, started_at: new Date(r.started_at).toISOString() })
         .select('id')
         .single();
+      // 23505: índice único `story_runs_en_curso_uidx` (peticiones concurrentes del mismo usuario).
+      if (error?.code === '23505') throw new ConflictoRunEnCurso();
       if (error || !data) fallo('crear');
       return (data as { id: string }).id;
     },

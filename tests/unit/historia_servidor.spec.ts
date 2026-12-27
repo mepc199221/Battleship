@@ -4,7 +4,7 @@ import type { peticion_api, respuesta_api } from '../../api/_lib/handler';
 import {
   crear_handlers_historia, limite_inicios_hora, type almacen_historia, type cierre_run, type fila_progreso, type run_guardada,
 } from '../../api/_lib/historia/servicio';
-import { duracion_ruta_ms, type EntradaRuta, type ResultadoRuta } from '../../api/_lib/historia/tipos';
+import { ConflictoRunEnCurso, duracion_max_abierta_ms, duracion_ruta_ms, type EntradaRuta, type ResultadoRuta } from '../../api/_lib/historia/tipos';
 import { comprobar_trampas } from '../../api/_lib/historia/validar';
 import { country_catalog } from '../../src/data/country_catalog';
 
@@ -65,7 +65,8 @@ function montar(simulado: Partial<ResultadoRuta> | (() => ResultadoRuta) = {}) {
     semilla: () => 4242,
     ahora: () => reloj,
   });
-  return { h, runs, progreso, entradas, avanzar: (ms: number) => { reloj += ms; } };
+  const deps_base = { almacen, simular: () => ({ ...base, ...(typeof simulado === 'function' ? {} : simulado) }), nivel_de_pais: (c: string) => country_catalog.find((x) => x.name_en === c)?.level, semilla: () => 4242, ahora: () => reloj };
+  return { h, deps_base, almacen, runs, progreso, entradas, avanzar: (ms: number) => { reloj += ms; } };
 }
 
 const eventos = (n: number, paso = 400) => Array.from({ length: n }, (_, i) => ({ t: 1000 + i * paso, x: 0.1, y: -0.2 }));
@@ -239,5 +240,61 @@ test.describe('historia · servidor', () => {
     const fin = await llamar(m.h.fin, 'POST', yo, { run_id, eventos: [] });
     const prog = await llamar(m.h.progreso, 'GET', yo);
     expect(JSON.stringify([fin.cuerpo, prog.cuerpo])).not.toMatch(/seed|semilla|4242/);
+  });
+
+  test('inicio concurrente: un 23505 se reintenta una vez sin duplicar partidas en curso', async () => {
+    const m = montar();
+    const ajena = await m.almacen.crear_run({ user_id: yo, country: 'Fiji', level: 1, seed: 1, started_at: T0 });
+    let primera = true;
+    const h = crear_handlers_historia({
+      ...m.deps_base,
+      almacen: {
+        ...m.almacen,
+        // La otra petición ya creó su partida: la primera inserción choca con el índice único.
+        async crear_run(r) { if (primera) { primera = false; throw new ConflictoRunEnCurso(); } return m.almacen.crear_run(r); },
+      },
+    });
+    const r = await llamar(h.inicio, 'POST', yo, { country: 'Fiji' });
+    expect(r.estado).toBe(200);
+    expect(m.runs.get(ajena)!.status).toBe('invalida');
+    expect([...m.runs.values()].filter((x) => x.user_id === yo && x.status === 'en_curso')).toHaveLength(1);
+  });
+
+  test('inicio con 23505 persistente: 409 run_in_progress, nunca 500', async () => {
+    const m = montar();
+    const h = crear_handlers_historia({ ...m.deps_base, almacen: { ...m.almacen, async crear_run() { throw new ConflictoRunEnCurso(); } } });
+    const r = await llamar(h.inicio, 'POST', yo, { country: 'Fiji' });
+    expect(r.estado).toBe(409);
+    expect(r.cuerpo).toEqual({ error: { code: 'run_in_progress', message: 'Ya hay una partida en curso.' } });
+  });
+
+  test('inicio: otros errores del almacén siguen siendo 500 y no se reintentan', async () => {
+    const m = montar();
+    let llamadas = 0;
+    const h = crear_handlers_historia({ ...m.deps_base, almacen: { ...m.almacen, async crear_run() { llamadas++; throw new Error('boom'); } } });
+    expect((await llamar(h.inicio, 'POST', yo, { country: 'Fiji' })).estado).toBe(500);
+    expect(llamadas).toBe(1);
+  });
+
+  test('duración máxima abierta: fin pasada ruta + 15 min es invalida (422) y no cierra con progreso', async () => {
+    const m = montar();
+    const { run_id } = (await llamar(m.h.inicio, 'POST', yo, { country: 'Fiji' })).cuerpo;
+    m.avanzar(duracion_max_abierta_ms(1) + 1);
+    const r = await llamar(m.h.fin, 'POST', yo, { run_id, eventos: [] });
+    expect(r.estado).toBe(422);
+    expect(r.cuerpo.error.code).toBe('invalid_run');
+    expect(m.runs.get(run_id)!.status).toBe('invalida');
+    expect(m.progreso.size).toBe(0);
+  });
+
+  test('duración máxima abierta: justo en el límite sigue siendo válida y un inicio cierra la vieja como invalida', async () => {
+    expect(duracion_max_abierta_ms(1)).toBe(duracion_ruta_ms(1) + 15 * 60 * 1000);
+    expect(() => comprobar_trampas([], [], 1, duracion_max_abierta_ms(1))).not.toThrow();
+    expect(() => comprobar_trampas([], [], 1, duracion_max_abierta_ms(1) + 1)).toThrow();
+    const m = montar();
+    const vieja = (await llamar(m.h.inicio, 'POST', yo, { country: 'Fiji' })).cuerpo.run_id;
+    m.avanzar(60 * 60 * 1000 - 1);
+    await llamar(m.h.inicio, 'POST', yo, { country: 'Fiji' });
+    expect(m.runs.get(vieja)!.status).toBe('invalida');
   });
 });

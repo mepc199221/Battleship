@@ -401,6 +401,18 @@ export default function App() {
         in_progress={in_progress}
         on_continue={() => set_show_home(false)}
         on_start_tour={start_tour}
+        on_start_online={
+          online_enabled
+            ? () => {
+                set_mode('online');
+                if (screen !== 'map') {
+                  battle.reset();
+                  set_screen('map');
+                }
+                set_show_home(false);
+              }
+            : undefined
+        }
         on_start_cpu={() => {
           if (is_tour_auto_enabled()) {
             start_tour();
@@ -425,7 +437,20 @@ export default function App() {
     <div className="mx-auto flex min-h-screen max-w-7xl flex-col gap-4 p-4">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-radar-600 pb-3">
         <div>
-          <h1 className="text-xl font-bold uppercase tracking-[0.3em] text-radar-400">Batalla Naval · Centro de mando</h1>
+          <h1 className="text-xl font-bold uppercase tracking-[0.3em] text-radar-400">
+            <button
+              type="button"
+              data-testid="title-home"
+              className="uppercase tracking-[0.3em] hover:text-radar-300"
+              title="Volver a la página de inicio"
+              onClick={() => {
+                set_tour_open(false);
+                set_show_home(true);
+              }}
+            >
+              Batalla Naval · Centro de mando
+            </button>
+          </h1>
           <p className="text-xs text-radar-400/70">General, la flota espera sus órdenes.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs uppercase tracking-wider sm:gap-3">

@@ -1,0 +1,24 @@
+// Humo de solo lectura contra una URL (no crea datos): portada, video, modo historia y CSP.
+import { chromium } from '@playwright/test';
+const BASE = process.env.QA_BASE_URL;
+const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+const p = await (await b.newContext({ viewport: { width: 1100, height: 800 }, locale: 'es-ES' })).newPage();
+const err = [];
+p.on('pageerror', (e) => err.push(e.message));
+p.on('console', (m) => { if (m.type() === 'error' && !/status of (404|409)/.test(m.text())) err.push(m.text().slice(0, 160)); });
+await p.addInitScript(() => { try { localStorage.setItem('battleship.tour_visto', '1'); } catch {} });
+await p.goto(BASE + '/');
+console.log('video de la portada:', await p.getByTestId('home-demo-video').count() === 1, '| selector de voces eliminado:', await p.getByTestId('home-demo-voz').count() === 0);
+console.log('fuentes del video:', await p.locator('[data-testid="home-demo-video"] source').evaluateAll((s) => s.map((x) => x.getAttribute('src'))));
+console.log('reto con clip vertical:', await p.getByText('Reta a tus amigos').count() >= 1);
+await p.getByTestId('home-start-cpu').click();
+await p.getByTestId('mode-historia').click();
+await p.getByTestId('screen-historia').waitFor({ timeout: 15000 });
+await p.getByTestId('historia-select-pais').selectOption('Fiji');
+await p.getByTestId('historia-zarpar').click();
+await p.getByTestId('historia-escena').waitFor({ timeout: 15000 });
+console.log('escena 3D con canvas:', (await p.locator('[data-testid="historia-escena"] canvas').count()) >= 1);
+console.log('gancho de pruebas ausente en producción (window.__historia__):', await p.evaluate(() => typeof window.__historia__ === 'undefined'));
+console.log('aviso sin sesión visible:', /no se guarda/i.test(await p.getByTestId('historia-aviso').innerText().catch(() => '')));
+console.log('errores de consola/CSP:', err.length ? err.slice(0, 3) : 'ninguno');
+await b.close();

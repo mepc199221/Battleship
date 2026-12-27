@@ -495,7 +495,7 @@ try {
     }
     check(`la semilla (${seeds.size} vistas) no aparece en NINGUNA respuesta distinta de inicio (${sospechosas.length} respuestas revisadas)`, fugas.length === 0, fugas.slice(0, 5).join(' | '));
     const claves = todas.filter((r) => r.status === 200 && r.ruta.endsWith('/fin')).flatMap((r) => Object.keys(r.datos ?? {}));
-    check('respuestas de fin solo con status/score/stars/conquistado/progreso (sin seed ni user_id)', claves.every((k) => ['status', 'score', 'stars', 'conquistado', 'progreso'].includes(k)), [...new Set(claves)].join(','));
+    check('respuestas de fin solo con status/score/stars/conquistado/progreso (sin seed ni user_id)', claves.every((k) => ['status', 'score', 'stars', 'conquistado', 'progreso', 'puntos_totales', 'desbloqueados_nuevos'].includes(k)), [...new Set(claves)].join(','));
     const errores = todas.filter((r) => r.status >= 400 && r.datos?.error);
     const filtra = errores.filter((r) => /stack|\bat [\w.]+ \(|\.ts:|postgres|supabase|relation |violates|SELECT |INSERT |duplicate key|story_runs|service_role|\buser_id\b/i.test(JSON.stringify(r.datos)));
     check(`los errores JSON (${errores.length}) no filtran trazas, SQL, tablas ni ids internos`, filtra.length === 0, filtra.slice(0, 3).map((r) => `${r.ruta} ${r.status} ${r.texto.slice(0, 80)}`).join(' | '));

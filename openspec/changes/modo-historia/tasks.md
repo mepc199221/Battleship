@@ -1,33 +1,33 @@
-## 1. Diseño y datos (online-backend-BS-dev)
+## 1. Diseño y datos (BS-dev-backend-online)
 
 - [x] 1.1 Documento de diseño `docs/historia/DISENO.md`. Aceptación: reglas, datos, contrato y seguridad definidos. Prueba: revisión.
 - [x] 1.2 Migración `0010_historia.sql` con RLS, restricciones, índice de una partida en curso y `historia_registrar_fin`. Aceptación: solo lectura propia; `anon` sin acceso. Prueba: `scripts/qa_real/fase_historia.mjs` (RLS).
 - [x] 1.3 `api/historia/[accion].ts` con `inicio`, `fin` y `progreso`. Aceptación: contrato del diseño. Prueba: `tests/unit/historia_servidor.spec.ts` y `fase_historia.mjs` (30/30 en QA).
 
-## 2. Motor (online-frontend-BS-dev)
+## 2. Motor (BS-dev-frontend-online)
 
 - [x] 2.1 Motor determinista `src/engine/historia/` con `simular_ruta`. Aceptación: misma entrada, mismo resultado; < 50 ms por ruta de 90 s. Prueba: `tests/unit/historia_motor.spec.ts`.
 - [x] 2.2 Importaciones con `.js` para Node ESM. Aceptación: la función carga en Vercel. Prueba: `fase_historia.mjs` en QA.
 
-## 3. Cliente (online-frontend-BS-dev)
+## 3. Cliente (BS-dev-frontend-online)
 
 - [x] 3.1 Escena 3D, vista 2D de respaldo y efectos. Aceptación: dibuja el canvas y libera recursos. Prueba: `tests/e2e/14_historia.spec.ts`.
 - [x] 3.2 HUD con timeline, casco, puntos y pantalla final. Aceptación: scenarios de `story-client`. Prueba: `14_historia.spec.ts`.
 - [x] 3.3 Selector de país, conquistados en el mapa y entrada desde portada y menú. Aceptación: ver país y nivel. Prueba: `14_historia.spec.ts`.
 - [x] 3.4 Guardado con la sesión del navegador. Aceptación: ruta completada abierta en frío queda en `story_progress`. Prueba: `tests/unit/historia_api.spec.ts` y `scripts/qa_real/ui_historia.mjs`.
 
-## 4. QA de seguridad (online-seguridad-BS-QA)
+## 4. QA de seguridad (BS-QA-seguridad-online)
 
 - [ ] 4.1 Auditoría del backend de historia: RLS, `service_role`, fuzzing de `fin` (tipos, NaN, números enormes, JSON profundo), fuga de la semilla, enumeración de partidas, límites de ritmo y de tamaño, y SQL de la función `historia_registrar_fin`. Aceptación: informe con hallazgos clasificados y prueba que reproduce cada uno. Prueba: `scripts/qa_real/fase_historia_seguridad.mjs`.
 - [ ] 4.2 Carrera en `inicio` (peticiones concurrentes) y cierre concurrente de la misma partida. Aceptación: ninguna respuesta 500 ni doble conquista. Prueba: script de concurrencia en QA.
 
-## 5. QA funcional (online-e2e-BS-QA)
+## 5. QA funcional (BS-QA-e2e-online)
 
 - [ ] 5.1 Flujo completo con sesión real en QA con navegador: conquistar 2 países de niveles distintos, mejorar un récord, reintentar tras derrota y recargar viendo las conquistas. Aceptación: datos en `story_progress` coinciden con lo visto. Prueba: ampliación de `scripts/qa_real/ui_historia.mjs`.
 - [ ] 5.2 Regresión móvil 390 px y teclado: jugar solo con teclado (Espacio/flechas), foco, `prefers-reduced-motion` y sonido silenciado. Aceptación: sin desborde, sin errores de consola. Prueba: E2E nuevo.
 - [ ] 5.3 Sesión caducada: con token vencido el modo sigue en local con aviso. Aceptación: aviso visible y sin errores. Prueba: E2E con `page.route` devolviendo 401.
 
-## 6. Pulido (online-backend-BS-dev / online-frontend-BS-dev)
+## 6. Pulido (BS-dev-backend-online / BS-dev-frontend-online)
 
 - [ ] 6.1 Error limpio (409) en vez de 500 cuando `inicio` choca con el índice único. Aceptación: dos `inicio` simultáneos dan 200 y 409 o 200 y 200 sin 500. Prueba: 4.2.
 - [ ] 6.2 Duración máxima de una partida abierta (cierre automático como `invalida`). Aceptación: una partida abierta más de 15 minutos se rechaza. Prueba: unitaria.

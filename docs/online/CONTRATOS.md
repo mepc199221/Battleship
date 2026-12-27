@@ -59,7 +59,7 @@ Cliente React (Vercel) · Supabase (Postgres + Auth por usuario y clave + Realti
 - Sala: canal `room:<code>`; eventos `player_joined`, `player_ready`, `battle_started`, `shot_resolved`, `turn_changed`, `game_over`, `chat`.
 
 ## Convención de nombres de agentes
-`<área>-BS-<rol>`: **BS** = Battleship (Batalla Naval). Rol `dev` (BS-dev) para quienes escriben código y `QA` (BS-QA) para quienes prueban. Agentes: `online-backend-BS-dev`, `online-frontend-BS-dev`, `online-e2e-BS-QA`, `online-seguridad-BS-QA` (los `tester-qa` están inactivos por ahora).
+`BS-<rol>-<acción>-<área>`: **BS** = Battleship (Batalla Naval). `BS-dev` para quienes escriben código y `BS-QA` para quienes prueban, seguido de lo que hacen (ej.: `BS-dev-backend-online`, `BS-QA-seguridad-online`). Agentes: `BS-dev-backend-online`, `BS-dev-frontend-online`, `BS-QA-e2e-online`, `BS-QA-seguridad-online` (los `tester-qa` están inactivos por ahora).
 
 ## Amistades (migración `0004_amistades.sql`, cambio `online-amigos-presencia`)
 - RLS de `friendships`: SELECT solo participantes; un bloqueo solo lo ve quien bloqueó (`requester_id` = quien bloquea). Sin INSERT/UPDATE/DELETE para el cliente: solo RPC `security definer` con `auth.uid()`.

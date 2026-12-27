@@ -1,5 +1,5 @@
 ---
-name: online-e2e-BS-QA
+name: BS-QA-e2e-online
 description: "QA del modo online: pruebas Playwright con dos navegadores, desconexión, reconexión, tiempos de turno y regresión de la suite existente."
 tools: Read, Glob, Grep, Write, Edit, Bash
 model: inherit

@@ -1,5 +1,5 @@
 ---
-name: online-seguridad-BS-QA
+name: BS-QA-seguridad-online
 description: "Seguridad del modo online: políticas RLS, fuga del tablero rival, abuso del chat, trampas, privacidad y secretos."
 tools: Read, Glob, Grep, Write, Edit, Bash
 model: inherit

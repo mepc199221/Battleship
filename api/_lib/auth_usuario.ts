@@ -49,6 +49,10 @@ export function validar_clave(clave: unknown, usuario?: string): string {
   if (typeof clave !== 'string' || !clave) throw new ApiError('clave_invalida', 'La clave es obligatoria.');
   if (clave.length < largo_clave_min) throw new ApiError('clave_invalida', `La clave debe tener al menos ${largo_clave_min} caracteres.`);
   if (clave.length > largo_clave_max) throw new ApiError('clave_invalida', `La clave no puede tener más de ${largo_clave_max} caracteres.`);
+  // bcrypt solo usa los primeros 72 BYTES: más allá la clave se truncaría en silencio (y con emojis o tildes 72 caracteres pesan más).
+  if (new TextEncoder().encode(clave).length > largo_clave_max) {
+    throw new ApiError('clave_invalida', `La clave no puede superar ${largo_clave_max} bytes (los emojis y las tildes ocupan más de uno).`);
+  }
   const minus = clave.toLowerCase();
   if (claves_comunes.has(minus) || /^(.)\1+$/.test(clave)) {
     throw new ApiError('clave_invalida', 'Esa clave es demasiado común; elige otra.');

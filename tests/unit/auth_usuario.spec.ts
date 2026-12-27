@@ -79,4 +79,9 @@ test.describe('correo técnico', () => {
     expect(usuario_de_correo(correo_tecnico('ana_1', 'x.interno'))).toBe('ana_1');
     expect(normalizar_usuario(' ANA ')).toBe('ana');
   });
+  test('rechaza claves de más de 72 BYTES aunque tengan pocos caracteres (límite real de bcrypt)', () => {
+    expect(() => validar_clave('Aa1!' + '🔒'.repeat(25))).toThrow(/bytes/);
+    expect(() => validar_clave('ñ'.repeat(40))).toThrow(/bytes/);
+    expect(validar_clave('ñ1'.repeat(24))).toHaveLength(48); // 72 bytes justos
+  });
 });

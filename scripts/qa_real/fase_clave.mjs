@@ -78,8 +78,7 @@ for (const [nombre, clave] of [['número', 12345678], ['objeto', { a: 1 }], ['li
 }
 const [{ n: existe }] = await sql(`select count(*)::int n from auth.users where email like 'mepc1992x@%'`);
 check('D ninguna de esas peticiones creó la cuenta', existe === 0);
-const ok2 = await post('/api/auth/register', { usuario: 'mepc1992x', clave: 'Qwerty01!', turnstile_token: 'x' }); const ok2j = await json(ok2);
-console.log(`  INFO «Qwerty01!» supera la validación de clave; el registro responde ${ok2.status} ${ok2j.j?.error?.code} (anti-bots)`);
+console.log('  INFO la clave «Qwerty01!» no se prueba con un registro real aquí (crearía una cuenta); eso lo cubre fase_registro.mjs, que limpia lo que crea');
 
 console.log('### E. Navegador: la clave no se guarda ni se filtra');
 const b2 = await chromium.launch({ headless: true });

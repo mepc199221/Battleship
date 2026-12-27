@@ -30,7 +30,7 @@ import GuidedTour, { is_tour_auto_enabled, mark_tour_seen } from './components/G
 import { is_arsenal_enabled, is_home_enabled, is_memory_enabled, is_test_mode, is_voice_confirm_default_on } from './services/test_mode';
 import { cargar_memoria, guardar_partida, type origen_memoria } from './services/memory_store';
 import { construir_partida, crear_memoria_vacia, registrar_partida, type memoria as tipo_memoria } from './engine/memory';
-import { cancel_speech, set_voice_replies_enabled, speak_es } from './services/radio_speech';
+import { cancel_speech, is_narrative_enabled, set_voice_replies_enabled, speak_es } from './services/radio_speech';
 import { play_ui_click, set_sound_enabled } from './services/sound_engine';
 import { is_online_enabled } from './online/app/online_flag';
 import { parse_online_route } from './online/app/online_routes';
@@ -66,7 +66,7 @@ export default function App() {
   const [player_fleet, set_player_fleet] = useState<board>(initial_fleet);
   const lang = VOICE_LANG;
   const [feedback, set_feedback] = useState('');
-  const [tts_enabled, set_tts_enabled] = useState(true);
+  const [tts_enabled, set_tts_enabled] = useState(is_narrative_enabled);
   const [sound_enabled, set_sound_on] = useState(true);
   const [memoria, set_memoria] = useState<tipo_memoria | null>(null);
   const [memoria_origen, set_memoria_origen] = useState<origen_memoria | null>(null);

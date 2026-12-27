@@ -11,6 +11,42 @@ const lookahead_s = 1.1;
 const tick_ms = 40;
 
 let volume = 0.35;
+const muted_key = 'battleship.musica_muda';
+let muted = read_muted();
+const mute_listeners = new Set<(muted: boolean) => void>();
+
+function read_muted(): boolean {
+  try {
+    return typeof window !== 'undefined' && window.localStorage.getItem(muted_key) === '1';
+  } catch {
+    return false;
+  }
+}
+
+const effective_volume = (): number => (muted ? 0 : volume);
+
+/** Silencia solo la música de fondo (los efectos de sonido siguen su propio interruptor). Se recuerda en el navegador. */
+export function music_set_muted(next: boolean): void {
+  muted = next;
+  try {
+    if (next) window.localStorage.setItem(muted_key, '1');
+    else window.localStorage.removeItem(muted_key);
+  } catch {
+    /* sin almacenamiento: vale para esta sesión */
+  }
+  if (bus) bus.gain.setTargetAtTime(effective_volume(), bus.context.currentTime, 0.03);
+  if (audio_element) audio_element.volume = effective_volume();
+  mute_listeners.forEach((cb) => cb(muted));
+}
+
+export function music_is_muted(): boolean {
+  return muted;
+}
+
+export function music_on_mute_change(cb: (muted: boolean) => void): () => void {
+  mute_listeners.add(cb);
+  return () => mute_listeners.delete(cb);
+}
 let timer: ReturnType<typeof setInterval> | undefined;
 let bus: GainNode | null = null;
 let audio_element: HTMLAudioElement | null = null;
@@ -174,7 +210,7 @@ function play_synth(track: synth_track): void {
   if (!ctx) return;
 
   const out = ctx.createGain();
-  out.gain.value = volume;
+  out.gain.value = effective_volume();
   const compressor = ctx.createDynamicsCompressor();
   out.connect(compressor).connect(ctx.destination);
   bus = out;
@@ -202,7 +238,7 @@ export function music_play(track: music_track): void {
     try {
       audio_element = new Audio(track.src);
       audio_element.loop = true;
-      audio_element.volume = volume;
+      audio_element.volume = effective_volume();
       void audio_element.play().catch(() => undefined);
       playing = true;
     } catch {
@@ -237,8 +273,8 @@ export function music_stop(): void {
 
 export function music_set_volume(next: number): void {
   volume = Math.min(1, Math.max(0, next));
-  if (bus) bus.gain.setTargetAtTime(volume, bus.context.currentTime, 0.03);
-  if (audio_element) audio_element.volume = volume;
+  if (bus) bus.gain.setTargetAtTime(effective_volume(), bus.context.currentTime, 0.03);
+  if (audio_element) audio_element.volume = effective_volume();
 }
 
 export function music_is_playing(): boolean {

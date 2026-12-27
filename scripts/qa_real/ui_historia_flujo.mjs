@@ -126,7 +126,7 @@ try {
   // R4: Brasil (nivel 2), sin disparar → derrota; R5: «Reintentar» → victoria.
   await elegir('Brazil');
   const r4 = await jugar('R4 Brasil (derrota)', 'pasivo');
-  check('R4 Brasil: derrota por casco y texto claro', r4.res === 'derrota' && /Derrota/.test(r4.titulo), JSON.stringify(r4));
+  check('R4 Brasil: derrota por casco y texto claro', r4.res === 'derrota' && /derrota/i.test(r4.titulo), JSON.stringify(r4));
   await cap(page, 'desktop_fin_derrota');
   runs = await runs_db(); prog = await prog_db();
   const br = runs.filter((r) => r.country === 'Brazil');

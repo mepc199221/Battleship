@@ -26,14 +26,14 @@
 
 - [x] 4.1 Filtro `beforeSend` de Sentry que elimina el cuerpo de `/api/rooms/chat`, y sin registrar el texto en los registros. Aceptación: un error simulado no contiene el mensaje. Prueba: `tests/unit/chat_privacy.spec.ts` (online-backend-BS-dev). ✅ `scrub_chat_event` conectado al `beforeSend` en `api/_lib/sentry.ts`; la lógica ya estaba probada en `tests/unit/online_chat.spec.ts`; la conexión con Sentry real no se probó (sin DSN).
 
-## 5. Pruebas E2E con dos navegadores (online-e2e-BS-tester-qa)
+## 5. Pruebas E2E con dos navegadores (online-e2e-BS-QA)
 
-- [ ] 5.1 Anfitrión e invitado intercambian mensajes en tiempo real. Aceptación: cada uno ve el mensaje del otro en menos de 2 s. Prueba: `tests/e2e/online_chat.spec.ts` (online-e2e-BS-tester-qa).
-- [ ] 5.2 Límites: 281 caracteres, mensaje vacío, dos mensajes en menos de 1 s y 21 en un minuto. Aceptación: los códigos y avisos coinciden con la spec. Prueba: `tests/e2e/online_chat.spec.ts` (online-e2e-BS-tester-qa).
-- [ ] 5.3 Escapado: enviar `<img src=x onerror=...>` y comprobar que se ve como texto y no se ejecuta. Aceptación: ninguna alerta ni nodo `img` en el chat. Prueba: `tests/e2e/online_chat.spec.ts` (online-e2e-BS-tester-qa).
-- [ ] 5.4 Silenciar y reportar entre dos navegadores. Aceptación: el silenciado no se ve solo para quien silencia; el reporte se confirma. Prueba: `tests/e2e/online_chat.spec.ts` (online-e2e-BS-tester-qa).
-- [ ] 5.5 Reconexión: un jugador cierra y vuelve a abrir la sala. Aceptación: recupera el historial. Prueba: `tests/e2e/online_chat.spec.ts` (online-e2e-BS-tester-qa).
-- [ ] 5.6 Chat en móvil (viewport 390 px). Aceptación: sin desborde horizontal. Prueba: `tests/e2e/online_chat.spec.ts` (online-e2e-BS-tester-qa).
+- [ ] 5.1 Anfitrión e invitado intercambian mensajes en tiempo real. Aceptación: cada uno ve el mensaje del otro en menos de 2 s. Prueba: `tests/e2e/online_chat.spec.ts` (online-e2e-BS-QA).
+- [ ] 5.2 Límites: 281 caracteres, mensaje vacío, dos mensajes en menos de 1 s y 21 en un minuto. Aceptación: los códigos y avisos coinciden con la spec. Prueba: `tests/e2e/online_chat.spec.ts` (online-e2e-BS-QA).
+- [ ] 5.3 Escapado: enviar `<img src=x onerror=...>` y comprobar que se ve como texto y no se ejecuta. Aceptación: ninguna alerta ni nodo `img` en el chat. Prueba: `tests/e2e/online_chat.spec.ts` (online-e2e-BS-QA).
+- [ ] 5.4 Silenciar y reportar entre dos navegadores. Aceptación: el silenciado no se ve solo para quien silencia; el reporte se confirma. Prueba: `tests/e2e/online_chat.spec.ts` (online-e2e-BS-QA).
+- [ ] 5.5 Reconexión: un jugador cierra y vuelve a abrir la sala. Aceptación: recupera el historial. Prueba: `tests/e2e/online_chat.spec.ts` (online-e2e-BS-QA).
+- [ ] 5.6 Chat en móvil (viewport 390 px). Aceptación: sin desborde horizontal. Prueba: `tests/e2e/online_chat.spec.ts` (online-e2e-BS-QA).
 
 ## 6. Seguridad y cierre (online-qa-seguridad)
 

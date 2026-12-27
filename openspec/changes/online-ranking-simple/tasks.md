@@ -23,11 +23,11 @@
 - [x] 4.3 Accesos desde el menú principal y el final de la partida a ranking e historial. Aceptación: navegación de ida y vuelta sin perder la sesión. Prueba: E2E 5.2 (online-frontend-BS-dev). _Nota: menú (`online-menu-ranking`) y botón «Ver ranking» (`room-view-ranking`) del fin de partida online, verificados en `tests/e2e/online_integracion.spec.ts`._
 - [x] 4.4 Diseño móvil de ambas pantallas (390 px sin desborde). Aceptación: sin scroll horizontal. Prueba: E2E 5.3 (online-frontend-BS-dev). _Nota: verificado con API simulada en `tests/e2e/online_amigos.spec.ts`; las E2E 5.x con dos navegadores siguen pendientes._
 
-## 5. Pruebas E2E con dos navegadores (online-e2e-BS-tester-qa)
+## 5. Pruebas E2E con dos navegadores (online-e2e-BS-QA)
 
-- [ ] 5.1 Dos amigos juegan una partida completa y ambos ven el ranking actualizado con 1 victoria y 1 derrota. Aceptación: cifras exactas y orden correcto. Prueba: `tests/e2e/online_ranking.spec.ts` (online-e2e-BS-tester-qa).
-- [ ] 5.2 Historial: tras la partida aparece en ambos; exportar genera la nota con la flota del rival solo al terminar. Aceptación: contenido según la spec. Prueba: `tests/e2e/online_ranking.spec.ts` (online-e2e-BS-tester-qa).
-- [ ] 5.3 Abandono: un jugador abandona y el otro gana; bloqueo: el bloqueado desaparece del ranking; viewport 390 px. Aceptación: resultados y vistas correctos. Prueba: `tests/e2e/online_ranking.spec.ts` (online-e2e-BS-tester-qa).
+- [ ] 5.1 Dos amigos juegan una partida completa y ambos ven el ranking actualizado con 1 victoria y 1 derrota. Aceptación: cifras exactas y orden correcto. Prueba: `tests/e2e/online_ranking.spec.ts` (online-e2e-BS-QA).
+- [ ] 5.2 Historial: tras la partida aparece en ambos; exportar genera la nota con la flota del rival solo al terminar. Aceptación: contenido según la spec. Prueba: `tests/e2e/online_ranking.spec.ts` (online-e2e-BS-QA).
+- [ ] 5.3 Abandono: un jugador abandona y el otro gana; bloqueo: el bloqueado desaparece del ranking; viewport 390 px. Aceptación: resultados y vistas correctos. Prueba: `tests/e2e/online_ranking.spec.ts` (online-e2e-BS-QA).
 
 ## 6. Seguridad y cierre (online-qa-seguridad)
 

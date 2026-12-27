@@ -16,5 +16,5 @@
 
 ## 4. QA y seguridad
 
-- [ ] 4.1 Pruebas de que el Gmail no llega a `profiles`, a la vista pública, a Sentry ni a los registros (agente: online-seguridad-BS-tester-qa). Criterio: solo vive en la identidad de Supabase. Verificación: pruebas SQL y unitarias.
-- [ ] 4.2 Prueba de extremo a extremo: vincular, salir, entrar con Google, establecer nueva clave, entrar con usuario y clave nueva y desvincular en QA (agente: online-e2e-BS-tester-qa). Criterio: mismo usuario interno en todo el flujo, sin cuentas duplicadas. Verificación: ejecución documentada con evidencia.
+- [ ] 4.1 Pruebas de que el Gmail no llega a `profiles`, a la vista pública, a Sentry ni a los registros (agente: online-seguridad-BS-QA). Criterio: solo vive en la identidad de Supabase. Verificación: pruebas SQL y unitarias.
+- [ ] 4.2 Prueba de extremo a extremo: vincular, salir, entrar con Google, establecer nueva clave, entrar con usuario y clave nueva y desvincular en QA (agente: online-e2e-BS-QA). Criterio: mismo usuario interno en todo el flujo, sin cuentas duplicadas. Verificación: ejecución documentada con evidencia.

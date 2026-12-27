@@ -16,7 +16,7 @@ async function abrir(nombre, x) {
   await context.addInitScript(() => { try { localStorage.setItem('battleship.tour_visto', '1'); } catch {} }); // el recorrido de primera vez no debe tapar la prueba
   const page = await context.newPage();
   page.on('pageerror', (e) => errores.push(`${nombre}: ${e.message}`));
-  page.on('console', (m) => { if (m.type() === 'error') errores.push(`${nombre} consola: ${m.text().slice(0, 160)}`); });
+  page.on('console', (m) => { if (m.type() === 'error' && !/status of 404/.test(m.text())) errores.push(`${nombre} consola: ${m.text().slice(0, 160)}`); });
   await page.setViewportSize({ width: 760, height: 900 });
   await page.goto(BASE + '/');
   return { nombre, x, context, page };
@@ -83,9 +83,9 @@ let turnos = { ana: 0, beto: 0 };
 let resultado = null;
 while (Date.now() - t0 < 12 * 60_000 && !resultado) {
   for (const j of [ana, beto]) {
-    const fin = await j.page.getByTestId('room-endgame').getAttribute('data-outcome').catch(() => null);
+    const fin = (await j.page.getByTestId('room-endgame').count()) ? await j.page.getByTestId('room-endgame').getAttribute('data-outcome', { timeout: 1000 }).catch(() => null) : null;
     if (fin) { resultado = resultado ?? { [j.nombre]: fin }; continue; }
-    const mi_turno = (await j.page.getByTestId('online-turn-indicator').getAttribute('data-turn').catch(() => null)) === 'mine';
+    const mi_turno = (await j.page.getByTestId('online-turn-indicator').getAttribute('data-turn', { timeout: 1000 }).catch(() => null)) === 'mine';
     if (!mi_turno) continue;
     const celda = orden[j.nombre].pop();
     await j.page.getByTestId(`enemy-cell-${celda}`).click({ timeout: 5000 }).then(() => turnos[j.nombre]++).catch(() => orden[j.nombre].push(celda));

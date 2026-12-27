@@ -40,3 +40,9 @@ supabase/.branches/
 # Árboles de trabajo temporales de los agentes
 .claude/worktrees/
 scripts/qa_real/.estado.json
+
+# Resultados generados por las pruebas reales (no se versionan)
+scripts/qa_real/.resultado_*.json
+scripts/qa_real/.salas_*.json
+scripts/qa_real/.informe_*.json
+scripts/qa_real/capturas/

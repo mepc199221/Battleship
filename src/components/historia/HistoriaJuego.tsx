@@ -63,6 +63,7 @@ function instantanea(sim: Simulacion): instantanea_hud {
 
 export default function HistoriaJuego({ pais, semilla, nivel, velocidad = 1, on_fin }: props) {
   const contenedor = useRef<HTMLDivElement>(null);
+  const controles = useRef<HTMLDivElement>(null);
   const [sim_inicial] = useState(() => new Simulacion(semilla, nivel));
   const sim_ref = useRef<Simulacion>(sim_inicial);
   const vista_ref = useRef<vista_historia | null>(null);
@@ -110,7 +111,10 @@ export default function HistoriaJuego({ pais, semilla, nivel, velocidad = 1, on_
     }
     vista_ref.current = vista;
     let calidad_actual: 'alta' | 'reducida' = opciones.reducido ? 'reducida' : 'alta';
+    // La escena y sus controles entran en pantalla al zarpar (móvil: sin tener que buscarlos) y el teclado queda en la escena.
     el.scrollIntoView?.({ block: 'nearest' });
+    controles.current?.scrollIntoView?.({ block: 'nearest' });
+    el.focus({ preventScroll: true });
 
     let marco = 0;
     let ultimo = performance.now();
@@ -192,6 +196,8 @@ export default function HistoriaJuego({ pais, semilla, nivel, velocidad = 1, on_
       if (e.repeat && e.code === 'Space') return;
       const k = e.key.toLowerCase();
       if (e.code === 'Space') {
+        // Con el foco en un botón, enlace o campo, Espacio es suyo (activarlo), no un disparo.
+        if ((e.target as HTMLElement | null)?.closest?.('button, a[href], input, select, textarea, summary, [role="button"]')) return;
         e.preventDefault();
         disparar(puntero.current.x, puntero.current.y);
       } else if (k === 'arrowleft' || k === 'a') mover(-1);
@@ -242,7 +248,7 @@ export default function HistoriaJuego({ pais, semilla, nivel, velocidad = 1, on_
           Su navegador no tiene WebGL: se usa una vista 2D simplificada.
         </p>
       )}
-      <div className="flex items-center justify-between gap-2">
+      <div ref={controles} className="flex items-center justify-between gap-2">
         <button type="button" data-testid="historia-izq" aria-label="Carril a la izquierda" className="btn min-h-11 flex-1 px-4" onClick={() => mover(-1)}>
           ◀ Izquierda
         </button>

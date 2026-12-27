@@ -442,9 +442,10 @@ export default function App() {
     );
   }
 
+  const en_historia = screen === 'map' && mode === 'historia';
   return (
-    <div className="mx-auto flex min-h-screen max-w-7xl flex-col gap-4 p-4">
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-radar-600 pb-3">
+    <div className={`mx-auto flex min-h-screen max-w-7xl flex-col p-4 ${en_historia ? 'gap-2 sm:gap-3' : 'gap-4'}`}>
+      <header className={`flex flex-wrap items-center justify-between gap-2 border-b border-radar-600 ${en_historia ? 'pb-1' : 'pb-3'}`}>
         <div>
           <h1 className="text-xl font-bold uppercase tracking-[0.3em] text-radar-400">
             <button
@@ -460,12 +461,19 @@ export default function App() {
               Batalla Naval · Centro de mando
             </button>
           </h1>
-          <p className="text-xs text-radar-400/70">General, la flota espera sus órdenes.</p>
+          {!en_historia && <p className="text-xs text-radar-400/70">General, la flota espera sus órdenes.</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs uppercase tracking-wider sm:gap-3">
-          <span data-testid="phase-indicator" data-screen={screen} className="rounded border border-radar-600 px-2 py-1">
-            Fase: {screen === 'map' && mode === 'versus' ? 'Versus' : screen === 'map' ? '1 · Objetivo' : screen === 'placement' ? '2 · Despliegue' : '3 · Combate'}
-          </span>
+          {en_historia ? (
+            // Modo historia: sin panel de voz; el silencio global sigue al alcance en la cabecera.
+            <button type="button" data-testid="sound-toggle" aria-pressed={sound_enabled} className="btn px-2 py-1 text-xs" onClick={toggle_sound}>
+              Sonido: {sound_enabled ? 'ON' : 'OFF'}
+            </button>
+          ) : (
+            <span data-testid="phase-indicator" data-screen={screen} className="rounded border border-radar-600 px-2 py-1">
+              Fase: {screen === 'map' && mode === 'versus' ? 'Versus' : screen === 'map' ? '1 · Objetivo' : screen === 'placement' ? '2 · Despliegue' : '3 · Combate'}
+            </span>
+          )}
           <button type="button" data-testid="home-button" className="btn px-2 py-1 text-xs" onClick={() => {
               set_tour_open(false);
               set_show_home(true);
@@ -473,15 +481,16 @@ export default function App() {
           >
             Inicio
           </button>
-          <button type="button" data-testid="tour-open-button" className="btn px-2 py-1 text-xs" onClick={start_tour}>
+          <button type="button" data-testid="tour-open-button" className={`btn px-2 py-1 text-xs ${en_historia ? 'hidden sm:inline-block' : ''}`} onClick={start_tour}>
             Cómo se juega
           </button>
-          <button type="button" data-testid="bitacora-button" className="btn px-2 py-1 text-xs" onClick={() => set_bitacora_abierta(true)}>
+          <button type="button" data-testid="bitacora-button" className={`btn px-2 py-1 text-xs ${en_historia ? 'hidden sm:inline-block' : ''}`} onClick={() => set_bitacora_abierta(true)}>
             Bitácora{memoria_activa && memoria ? ` (${memoria.aprendizaje.partidas_totales})` : ''}
           </button>
         </div>
       </header>
 
+      {!en_historia && (
       <VoiceControls
         help_context={screen === 'battle' ? 'battle' : screen === 'map' ? 'map' : null}
         voice={voice}
@@ -497,6 +506,7 @@ export default function App() {
           set_pending(null);
         }}
       />
+      )}
 
       {pending && (
         <PendingOrder

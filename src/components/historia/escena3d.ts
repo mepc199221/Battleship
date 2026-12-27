@@ -101,9 +101,26 @@ export class Escena3D implements vista_historia {
     this.barco = this.modelo_normalizado(() => {
       const m = build_ship_model('battleship');
       m.rotation.y = -Math.PI / 2;
+      // Contraste: el casco gris oscuro se perdía sobre el agua oscura. Más claro y con un brillo azulado propio.
+      m.traverse((o) => {
+        if (o instanceof THREE.Mesh) {
+          const mt = o.material as THREE.MeshStandardMaterial;
+          mt.color.lerp(new THREE.Color(0xe2eaf3), 0.55);
+          mt.emissive.set(0x2b5c8f);
+        }
+      });
       return m;
     });
     this.scene.add(this.barco);
+    // Halo claro alrededor del barco propio (se recoloca con él): lo separa del agua oscura.
+    const geo_halo = new THREE.RingGeometry(0.5, 0.68, 32);
+    const mat_halo = new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide });
+    const halo = new THREE.Mesh(geo_halo, mat_halo);
+    halo.rotation.x = -Math.PI / 2;
+    halo.position.y = 0.03;
+    halo.scale.set(1, 2.1, 1);
+    this.barco.add(halo);
+    this.compartidos.push(geo_halo, mat_halo);
 
     // Partículas (grupo fijo reutilizado) y estela del cañonazo.
     const geo_p = new THREE.SphereGeometry(0.5, 6, 4);

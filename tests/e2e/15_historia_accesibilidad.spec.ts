@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 /**
  * QA funcional del modo historia (tareas 5.2 y 5.3 de openspec/changes/modo-historia).
  * La API de historia se simula con `page.route` (nunca se toca un servidor real); la sesión es una sesión falsa en
- * localStorage. Los defectos conocidos se anotan con `test.fail` (si se corrigen, la prueba avisará para quitarlo).
+ * localStorage. Los defectos ya corregidos (6.9-6.11) son pruebas normales.
  */
 
 const SESION = { access_token: 'tok_qa_falso', refresh_token: 'ref_qa_falso', usuario: 'qa_mock' };
@@ -166,8 +166,7 @@ test.describe('modo historia · teclado y foco (5.2)', () => {
     await expect(page.getByTestId('screen-historia')).toBeVisible();
   });
 
-  test('DEFECTO: la tecla Espacio activa el botón enfocado (Reintentar/Pausa) en vez de disparar', async ({ page }) => {
-    test.fail(true, 'Defecto conocido: el manejador global de Espacio hace preventDefault y anula el clic del botón enfocado');
+  test('la tecla Espacio activa el botón enfocado (Reintentar/Pausa) en vez de disparar', async ({ page }) => {
     await preparar(page);
     await zarpar(page, 'Fiji', '&historia_rapida=1');
     await page.getByTestId('historia-pausa').focus();
@@ -175,15 +174,13 @@ test.describe('modo historia · teclado y foco (5.2)', () => {
     await expect(page.getByTestId('historia-pausa')).toHaveAttribute('aria-pressed', 'true');
   });
 
-  test('DEFECTO: al zarpar el foco pasa a la escena de juego', async ({ page }) => {
-    test.fail(true, 'Defecto conocido: tras «Zarpar» el botón desaparece y el foco queda en <body>');
+  test('al zarpar el foco pasa a la escena de juego', async ({ page }) => {
     await preparar(page);
     await zarpar(page, 'Fiji', '&historia_rapida=1');
     expect(await activo(page)).toBe('historia-escena');
   });
 
-  test('DEFECTO: el diálogo final (aria-modal) atrapa el foco', async ({ page }) => {
-    test.fail(true, 'Defecto conocido: Tab desde «Volver al mapa» sale del diálogo');
+  test('el diálogo final (aria-modal) atrapa el foco', async ({ page }) => {
     await preparar(page);
     await zarpar(page, 'Fiji', '&historia_rapida=1');
     await terminar_ruta(page);
@@ -301,7 +298,7 @@ test.describe('modo historia · sesión caducada y fallos del servidor (5.3)', (
     const v = await preparar(page, { con_sesion: true, api: { inicio: { status: 401, cuerpo: ERR_401 } }, ignorar: recurso });
     await zarpar(page, 'Fiji', '&historia_rapida=1');
     await expect(page.getByTestId('historia-aviso')).toBeVisible();
-    await expect(page.getByTestId('historia-aviso')).toContainText(/sin guardar/i);
+    await expect(page.getByTestId('historia-aviso')).toHaveText('Inicia sesión de nuevo para guardar tu progreso');
     expect(await page.locator('[data-testid="historia-escena"] canvas').count()).toBeGreaterThanOrEqual(1);
     await terminar_ruta(page);
     await expect(page.getByTestId('historia-fin-guardado')).toContainText(/sin guardar/i);
@@ -311,7 +308,6 @@ test.describe('modo historia · sesión caducada y fallos del servidor (5.3)', (
   });
 
   test('401 en inicio: el aviso pide iniciar sesión de nuevo (tarea 6.4)', async ({ page }) => {
-    test.fail(true, 'Pendiente (tarea 6.4): hoy el aviso es el genérico «No se pudo conectar con el servidor»');
     await preparar(page, { con_sesion: true, api: { inicio: { status: 401, cuerpo: ERR_401 } }, ignorar: recurso });
     await zarpar(page);
     await expect(page.getByTestId('historia-aviso')).toContainText(/inicia sesi[oó]n de nuevo/i);
@@ -327,7 +323,7 @@ test.describe('modo historia · sesión caducada y fallos del servidor (5.3)', (
       const v = await preparar(page, { con_sesion: true, api: { fin: { status, cuerpo } }, ignorar: recurso });
       await zarpar(page, 'Fiji', '&historia_rapida=1');
       await terminar_ruta(page);
-      await expect(page.getByTestId('historia-fin-guardado')).toContainText(/no se pudo guardar/i);
+      await expect(page.getByTestId('historia-fin-guardado')).toContainText(/no se guard/i);
       await expect(page.getByTestId('historia-fin-titulo')).toBeFocused();
       await expect(page.getByTestId('historia-fin-estrellas')).toBeVisible();
       await expect(page.getByTestId('historia-fin-puntos')).toBeVisible();
@@ -346,7 +342,7 @@ test.describe('modo historia · sesión caducada y fallos del servidor (5.3)', (
     await page.route('**/api/historia/fin', (r) => r.abort('failed'));
     await zarpar(page, 'Fiji', '&historia_rapida=1');
     await terminar_ruta(page);
-    await expect(page.getByTestId('historia-fin-guardado')).toContainText(/no se pudo guardar/i);
+    await expect(page.getByTestId('historia-fin-guardado')).toContainText(/no se guard/i);
     await page.getByTestId('historia-volver').click();
     await expect(page.getByTestId('screen-historia')).toBeVisible();
     expect(v.errores).toEqual([]);

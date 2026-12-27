@@ -1,8 +1,15 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { almacen_historia, fila_progreso } from './servicio.js';
-import { ConflictoRunEnCurso } from './tipos.js';
+import { ConflictoRunEnCurso, UsuarioInexistente } from './tipos.js';
 
 /** Almacén real: Supabase con la service role (única que puede escribir; las tablas tienen RLS de solo lectura). */
+/** El código SQLSTATE puede venir en `code` o, según la versión/ruta de PostgREST, solo en `message`/`details`. */
+export function es_error_pg(error: { code?: string; message?: string; details?: string } | null | undefined, codigo: string, patron: RegExp): boolean {
+  if (!error) return false;
+  if (error.code === codigo) return true;
+  return patron.test(`${error.message ?? ''} ${error.details ?? ''}`) || (error.message ?? '').includes(codigo) || (error.details ?? '').includes(codigo);
+}
+
 export function crear_almacen_historia(admin: () => SupabaseClient): almacen_historia {
   const fallo = (op: string): never => {
     throw new Error(`historia ${op} falló`);
@@ -35,7 +42,9 @@ export function crear_almacen_historia(admin: () => SupabaseClient): almacen_his
         .select('id')
         .single();
       // 23505: índice único `story_runs_en_curso_uidx` (peticiones concurrentes del mismo usuario).
-      if (error?.code === '23505') throw new ConflictoRunEnCurso();
+      if (es_error_pg(error, '23505', /duplicate key|story_runs_en_curso_uidx/i)) throw new ConflictoRunEnCurso();
+      // 23503: clave foránea a auth.users (token válido de un usuario ya borrado).
+      if (es_error_pg(error, '23503', /foreign key|story_runs_user_id_fkey/i)) throw new UsuarioInexistente();
       if (error || !data) fallo('crear');
       return (data as { id: string }).id;
     },

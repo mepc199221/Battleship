@@ -4,7 +4,8 @@ import type { peticion_api, respuesta_api } from '../../api/_lib/handler';
 import {
   crear_handlers_historia, limite_inicios_hora, type almacen_historia, type cierre_run, type fila_progreso, type run_guardada,
 } from '../../api/_lib/historia/servicio';
-import { ConflictoRunEnCurso, duracion_max_abierta_ms, duracion_ruta_ms, type EntradaRuta, type ResultadoRuta } from '../../api/_lib/historia/tipos';
+import { es_error_pg } from '../../api/_lib/historia/almacen_supabase';
+import { ConflictoRunEnCurso, UsuarioInexistente, duracion_max_abierta_ms, duracion_ruta_ms, type EntradaRuta, type ResultadoRuta } from '../../api/_lib/historia/tipos';
 import { comprobar_trampas } from '../../api/_lib/historia/validar';
 import { country_catalog } from '../../src/data/country_catalog';
 
@@ -296,5 +297,36 @@ test.describe('historia · servidor', () => {
     m.avanzar(60 * 60 * 1000 - 1);
     await llamar(m.h.inicio, 'POST', yo, { country: 'Fiji' });
     expect(m.runs.get(vieja)!.status).toBe('invalida');
+  });
+
+  test('JSON inválido: el getter de req.body lanza y la respuesta es 400 invalid_request en inicio y fin', async () => {
+    const m = montar();
+    for (const h of [m.h.inicio, m.h.fin]) {
+      const salida = { estado: 0, cuerpo: undefined as any };
+      const res: respuesta_api = { status(n) { salida.estado = n; return res; }, json(c) { salida.cuerpo = c; }, setHeader() {} };
+      const req = { method: 'POST', headers: { authorization: `Bearer ${token(yo)}` }, query: {} } as peticion_api;
+      Object.defineProperty(req, 'body', { get() { throw new SyntaxError('Invalid JSON'); } });
+      await h(req, res);
+      expect(salida.estado).toBe(400);
+      expect(salida.cuerpo.error.code).toBe('invalid_request');
+    }
+    expect(m.runs.size).toBe(0);
+  });
+
+  test('usuario borrado (23503): inicio da 401 sin filtrar detalles', async () => {
+    const m = montar();
+    const h = crear_handlers_historia({ ...m.deps_base, almacen: { ...m.almacen, async crear_run() { throw new UsuarioInexistente(); } } });
+    const r = await llamar(h.inicio, 'POST', yo, { country: 'Fiji' });
+    expect(r.estado).toBe(401);
+    expect(JSON.stringify(r.cuerpo)).not.toMatch(/auth\.users|fkey|23503|foreign/i);
+  });
+
+  test('detección de errores de Postgres robusta a code, message y details', async () => {
+    expect(es_error_pg({ code: '23505' }, '23505', /duplicate key/i)).toBe(true);
+    expect(es_error_pg({ message: 'duplicate key value violates unique constraint "story_runs_en_curso_uidx"' }, '23505', /duplicate key/i)).toBe(true);
+    expect(es_error_pg({ details: 'Key (user_id)=(x) already exists. 23505' }, '23505', /duplicate key/i)).toBe(true);
+    expect(es_error_pg({ code: '23503', message: 'x' }, '23505', /duplicate key/i)).toBe(false);
+    expect(es_error_pg(null, '23505', /duplicate key/i)).toBe(false);
+    expect(es_error_pg({ message: 'insert or update violates foreign key constraint "story_runs_user_id_fkey"' }, '23503', /foreign key/i)).toBe(true);
   });
 });

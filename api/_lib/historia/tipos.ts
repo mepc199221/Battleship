@@ -37,3 +37,11 @@ export class ConflictoRunEnCurso extends Error {
     this.name = 'ConflictoRunEnCurso';
   }
 }
+
+/** Lo lanza el almacén cuando el usuario del token ya no existe (clave foránea a auth.users, 23503). */
+export class UsuarioInexistente extends Error {
+  constructor() {
+    super('Usuario inexistente.');
+    this.name = 'UsuarioInexistente';
+  }
+}

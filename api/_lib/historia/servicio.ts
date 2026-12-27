@@ -4,7 +4,7 @@
  */
 import { ApiError } from '../errores.js';
 import { crear_handler } from '../handler.js';
-import { ConflictoRunEnCurso, duracion_ruta_ms, type simulador } from './tipos.js';
+import { ConflictoRunEnCurso, UsuarioInexistente, duracion_ruta_ms, type simulador } from './tipos.js';
 import { comprobar_trampas, imposible, leer_cuerpo_fin } from './validar.js';
 
 export const limite_inicios_hora = 30;
@@ -88,12 +88,14 @@ export function crear_handlers_historia(deps: dependencias_historia) {
         try {
           run_id = await deps.almacen.crear_run(nueva);
         } catch (e) {
+          if (e instanceof UsuarioInexistente) throw new ApiError('unauthenticated', 'Sesión no válida.');
           if (!(e instanceof ConflictoRunEnCurso)) throw e;
           // Otra petición del mismo usuario creó su partida entre medias: se cierra y se reintenta una sola vez.
           await deps.almacen.invalidar_en_curso(ctx.user_id);
           try {
             run_id = await deps.almacen.crear_run(nueva);
           } catch (e2) {
+            if (e2 instanceof UsuarioInexistente) throw new ApiError('unauthenticated', 'Sesión no válida.');
             if (e2 instanceof ConflictoRunEnCurso) throw new ApiError('run_in_progress', 'Ya hay una partida en curso.');
             throw e2;
           }

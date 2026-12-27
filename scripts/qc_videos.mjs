@@ -1,4 +1,4 @@
-// Control de calidad de los videos y voces de public/demo (inspirado en el `qc.py` de agent-video-toolkit, MIT).
+// Control de calidad de los videos de public/demo (inspirado en el `qc.py` de agent-video-toolkit, MIT).
 // Uso: node scripts/qc_videos.mjs   (necesita ffmpeg/ffprobe en el PATH o instalado con winget: Gyan.FFmpeg)
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -32,8 +32,8 @@ const silencios = (f, min = 2.5) => [...ffmpeg(['-i', f, '-af', `silencedetect=n
 const negros = (f) => [...ffmpeg(['-i', f, '-vf', 'blackdetect=d=0.5:pix_th=0.05', '-an', '-f', 'null', '-']).matchAll(/black_duration:([\d.]+)/g)].map((m) => Number(m[1]));
 
 const videos = [
-  { f: 'partida_base.mp4', w: 1280, h: 720, dur: [45, 60], mb: 8, lufs: [-24, -14], voz: false },
-  { f: 'partida_base.webm', w: 1280, h: 720, dur: [45, 60], mb: 8, lufs: [-24, -14], voz: false },
+  { f: 'partida.mp4', w: 1280, h: 720, dur: [45, 60], mb: 8, lufs: [-20, -14], voz: true },
+  { f: 'partida.webm', w: 1280, h: 720, dur: [45, 60], mb: 8, lufs: [-20, -14], voz: true },
   { f: 'reto_vertical.mp4', w: 1080, h: 1920, dur: [15, 20], mb: 4, lufs: [-16, -12], voz: true },
   { f: 'reto_vertical.webm', w: 1080, h: 1920, dur: [15, 20], mb: 4, lufs: [-16, -12], voz: true },
 ];
@@ -57,15 +57,5 @@ for (const v of videos) {
   ok(neg.length === 0, `sin fotogramas negros${neg.length ? ' (' + neg.join(', ') + ' s)' : ''}`);
 }
 
-console.log('\n# voces (public/demo/voces)');
-const lista = JSON.parse(fs.readFileSync(path.join(demo, 'voces', 'voces.json'), 'utf8'));
-const voces = lista.voces ?? lista;
-const durBase = Number(sonda(path.join(demo, 'partida_base.mp4')).format.duration);
-for (const v of voces) {
-  const f = path.join(demo, 'voces', v.archivo ?? `${v.id}.mp3`);
-  if (!fs.existsSync(f)) { ok(false, `${v.id}: falta el archivo`); continue; }
-  const d = Number(sonda(f).format.duration), { lufs, pico } = medir(f), kb = fs.statSync(f).size / 1024;
-  ok(Math.abs(d - durBase) <= 0.15 && lufs > -30 && pico <= -0.5 && kb <= 450, `${v.id}: ${d.toFixed(2)} s, ${lufs} LUFS, pico ${pico}, ${kb.toFixed(0)} KB`);
-}
 console.log(`\n=== QC: ${fallos.length} fallos, ${avisos.length} avisos ===`);
 process.exit(fallos.length ? 1 : 0);

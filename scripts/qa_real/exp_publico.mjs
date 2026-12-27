@@ -1,0 +1,23 @@
+// Como lo haría un visitante: SIN cabecera de bypass, contra el dominio público.
+import { chromium } from '@playwright/test';
+import { estado } from './juego.mjs';
+const BASE = process.env.QA_BASE_URL, est = estado();
+const b = await chromium.launch({ headless: true });
+const c = await b.newContext({ viewport: { width: 760, height: 900 } });
+await c.addInitScript(() => localStorage.setItem('battleship.tour_visto', '1'));
+const p = await c.newPage();
+const fallos = [];
+p.on('response', (r) => { if (r.url().includes('/api/') && r.status() >= 400 && r.status() !== 404) fallos.push(`${r.status()} ${r.url().replace(BASE, '')}`); });
+p.on('requestfailed', (r) => fallos.push('RED ' + r.url().slice(0, 100) + ' ' + r.failure()?.errorText));
+await p.goto(BASE + '/');
+await p.getByTestId('home-start-online').click();
+await p.getByTestId('auth-usuario').fill('qa_ana');
+await p.getByTestId('auth-clave').fill(est.usuarios.qa_ana.clave);
+await p.getByTestId('auth-submit').click();
+console.log('inicia sesión y ve el menú online:', await p.getByTestId('online-menu').waitFor({ timeout: 20000 }).then(() => true, () => false));
+await p.getByTestId('online-menu-friends').click();
+console.log('ve a sus amigos:', await p.getByTestId('friend-row').first().waitFor({ timeout: 15000 }).then(() => true, () => false));
+console.log('botón de invitar por WhatsApp:', await p.getByTestId('whatsapp-invite-link').count() === 1);
+await p.getByTestId('online-menu-friends').count();
+console.log('errores de red/API:', fallos.length ? fallos : 'ninguno');
+await b.close();

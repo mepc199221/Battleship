@@ -59,4 +59,14 @@ test.describe('verificar_turnstile (fetch simulado)', () => {
     if (previo === undefined) delete process.env.TURNSTILE_SECRET_KEY;
     else process.env.TURNSTILE_SECRET_KEY = previo;
   });
+  test('ANTIBOT_REGISTRO=off solo vale sin secreto: cualquier otro valor sigue cerrado y con secreto la verificación es obligatoria', async () => {
+    const previo = process.env.TURNSTILE_SECRET_KEY;
+    delete process.env.TURNSTILE_SECRET_KEY;
+    expect(await codigo(verificar_turnstile(undefined, { sin_antibot: 'off' }))).toBeNull();
+    expect(await codigo(verificar_turnstile(undefined, { sin_antibot: 'on' }))).toBe('config_error');
+    expect(await codigo(verificar_turnstile(undefined, { sin_antibot: '' }))).toBe('config_error');
+    // con secreto configurado la variable se ignora: sin token válido se rechaza
+    expect(await codigo(verificar_turnstile(undefined, { secreto: 's', sin_antibot: 'off', fetch: doble({ cuerpo: { success: true } }).f }))).toBe('antibot_invalido');
+    if (previo !== undefined) process.env.TURNSTILE_SECRET_KEY = previo;
+  });
 });

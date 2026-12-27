@@ -44,22 +44,22 @@
 
 ## 6. Pruebas E2E con dos navegadores
 
-- [ ] 6.1 (online-e2e-BS-tester-qa) Utilidades de prueba: dos contextos (anfitrión e invitado), sesiones de prueba contra el proyecto de QA y Sentry desactivado. Aceptación: un helper abre ambos contextos autenticados. Prueba: ejecución de una prueba de humo.
-- [ ] 6.2 (online-e2e-BS-tester-qa) Flujo feliz: crear, unirse, desplegar, listo, disparar hasta ganar y `game_over`. Aceptación: los escenarios de `rooms-lifecycle` y `match-play` pasan. Prueba: E2E.
-- [ ] 6.3 (online-e2e-BS-tester-qa) Casos negativos en la interfaz: sala llena, código inexistente, disparo repetido y fuera de turno. Aceptación: mensajes claros y sin cambios en la partida. Prueba: E2E.
-- [ ] 6.4 (online-e2e-BS-tester-qa) Revancha con uno y con ambos jugadores. Aceptación: escenarios de revancha. Prueba: E2E.
+- [ ] 6.1 (online-e2e-BS-QA) Utilidades de prueba: dos contextos (anfitrión e invitado), sesiones de prueba contra el proyecto de QA y Sentry desactivado. Aceptación: un helper abre ambos contextos autenticados. Prueba: ejecución de una prueba de humo.
+- [ ] 6.2 (online-e2e-BS-QA) Flujo feliz: crear, unirse, desplegar, listo, disparar hasta ganar y `game_over`. Aceptación: los escenarios de `rooms-lifecycle` y `match-play` pasan. Prueba: E2E.
+- [ ] 6.3 (online-e2e-BS-QA) Casos negativos en la interfaz: sala llena, código inexistente, disparo repetido y fuera de turno. Aceptación: mensajes claros y sin cambios en la partida. Prueba: E2E.
+- [ ] 6.4 (online-e2e-BS-QA) Revancha con uno y con ambos jugadores. Aceptación: escenarios de revancha. Prueba: E2E.
 
 ## 7. Reconexión y tiempos
 
-- [ ] 7.1 (online-e2e-BS-tester-qa) Recarga de página en despliegue y en batalla con recuperación del estado exacto. Aceptación: escenarios de reconexión. Prueba: E2E.
-- [ ] 7.2 (online-e2e-BS-tester-qa) Turno agotado con reloj controlado y rechazo de disparo vencido. Aceptación: escenarios de tiempo límite. Prueba: E2E con tiempo acelerado en QA.
-- [ ] 7.3 (online-e2e-BS-tester-qa) Desconexión corta (vuelve a tiempo), desconexión larga (abandono) y abandono voluntario. Aceptación: escenarios de abandono. Prueba: E2E con cortes de red simulados.
+- [ ] 7.1 (online-e2e-BS-QA) Recarga de página en despliegue y en batalla con recuperación del estado exacto. Aceptación: escenarios de reconexión. Prueba: E2E.
+- [ ] 7.2 (online-e2e-BS-QA) Turno agotado con reloj controlado y rechazo de disparo vencido. Aceptación: escenarios de tiempo límite. Prueba: E2E con tiempo acelerado en QA.
+- [ ] 7.3 (online-e2e-BS-QA) Desconexión corta (vuelve a tiempo), desconexión larga (abandono) y abandono voluntario. Aceptación: escenarios de abandono. Prueba: E2E con cortes de red simulados.
 
 ## 8. Pruebas de servidor
 
-- [x] 8.1 (online-e2e-BS-tester-qa) Prueba de carrera: dos disparos simultáneos del mismo jugador solo registran uno. Aceptación: un único `n` y un solo cambio de turno. Prueba: prueba de integración concurrente. ✅ prueba de carrera de dos disparos simultáneos (`npx playwright test tests/online/salas.spec.ts` (20 pruebas, PGlite + dobles)); sobre PGlite, no sobre Postgres de Supabase con conexiones concurrentes.
-- [x] 8.2 (online-e2e-BS-tester-qa) Prueba de idempotencia de `tick` y `expire_rooms()` repetidos. Aceptación: no se duplican pérdidas de turno ni resultados. Prueba: integración. ✅ `tick` repetido y `expire_rooms()` repetido sin cambios (`npx playwright test tests/online/salas.spec.ts` (20 pruebas, PGlite + dobles)).
-- [x] 8.3 (online-e2e-BS-tester-qa) Pruebas de `expire_rooms()` con sellos de tiempo manipulados (turno vencido, 2 min sin latido, 30 min inactiva). Aceptación: cada caso lleva a la transición esperada. Prueba: integración. ✅ `expire_rooms(p_now)` con turno vencido, 2 min sin latido y 30 min inactiva, comparado con `expire_match` (`npx playwright test tests/online/salas.spec.ts` (20 pruebas, PGlite + dobles)).
+- [x] 8.1 (online-e2e-BS-QA) Prueba de carrera: dos disparos simultáneos del mismo jugador solo registran uno. Aceptación: un único `n` y un solo cambio de turno. Prueba: prueba de integración concurrente. ✅ prueba de carrera de dos disparos simultáneos (`npx playwright test tests/online/salas.spec.ts` (20 pruebas, PGlite + dobles)); sobre PGlite, no sobre Postgres de Supabase con conexiones concurrentes.
+- [x] 8.2 (online-e2e-BS-QA) Prueba de idempotencia de `tick` y `expire_rooms()` repetidos. Aceptación: no se duplican pérdidas de turno ni resultados. Prueba: integración. ✅ `tick` repetido y `expire_rooms()` repetido sin cambios (`npx playwright test tests/online/salas.spec.ts` (20 pruebas, PGlite + dobles)).
+- [x] 8.3 (online-e2e-BS-QA) Pruebas de `expire_rooms()` con sellos de tiempo manipulados (turno vencido, 2 min sin latido, 30 min inactiva). Aceptación: cada caso lleva a la transición esperada. Prueba: integración. ✅ `expire_rooms(p_now)` con turno vencido, 2 min sin latido y 30 min inactiva, comparado con `expire_match` (`npx playwright test tests/online/salas.spec.ts` (20 pruebas, PGlite + dobles)).
 
 ## 9. Seguridad
 
@@ -69,5 +69,5 @@
 
 ## 10. Cierre
 
-- [ ] 10.1 (online-e2e-BS-tester-qa) Ejecutar la suite completa (255 pruebas existentes más las nuevas) y `npx tsc -b --noEmit`. Aceptación: todo en verde. Prueba: salida de `npx playwright test` y de `tsc`.
+- [ ] 10.1 (online-e2e-BS-QA) Ejecutar la suite completa (255 pruebas existentes más las nuevas) y `npx tsc -b --noEmit`. Aceptación: todo en verde. Prueba: salida de `npx playwright test` y de `tsc`.
 - [ ] 10.2 (online-backend-BS-dev) Documentar el cambio en la bóveda de Obsidian (arquitectura online y flujo de sala). Aceptación: notas enlazadas sin enlaces rotos. Prueba: revisor de enlaces de la bóveda.

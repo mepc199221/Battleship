@@ -16,12 +16,12 @@
 - [x] 3.3 Selector de país, conquistados en el mapa y entrada desde portada y menú. Aceptación: ver país y nivel. Prueba: `14_historia.spec.ts`.
 - [x] 3.4 Guardado con la sesión del navegador. Aceptación: ruta completada abierta en frío queda en `story_progress`. Prueba: `tests/unit/historia_api.spec.ts` y `scripts/qa_real/ui_historia.mjs`.
 
-## 4. QA de seguridad (online-seguridad-BS-tester-qa)
+## 4. QA de seguridad (online-seguridad-BS-QA)
 
 - [ ] 4.1 Auditoría del backend de historia: RLS, `service_role`, fuzzing de `fin` (tipos, NaN, números enormes, JSON profundo), fuga de la semilla, enumeración de partidas, límites de ritmo y de tamaño, y SQL de la función `historia_registrar_fin`. Aceptación: informe con hallazgos clasificados y prueba que reproduce cada uno. Prueba: `scripts/qa_real/fase_historia_seguridad.mjs`.
 - [ ] 4.2 Carrera en `inicio` (peticiones concurrentes) y cierre concurrente de la misma partida. Aceptación: ninguna respuesta 500 ni doble conquista. Prueba: script de concurrencia en QA.
 
-## 5. QA funcional (online-e2e-BS-tester-qa)
+## 5. QA funcional (online-e2e-BS-QA)
 
 - [ ] 5.1 Flujo completo con sesión real en QA con navegador: conquistar 2 países de niveles distintos, mejorar un récord, reintentar tras derrota y recargar viendo las conquistas. Aceptación: datos en `story_progress` coinciden con lo visto. Prueba: ampliación de `scripts/qa_real/ui_historia.mjs`.
 - [ ] 5.2 Regresión móvil 390 px y teclado: jugar solo con teclado (Espacio/flechas), foco, `prefers-reduced-motion` y sonido silenciado. Aceptación: sin desborde, sin errores de consola. Prueba: E2E nuevo.

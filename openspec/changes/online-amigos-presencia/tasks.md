@@ -20,7 +20,7 @@
 - [ ] 2.2 Políticas de autorización de Realtime para que solo los amigos aceptados reciban la presencia (agente: online-backend-BS-dev). Criterio: no amigos y bloqueados no reciben nada. Verificación: pruebas con tres clientes Realtime.
   - Parcial (sin marcar: falta prueba con Realtime real): políticas `presencia_leer_amigos`/`presencia_publicar_propia`; pruebas «presencia» en PGlite (no amigo, anon, bloqueado, pendiente y eliminado no reciben). Pendiente: tres clientes Realtime reales.
 - [x] 2.3 Servicio `presence.ts`: publicar `online`, `away` por inactividad/visibilidad y `in_game` desde la sala (agente: online-frontend-BS-dev). Criterio: transiciones y expiración dentro de 60 s. Verificación: prueba unitaria con temporizadores simulados. _Nota: verificado con dobles (API y presencia simuladas)._
-- [ ] 2.4 Garantizar que la carga contiene solo `user_id` y `status` (agente: online-seguridad-BS-tester-qa). Criterio: no hay otros campos. Verificación: prueba que inspecciona la carga publicada.
+- [ ] 2.4 Garantizar que la carga contiene solo `user_id` y `status` (agente: online-seguridad-BS-QA). Criterio: no hay otros campos. Verificación: prueba que inspecciona la carga publicada.
 - [x] 2.5 Degradación sin tiempo real: lista sin estados y juego intacto (agente: online-frontend-BS-dev). Criterio: sin errores visibles. Verificación: prueba E2E con Realtime bloqueado. _Nota: verificado con presencia simulada (`realtime=0`), no con Realtime real._
 
 ## 3. Cliente de amistades
@@ -33,8 +33,8 @@
 
 ## 4. QA y seguridad
 
-- [ ] 4.1 Prueba E2E con dos navegadores: A invita, B acepta y ambos se ven con estado en línea (agente: online-e2e-BS-tester-qa). Criterio: estado actualizado en menos de 5 s. Verificación: ejecución con evidencia.
-- [ ] 4.2 Prueba E2E de desconexión: B cierra la pestaña y A lo ve desconectado en 60 s (agente: online-e2e-BS-tester-qa). Criterio: se cumple el límite. Verificación: ejecución con evidencia.
-- [ ] 4.3 Pruebas de abuso: spam de solicitudes, solicitud a quien bloqueó, enumeración de códigos (agente: online-seguridad-BS-tester-qa). Criterio: límites y respuestas uniformes. Verificación: pruebas automáticas y reporte.
-- [ ] 4.4 Verificar que un tercero no puede leer amistades ni presencia ajenas por API ni Realtime (agente: online-seguridad-BS-tester-qa). Criterio: ningún acceso. Verificación: pruebas con identidades distintas.
-- [ ] 4.5 Confirmar que la suite de 255 pruebas sigue en verde y que el juego local no cambia (agente: online-e2e-BS-tester-qa). Criterio: todo en verde. Verificación: suite completa.
+- [ ] 4.1 Prueba E2E con dos navegadores: A invita, B acepta y ambos se ven con estado en línea (agente: online-e2e-BS-QA). Criterio: estado actualizado en menos de 5 s. Verificación: ejecución con evidencia.
+- [ ] 4.2 Prueba E2E de desconexión: B cierra la pestaña y A lo ve desconectado en 60 s (agente: online-e2e-BS-QA). Criterio: se cumple el límite. Verificación: ejecución con evidencia.
+- [ ] 4.3 Pruebas de abuso: spam de solicitudes, solicitud a quien bloqueó, enumeración de códigos (agente: online-seguridad-BS-QA). Criterio: límites y respuestas uniformes. Verificación: pruebas automáticas y reporte.
+- [ ] 4.4 Verificar que un tercero no puede leer amistades ni presencia ajenas por API ni Realtime (agente: online-seguridad-BS-QA). Criterio: ningún acceso. Verificación: pruebas con identidades distintas.
+- [ ] 4.5 Confirmar que la suite de 255 pruebas sigue en verde y que el juego local no cambia (agente: online-e2e-BS-QA). Criterio: todo en verde. Verificación: suite completa.

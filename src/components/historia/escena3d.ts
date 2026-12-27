@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { pantalla_barco, proyectar, type evento_sim, type Simulacion, type objeto_sim, type tipo_objeto } from '../../engine/historia';
 import { build_ship_model, dispose_object } from '../../services/ship_models';
-import type { opciones_vista, vista_historia } from './vista';
+import type { estadisticas_vista, fugas_vista, opciones_vista, vista_historia } from './vista';
 
 const fov = 50;
 const altura_camara = 4;
@@ -49,11 +49,15 @@ export class Escena3D implements vista_historia {
   private v = new THREE.Vector3();
   private plano = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private ray = new THREE.Ray();
+  private calidad_baja = false;
+  /** Partículas permitidas a la vez (se recorta en calidad reducida). */
+  private max_particulas = 64;
+  private espuma_activa = 14;
 
   constructor(private contenedor: HTMLElement, private opciones: opciones_vista) {
     // Lanza si no hay WebGL: el llamador usa la vista 2D.
     this.renderer = new THREE.WebGLRenderer({ antialias: !opciones.reducido, alpha: false, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    this.renderer.setPixelRatio(this.ratio_pixel());
     this.renderer.domElement.style.cssText = 'width:100%;height:100%;display:block;touch-action:none';
     contenedor.appendChild(this.renderer.domElement);
     this.scene.background = new THREE.Color(0x0b2438);
@@ -97,9 +101,26 @@ export class Escena3D implements vista_historia {
     this.barco = this.modelo_normalizado(() => {
       const m = build_ship_model('battleship');
       m.rotation.y = -Math.PI / 2;
+      // Contraste: el casco gris oscuro se perdía sobre el agua oscura. Más claro y con un brillo azulado propio.
+      m.traverse((o) => {
+        if (o instanceof THREE.Mesh) {
+          const mt = o.material as THREE.MeshStandardMaterial;
+          mt.color.lerp(new THREE.Color(0xe2eaf3), 0.55);
+          mt.emissive.set(0x2b5c8f);
+        }
+      });
       return m;
     });
     this.scene.add(this.barco);
+    // Halo claro alrededor del barco propio (se recoloca con él): lo separa del agua oscura.
+    const geo_halo = new THREE.RingGeometry(0.5, 0.68, 32);
+    const mat_halo = new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide });
+    const halo = new THREE.Mesh(geo_halo, mat_halo);
+    halo.rotation.x = -Math.PI / 2;
+    halo.position.y = 0.03;
+    halo.scale.set(1, 2.1, 1);
+    this.barco.add(halo);
+    this.compartidos.push(geo_halo, mat_halo);
 
     // Partículas (grupo fijo reutilizado) y estela del cañonazo.
     const geo_p = new THREE.SphereGeometry(0.5, 6, 4);
@@ -123,6 +144,48 @@ export class Escena3D implements vista_historia {
     this.observador = new ResizeObserver(() => this.redimensionar());
     this.observador.observe(contenedor);
     this.redimensionar();
+    if (opciones.reducido) this.calidad_reducida();
+  }
+
+  private ratio_pixel(): number {
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    // En calidad reducida se dibuja a 3/4 de resolución (el canvas sigue ocupando todo el contenedor).
+    return this.calidad_baja ? Math.min(dpr, 1) * 0.75 : dpr;
+  }
+
+  calidad_reducida(): void {
+    if (this.calidad_baja) return;
+    this.calidad_baja = true;
+    this.max_particulas = 24;
+    this.espuma_activa = 7;
+    this.espuma.forEach((m, i) => (m.visible = i < this.espuma_activa));
+    this.renderer.setPixelRatio(this.ratio_pixel());
+    this.redimensionar();
+  }
+
+  estadisticas(): estadisticas_vista {
+    const geos = new Set<THREE.BufferGeometry>();
+    const mats = new Set<THREE.Material>();
+    let objetos = 0;
+    this.scene.traverse((o) => {
+      objetos++;
+      if (o instanceof THREE.Mesh) {
+        geos.add(o.geometry);
+        for (const m of Array.isArray(o.material) ? o.material : [o.material]) mats.add(m);
+      }
+    });
+    const i = this.renderer.info;
+    return {
+      objetos,
+      geometrias_escena: geos.size,
+      materiales_escena: mats.size,
+      geometrias_gpu: i.memory.geometries,
+      texturas_gpu: i.memory.textures,
+      programas_gpu: i.programs?.length ?? 0,
+      llamadas: i.render.calls,
+      triangulos: i.render.triangles,
+      pixel_ratio: this.renderer.getPixelRatio(),
+    };
   }
 
   redimensionar(): void {
@@ -273,6 +336,7 @@ export class Escena3D implements vista_historia {
 
     // Espuma: cada línea recorre la pantalla de forma uniforme hacia el barco.
     this.espuma.forEach((m, i) => {
+      if (i >= this.espuma_activa) return;
       const f = (i / this.espuma.length + (reducido ? 0 : t * 0.05)) % 1;
       const y = 0.42 + 0.55 * f;
       this.en_mar(0.5, Math.min(y, 0.99), 0, m.position);
@@ -314,6 +378,7 @@ export class Escena3D implements vista_historia {
     for (const p of this.particulas) {
       if (hechas >= n) break;
       if (p.vida > 0) continue;
+      if (this.particulas.indexOf(p) >= this.max_particulas) break;
       p.mesh.position.copy(centro);
       p.v.set((Math.random() - 0.5) * fuerza * escala * 2, (0.4 + Math.random()) * fuerza * escala, (Math.random() - 0.5) * fuerza * escala);
       p.max = p.vida = vida * (0.6 + Math.random() * 0.6);
@@ -353,6 +418,23 @@ export class Escena3D implements vista_historia {
   }
 
   dispose(): void {
+    // Solo diagnóstico: apunta qué recursos había para comprobar después que todos se liberaron.
+    const diagnostico = import.meta.env.VITE_APP_ENV !== 'production';
+    const geos = new Set<THREE.BufferGeometry>(this.compartidos.filter((c): c is THREE.BufferGeometry => c instanceof THREE.BufferGeometry));
+    const mats = new Set<THREE.Material>(this.compartidos.filter((c): c is THREE.Material => c instanceof THREE.Material));
+    if (diagnostico)
+      this.scene.traverse((o) => {
+        if (o instanceof THREE.Mesh) {
+          geos.add(o.geometry);
+          for (const m of Array.isArray(o.material) ? o.material : [o.material]) mats.add(m);
+        }
+      });
+    const vivos = { g: new Set(geos), m: new Set(mats) };
+    if (diagnostico) {
+      geos.forEach((g) => g.addEventListener('dispose', () => vivos.g.delete(g)));
+      mats.forEach((m) => m.addEventListener('dispose', () => vivos.m.delete(m)));
+    }
+    const info = this.renderer.info;
     this.observador.disconnect();
     for (const e of this.entradas.values()) dispose_object(e.raiz);
     this.entradas.clear();
@@ -362,5 +444,16 @@ export class Escena3D implements vista_historia {
     this.renderer.dispose();
     this.renderer.forceContextLoss();
     this.renderer.domElement.remove();
+    if (diagnostico) {
+      const f: fugas_vista = {
+        geometrias_sin_liberar: vivos.g.size,
+        materiales_sin_liberar: vivos.m.size,
+        geometrias_gpu: info.memory.geometries,
+        texturas_gpu: info.memory.textures,
+        programas_gpu: info.programs?.length ?? 0,
+        objetos_escena: this.scene.children.length,
+      };
+      (window as unknown as { __historia_fugas__?: fugas_vista }).__historia_fugas__ = f;
+    }
   }
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ComposableMap, Geographies, Geography, ZoomableGroup } from 'react-simple-maps';
+import { ComposableMap, Geographies, Geography, Marker, ZoomableGroup } from 'react-simple-maps';
 import world_topology from 'world-atlas/countries-110m.json';
 import { country_test_id, find_country_by_name_en, level_labels, type country_info } from '../services/countries';
 
@@ -16,6 +16,27 @@ interface tooltip_state {
   country: country_info;
   x: number;
   y: number;
+}
+
+/** Centro del polígono más grande de un país (sin depender de d3-geo): sirve para colocar su marca de conquistado. */
+function punto_marca(geometry: { type: string; coordinates: unknown }): [number, number] | null {
+  const poligonos = (geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.type === 'MultiPolygon' ? geometry.coordinates : []) as number[][][][];
+  let mejor: [number, number] | null = null;
+  let area = -1;
+  for (const p of poligonos) {
+    const anillo = p[0];
+    if (!anillo?.length) continue;
+    const lons = anillo.map((c) => c[0]);
+    const lats = anillo.map((c) => c[1]);
+    const [x0, x1, y0, y1] = [Math.min(...lons), Math.max(...lons), Math.min(...lats), Math.max(...lats)];
+    if (x1 - x0 > 180) continue; // polígono cortado en el antimeridiano (Fiyi, Rusia): su caja abarcaría todo el mundo
+    const a = (x1 - x0) * (y1 - y0);
+    if (a > area) {
+      area = a;
+      mejor = [(x0 + x1) / 2, (y0 + y1) / 2];
+    }
+  }
+  return mejor;
 }
 
 const level_fill: Record<number, string> = { 1: '#134e2f', 2: '#14532d', 3: '#166534' };
@@ -35,6 +56,11 @@ export default function WorldMap({ selected_name, on_select, title = 'Mapa táct
     <div data-testid="world-map" className="panel relative overflow-hidden" onMouseLeave={() => set_tooltip(null)}>
       <div className="panel-title flex items-center justify-between">
         <span>{title}</span>
+        {conquered_names && (
+          <span data-testid="map-leyenda-conquistado" className="flex items-center gap-1 text-[0.7rem] normal-case tracking-normal text-amber-300">
+            <span aria-hidden className="inline-block h-2.5 w-2.5 rounded-full border border-amber-100 bg-amber-400" /> conquistado
+          </span>
+        )}
         <span className="flex gap-1">
           <button type="button" className="btn px-2 py-0" aria-label="Acercar mapa" data-testid="map-zoom-in" onClick={() => set_zoom((z) => Math.min(8, z * 1.5))}>
             +
@@ -96,6 +122,28 @@ export default function WorldMap({ selected_name, on_select, title = 'Mapa táct
                 })
             }
           </Geographies>
+          {/* Marca visible para los países conquistados (los pequeños, como Fiyi, no se distinguen solo por el color). */}
+          {conquered_names && (
+            <Geographies geography={world_topology}>
+              {({ geographies }) =>
+                geographies
+                  .filter((geo) => conquered_names.has(geo.properties.name))
+                  .map((geo) => {
+                    const punto = punto_marca(geo.geometry);
+                    if (!punto) return null;
+                    const r = 6 / zoom;
+                    return (
+                      <Marker key={`m-${geo.rsmKey}`} coordinates={punto} style={{ default: { pointerEvents: 'none' } }}>
+                        <g data-testid={`mapa-marca-${country_test_id(geo.properties.name)}`} pointerEvents="none">
+                          <circle r={r * 1.9} fill="#fbbf24" fillOpacity={0.3} stroke="#fde68a" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+                          <circle r={r} fill="#fbbf24" stroke="#fffbeb" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+                        </g>
+                      </Marker>
+                    );
+                  })
+              }
+            </Geographies>
+          )}
         </ZoomableGroup>
       </ComposableMap>
 

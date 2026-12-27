@@ -24,16 +24,20 @@
 ## 5. QA funcional (BS-QA-e2e-online)
 
 - [ ] 5.1 Flujo completo con sesión real en QA con navegador: conquistar 2 países de niveles distintos, mejorar un récord, reintentar tras derrota y recargar viendo las conquistas. Aceptación: datos en `story_progress` coinciden con lo visto. Prueba: ampliación de `scripts/qa_real/ui_historia.mjs`.
-- [ ] 5.2 Regresión móvil 390 px y teclado: jugar solo con teclado (Espacio/flechas), foco, `prefers-reduced-motion` y sonido silenciado. Aceptación: sin desborde, sin errores de consola. Prueba: E2E nuevo.
-- [ ] 5.3 Sesión caducada: con token vencido el modo sigue en local con aviso. Aceptación: aviso visible y sin errores. Prueba: E2E con `page.route` devolviendo 401.
+- [x] 5.2 Regresión móvil 390 px y teclado: jugar solo con teclado (Espacio/flechas), foco, `prefers-reduced-motion` y sonido silenciado. Aceptación: sin desborde, sin errores de consola. Prueba: E2E nuevo.
+- [x] 5.3 Sesión caducada: con token vencido el modo sigue en local con aviso. Aceptación: aviso visible y sin errores. Prueba: E2E con `page.route` devolviendo 401.
 
 ## 6. Pulido (BS-dev-backend-online / BS-dev-frontend-online)
 
 - [x] 6.1 Error limpio (409) en vez de 500 cuando `inicio` choca con el índice único. Aceptación: dos `inicio` simultáneos dan 200 y 409 o 200 y 200 sin 500. Prueba: 4.2.
 - [x] 6.2 Duración máxima de una partida abierta (cierre automático como `invalida`). Aceptación: una partida abierta más de 15 minutos se rechaza. Prueba: unitaria.
+- [x] 6.3 Medir FPS y memoria de la escena 3D (Chromium con WebGL) y ajustar partículas si baja de 30 FPS. Aceptación: ≥ 30 FPS medido en la ruta del nivel 3. Prueba: medición con `performance` en E2E.
+- [x] 6.4 Mensaje claro cuando el token caducó («Inicia sesión de nuevo para guardar») en lugar del aviso genérico de servidor. Aceptación: texto correcto en 401. Prueba: 5.3.
 - [x] 6.5 JSON inválido (truncado, `NaN`, `Infinity`, binario) con token válido da 400 `invalid_request` y no 500 (`crear_handler` lee el cuerpo en try/catch). Prueba: unitaria.
 - [x] 6.6 Token válido de un usuario borrado (FK 23503) da 401 sin detalles en `inicio`. Detección de 23505/23503 robusta (`code`, `message`, `details`). Prueba: unitaria.
 - [x] 6.7 Una derrota legítima ya no da 422: el tiempo real debe ser ≥ 80 % del tiempo SIMULADO (`duracion_ms` del motor), no de la ruta; la derrota queda `derrota` y no conquista. Prueba: unitaria (derrota a 10 s con 9 s reales ok; con 1 s inválida; victoria antes del 80 % inválida).
 - [x] 6.8 Victorias legítimas en Japón (nivel 3) daban 422 si el jefe caía después de ruta + 5 s (≈ 8 % de semillas con el piloto; el motor concede 25 s de prórroga). Margen de tiempos y de duración subido a la prórroga del motor. Prueba: unitaria.
-- [ ] 6.3 Medir FPS y memoria de la escena 3D (Chromium con WebGL) y ajustar partículas si baja de 30 FPS. Aceptación: ≥ 30 FPS medido en la ruta del nivel 3. Prueba: medición con `performance` en E2E.
-- [ ] 6.4 Mensaje claro cuando el token caducó («Inicia sesión de nuevo para guardar») en lugar del aviso genérico de servidor. Aceptación: texto correcto en 401. Prueba: 5.3.
+- [x] 6.9 La barra espaciadora activa el botón enfocado (Pausa, Reintentar...) y solo dispara cuando el foco no está en un botón, enlace o campo. Aceptación: Espacio sobre «Pausa» la activa. Prueba: `15_historia_accesibilidad.spec.ts` y `18_historia_pulido_visual.spec.ts`.
+- [x] 6.10 Al zarpar el foco pasa a la escena (con `aria-label`); el diálogo final atrapa el foco (Tab y Mayús+Tab dan la vuelta) y Esc vuelve al mapa dejando el foco en el selector. Prueba: `18_historia_pulido_visual.spec.ts`.
+- [x] 6.11 Mientras `fin` está en vuelo la pantalla final dice «Guardando el resultado…» (nunca «Resultado sin guardar.»); 401 en `inicio` usa el mensaje de 6.4. Prueba: `18_historia_pulido_visual.spec.ts` (registra todos los textos que toma el estado).
+- [x] 6.12 Pulido visual: sin panel de voz en el modo historia (el interruptor de sonido pasa a la cabecera) y cabecera compacta, para que HUD y escena entren en 1440x900 y 390x844; pantalla final con fondo opaco, scroll interno y botones siempre visibles; barco con contraste y halo; casco vacío legible; leyenda del timeline (oleada, jefe) y marcas más gruesas; derrota en rojo con estrellas vacías visibles; marca y leyenda de «conquistado» en el mapa. Prueba: `18_historia_pulido_visual.spec.ts`.

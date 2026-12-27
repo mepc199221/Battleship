@@ -1,11 +1,11 @@
-import { Simulacion } from './simulacion';
-import { duracion_ruta_s, prorroga_jefe_s, tiempo_paso_ms, type EntradaRuta, type ResultadoRuta } from './tipos';
+import { Simulacion } from './simulacion.js';
+import { duracion_ruta_s, prorroga_jefe_s, tiempo_paso_ms, type EntradaRuta, type ResultadoRuta } from './tipos.js';
 
-export type { EntradaRuta, ResultadoRuta } from './tipos';
-export { generar_ruta } from './rutas';
-export { Simulacion, proyectar, pantalla_barco } from './simulacion';
-export { calcular_puntos, calcular_estrellas, precision_de } from './puntuacion';
-export * from './tipos';
+export type { EntradaRuta, ResultadoRuta } from './tipos.js';
+export { generar_ruta } from './rutas.js';
+export { Simulacion, proyectar, pantalla_barco } from './simulacion.js';
+export { calcular_puntos, calcular_estrellas, precision_de } from './puntuacion.js';
+export * from './tipos.js';
 
 /**
  * Reejecuta una ruta completa de forma determinista. El servidor usa esta función para validar el resultado.

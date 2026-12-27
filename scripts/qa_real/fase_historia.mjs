@@ -12,7 +12,7 @@ const PAIS = 'Fiji'; // nivel 1 (60 s)
 const ids = [];
 async function usuario(nombre) {
   const clave = clave_aleatoria();
-  const u = `qa_hist_${nombre}_${Math.random().toString(36).slice(2, 6)}`;
+  const u = `qh_${nombre}_${Math.random().toString(36).slice(2, 5)}`;
   const c = await crear_usuario(u, clave);
   if (!c.id) throw new Error(`no se pudo crear ${nombre}: ${c.status}`);
   ids.push(c.id);

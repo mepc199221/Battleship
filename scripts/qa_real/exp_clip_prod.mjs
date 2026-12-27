@@ -1,0 +1,11 @@
+import { chromium } from '@playwright/test';
+const BASE = process.env.QA_BASE_URL;
+const b = await chromium.launch(); const p = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+const err = []; p.on('console', (m) => { if (/Content Security|Refused/i.test(m.text())) err.push(m.text().slice(0, 150)); });
+await p.goto(BASE + '/');
+console.log('Jugar online:', await p.getByTestId('home-start-online').count() === 1);
+console.log('selector de voces:', await p.getByTestId('home-demo-voice').count() || await p.locator('select').count());
+console.log('bloque «Reta a tus amigos» presente:', await p.getByText('Reta a tus amigos').count() >= 1);
+console.log('sin desborde a 390 px:', (await p.evaluate(() => document.documentElement.scrollWidth)) <= 391);
+console.log('violaciones de CSP:', err.length ? err : 'ninguna');
+await b.close();

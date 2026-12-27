@@ -1,4 +1,5 @@
-import { api, get_access_token } from '../http';
+import { load_stored_session } from '../auth/auth_service';
+import { api, get_access_token, set_access_token } from '../http';
 
 /**
  * Capa de servicio del modo historia (docs/historia/DISENO.md). El servidor elige la semilla y reejecuta la partida;
@@ -44,5 +45,15 @@ export const finalizar = (run_id: string, eventos: evento_disparo[], carriles: e
 
 export const progreso = () => api.get<{ paises: pais_progreso[] }>('/api/historia/progreso');
 
-/** ¿Hay sesión online con la que guardar? */
-export const hay_sesion = (): boolean => get_access_token() !== null;
+/**
+ * ¿Hay sesión online con la que guardar? Si el token aún no está en memoria (la web se abrió directamente en el
+ * modo historia) se reutiliza el de la sesión guardada en este navegador. Si ya caducó, el servidor responde 401
+ * y la ruta se juega en local sin guardar (aviso en pantalla).
+ */
+export const hay_sesion = (): boolean => {
+  if (get_access_token() === null) {
+    const guardada = load_stored_session();
+    if (guardada) set_access_token(guardada.access_token);
+  }
+  return get_access_token() !== null;
+};

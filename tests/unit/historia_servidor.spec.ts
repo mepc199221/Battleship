@@ -1,0 +1,243 @@
+import { expect, test } from '@playwright/test';
+import { createHmac } from 'node:crypto';
+import type { peticion_api, respuesta_api } from '../../api/_lib/handler';
+import {
+  crear_handlers_historia, limite_inicios_hora, type almacen_historia, type cierre_run, type fila_progreso, type run_guardada,
+} from '../../api/_lib/historia/servicio';
+import { duracion_ruta_ms, type EntradaRuta, type ResultadoRuta } from '../../api/_lib/historia/tipos';
+import { comprobar_trampas } from '../../api/_lib/historia/validar';
+import { country_catalog } from '../../src/data/country_catalog';
+
+const secreto = 'secreto-de-prueba-generado-en-el-test';
+const yo = '0b1f6c1e-6c9e-4f43-9a55-3f1b2f5d7a10';
+const otro = '1c2f7d2f-7d0f-4a54-8b66-4a2c3a6e8b21';
+const T0 = 1_800_000_000_000;
+
+function token(sub: string): string {
+  const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const c = b64({ alg: 'HS256', typ: 'JWT' });
+  const p = b64({ sub, role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 600 });
+  return `${c}.${p}.${createHmac('sha256', secreto).update(`${c}.${p}`).digest('base64url')}`;
+}
+
+async function llamar(h: (req: peticion_api, res: respuesta_api) => Promise<void>, metodo: string, sub: string | null, body?: unknown) {
+  const salida = { estado: 0, cuerpo: undefined as any };
+  const res: respuesta_api = {
+    status(n) { salida.estado = n; return res; },
+    json(c) { salida.cuerpo = c; },
+    setHeader() {},
+  };
+  await h({ method: metodo, headers: sub ? { authorization: `Bearer ${token(sub)}` } : {}, body, query: {} }, res);
+  return salida;
+}
+
+function montar(simulado: Partial<ResultadoRuta> | (() => ResultadoRuta) = {}) {
+  const runs = new Map<string, run_guardada & { cierre?: cierre_run }>();
+  const progreso = new Map<string, fila_progreso>();
+  let reloj = T0;
+  let n = 0;
+  const entradas: EntradaRuta[] = [];
+  const almacen: almacen_historia = {
+    async invalidar_en_curso(u) { for (const r of runs.values()) if (r.user_id === u && r.status === 'en_curso') r.status = 'invalida'; },
+    async inicios_desde(u, desde) {
+      const t = [...runs.values()].filter((r) => r.user_id === u && r.started_at >= desde).map((r) => r.started_at).sort();
+      return { total: t.length, mas_antiguo: t[0] ?? null };
+    },
+    async crear_run(r) { const id = `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`; runs.set(id, { id, status: 'en_curso', ...r }); return id; },
+    async obtener_run(id) { const r = runs.get(id); return r ? { ...r } : null; },
+    async registrar_fin(c) {
+      const r = runs.get(c.run_id);
+      if (!r || r.user_id !== c.user_id || r.status !== 'en_curso') return null;
+      r.status = c.status; r.cierre = c;
+      if (c.status !== 'completada') return { progreso: null };
+      const p = progreso.get(`${c.user_id}|${r.country}`);
+      const nuevo = { country: r.country, conquered_at: p?.conquered_at ?? 'ahora', best_score: Math.max(p?.best_score ?? 0, c.score), best_time_ms: Math.min(p?.best_time_ms ?? Infinity, c.duration_ms), stars: Math.max(p?.stars ?? 0, c.stars) };
+      progreso.set(`${c.user_id}|${r.country}`, nuevo);
+      return { progreso: nuevo };
+    },
+    async progreso(u) { return [...progreso].filter(([k]) => k.startsWith(u)).map(([, v]) => v); },
+  };
+  const base: ResultadoRuta = { completada: true, derrota: false, puntos: 900, casco: 4, disparos: 100, aciertos: 80, duracion_ms: 60_000, estrellas: 2 };
+  const h = crear_handlers_historia({
+    almacen,
+    simular: (e) => { entradas.push(e); return typeof simulado === 'function' ? simulado() : { ...base, ...simulado }; },
+    nivel_de_pais: (c) => country_catalog.find((x) => x.name_en === c)?.level,
+    semilla: () => 4242,
+    ahora: () => reloj,
+  });
+  return { h, runs, progreso, entradas, avanzar: (ms: number) => { reloj += ms; } };
+}
+
+const eventos = (n: number, paso = 400) => Array.from({ length: n }, (_, i) => ({ t: 1000 + i * paso, x: 0.1, y: -0.2 }));
+
+test.describe('historia · servidor', () => {
+  test.beforeEach(() => { process.env.SUPABASE_JWT_SECRET = secreto; delete process.env.SENTRY_DSN; });
+
+  test('inicio exige sesión, valida el país y devuelve semilla y nivel del catálogo', async () => {
+    const m = montar();
+    expect((await llamar(m.h.inicio, 'POST', null, { country: 'Fiji' })).estado).toBe(401);
+    expect((await llamar(m.h.inicio, 'GET', yo)).estado).toBe(405);
+    for (const country of ['Atlantida', '', 5, undefined, 'x'.repeat(200)]) expect((await llamar(m.h.inicio, 'POST', yo, { country })).estado).toBe(400);
+    const nivel3 = country_catalog.find((c) => c.level === 3)!;
+    const r = await llamar(m.h.inicio, 'POST', yo, { country: nivel3.name_en });
+    expect(r.estado).toBe(200);
+    expect(r.cuerpo).toMatchObject({ seed: 4242, level: 3 });
+    expect(r.cuerpo.started_at).toBe(new Date(T0).toISOString());
+  });
+
+  test('inicio invalida la partida en curso anterior y limita a 30 por hora', async () => {
+    const m = montar();
+    const a = (await llamar(m.h.inicio, 'POST', yo, { country: 'Fiji' })).cuerpo.run_id;
+    await llamar(m.h.inicio, 'POST', yo, { country: 'Fiji' });
+    expect(m.runs.get(a)!.status).toBe('invalida');
+    for (let i = 2; i < limite_inicios_hora; i++) expect((await llamar(m.h.inicio, 'POST', yo, { country: 'Fiji' })).estado).toBe(200);
+    const r = await llamar(m.h.inicio, 'POST', yo, { country: 'Fiji' });
+    expect(r.estado).toBe(429);
+    expect(r.cuerpo.error.code).toBe('rate_limited');
+    expect(r.cuerpo.error.retry_after_s).toBeGreaterThan(0);
+    expect((await llamar(m.h.inicio, 'POST', otro, { country: 'Fiji' })).estado).toBe(200); // límite por usuario
+    m.avanzar(3_600_001);
+    expect((await llamar(m.h.inicio, 'POST', yo, { country: 'Fiji' })).estado).toBe(200);
+  });
+
+  test('fin feliz: ignora la puntuación enviada, guarda el progreso y reenvía el resultado del motor', async () => {
+    const m = montar();
+    const { run_id } = (await llamar(m.h.inicio, 'POST', yo, { country: 'Fiji' })).cuerpo;
+    m.avanzar(60_000);
+    const r = await llamar(m.h.fin, 'POST', yo, { run_id, eventos: eventos(20), carril: [{ t: 500, c: 1 }], score: 999999, stars: 3 });
+    expect(r.estado).toBe(200);
+    expect(r.cuerpo).toMatchObject({ status: 'completada', score: 900, stars: 2, conquistado: true });
+    expect(r.cuerpo.progreso).toMatchObject({ country: 'Fiji', best_score: 900 });
+    expect(m.entradas[0]).toMatchObject({ semilla: 4242, nivel: 1 });
+    expect(m.entradas[0].disparos).toHaveLength(20);
+    expect(m.entradas[0].carriles).toEqual([{ t: 500, c: 1 }]);
+  });
+
+  test('derrota y ruta sin terminar no conquistan', async () => {
+    for (const [sim, esperado] of [[{ completada: false, derrota: true, casco: 0, estrellas: 0 }, 'derrota'], [{ completada: false, derrota: false }, 'invalida']] as const) {
+      const m = montar(sim);
+      const { run_id } = (await llamar(m.h.inicio, 'POST', yo, { country: 'Fiji' })).cuerpo;
+      m.avanzar(60_000);
+      const r = await llamar(m.h.fin, 'POST', yo, { run_id, eventos: [] });
+      expect(r.cuerpo).toMatchObject({ status: esperado, conquistado: false, stars: 0, progreso: null });
+      expect(m.progreso.size).toBe(0);
+    }
+  });
+
+  test('cierre doble: 409 run_closed y no cambia nada', async () => {
+    const m = montar();
+    const { run_id } = (await llamar(m.h.inicio, 'POST', yo, { country: 'Fiji' })).cuerpo;
+    m.avanzar(60_000);
+    await llamar(m.h.fin, 'POST', yo, { run_id, eventos: [] });
+    const antes = JSON.stringify([...m.progreso]);
+    const r = await llamar(m.h.fin, 'POST', yo, { run_id, eventos: [] });
+    expect(r.estado).toBe(409);
+    expect(r.cuerpo.error.code).toBe('run_closed');
+    expect(JSON.stringify([...m.progreso])).toBe(antes);
+  });
+
+  test('partida ajena o inexistente: 404 indistinguibles, sin tocar la partida', async () => {
+    const m = montar();
+    const { run_id } = (await llamar(m.h.inicio, 'POST', yo, { country: 'Fiji' })).cuerpo;
+    m.avanzar(60_000);
+    const ajena = await llamar(m.h.fin, 'POST', otro, { run_id, eventos: [] });
+    const falsa = await llamar(m.h.fin, 'POST', otro, { run_id: '00000000-0000-4000-8000-999999999999', eventos: [] });
+    expect([ajena.estado, falsa.estado]).toEqual([404, 404]);
+    expect(ajena.cuerpo).toEqual(falsa.cuerpo);
+    expect(m.runs.get(run_id)!.status).toBe('en_curso');
+  });
+
+  test('cuerpos mal formados: 400 y la partida sigue en curso', async () => {
+    const m = montar();
+    const { run_id } = (await llamar(m.h.inicio, 'POST', yo, { country: 'Fiji' })).cuerpo;
+    m.avanzar(60_000);
+    const malos: unknown[] = [
+      null, 'x', { run_id: 'no-uuid', eventos: [] }, { run_id }, { run_id, eventos: 'x' },
+      { run_id, eventos: eventos(601) },
+      { run_id, eventos: [{ t: 'a', x: 0, y: 0 }] },
+      { run_id, eventos: [{ t: 1, x: null, y: 0 }] },
+      { run_id, eventos: [{ t: 1, x: Infinity, y: 0 }] },
+      { run_id, eventos: [], carril: [{ t: 1, c: 2 }] },
+      { run_id, eventos: [], relleno: 'x'.repeat(70_000) },
+    ];
+    for (const b of malos) expect((await llamar(m.h.fin, 'POST', yo, b)).estado, JSON.stringify(b)?.slice(0, 60)).toBe(400);
+    expect(m.runs.get(run_id)!.status).toBe('en_curso');
+    expect(m.entradas).toHaveLength(0);
+  });
+
+  test('eventos imposibles invalidan la partida (422) sin ejecutar el motor', async () => {
+    const casos: [string, () => unknown][] = [
+      ['tiempos no crecientes', () => [{ t: 2000, x: 0, y: 0 }, { t: 1000, x: 0, y: 0 }]],
+      ['tiempos repetidos', () => [{ t: 2000, x: 0, y: 0 }, { t: 2000, x: 0, y: 0 }]],
+      ['tiempo negativo', () => [{ t: -5, x: 0, y: 0 }]],
+      ['tiempo fuera de la ruta', () => [{ t: duracion_ruta_ms(1) + 5001, x: 0, y: 0 }]],
+      ['x fuera de rango', () => [{ t: 1000, x: 1.5, y: 0 }]],
+      ['y fuera de rango', () => [{ t: 1000, x: 0, y: -1.01 }]],
+      ['cadencia sostenida de 5 disparos/s', () => eventos(60, 200)],
+    ];
+    for (const [nombre, hacer] of casos) {
+      const m = montar();
+      const { run_id } = (await llamar(m.h.inicio, 'POST', yo, { country: 'Fiji' })).cuerpo;
+      m.avanzar(60_000);
+      const r = await llamar(m.h.fin, 'POST', yo, { run_id, eventos: hacer() });
+      expect(r.estado, nombre).toBe(422);
+      expect(r.cuerpo.error.code).toBe('invalid_run');
+      expect(m.runs.get(run_id)!.status, nombre).toBe('invalida');
+      expect(m.entradas).toHaveLength(0);
+      expect(m.progreso.size).toBe(0);
+    }
+  });
+
+  test('duración real menor al 80 % de la ruta: invalida; justo el 80 % pasa', async () => {
+    for (const nivel of [1, 2, 3] as const) {
+      const pais = country_catalog.find((c) => c.level === nivel)!.name_en;
+      const corto = montar();
+      const a = (await llamar(corto.h.inicio, 'POST', yo, { country: pais })).cuerpo.run_id;
+      corto.avanzar(duracion_ruta_ms(nivel) * 0.8 - 1);
+      expect((await llamar(corto.h.fin, 'POST', yo, { run_id: a, eventos: [] })).estado).toBe(422);
+      const justo = montar();
+      const b = (await llamar(justo.h.inicio, 'POST', yo, { country: pais })).cuerpo.run_id;
+      justo.avanzar(duracion_ruta_ms(nivel) * 0.8);
+      expect((await llamar(justo.h.fin, 'POST', yo, { run_id: b, eventos: [] })).estado).toBe(200);
+    }
+  });
+
+  test('cadencia legítima (cañón de 0,35 s) pasa; un motor incoherente invalida', async () => {
+    expect(() => comprobar_trampas(eventos(150, 350), [], 1, 60_000)).not.toThrow();
+    expect(() => comprobar_trampas(eventos(18, 300), [], 1, 60_000)).toThrow(); // 17 disparos en < 5 s
+    const m = montar({ puntos: -1 });
+    const { run_id } = (await llamar(m.h.inicio, 'POST', yo, { country: 'Fiji' })).cuerpo;
+    m.avanzar(60_000);
+    expect((await llamar(m.h.fin, 'POST', yo, { run_id, eventos: [] })).estado).toBe(422);
+    const roto = montar(() => { throw new Error('boom'); });
+    const b = (await llamar(roto.h.inicio, 'POST', yo, { country: 'Fiji' })).cuerpo.run_id;
+    roto.avanzar(60_000);
+    const r = await llamar(roto.h.fin, 'POST', yo, { run_id: b, eventos: [] });
+    expect(r.estado).toBe(422);
+    expect(JSON.stringify(r.cuerpo)).not.toContain('boom');
+  });
+
+  test('progreso: solo lo propio, ordenado por país, y acumula mejores marcas', async () => {
+    const m = montar();
+    for (const pais of ['Fiji', 'Canada', 'Fiji', 'Fiji']) {
+      const { run_id } = (await llamar(m.h.inicio, 'POST', yo, { country: pais })).cuerpo;
+      m.avanzar(60_000);
+      await llamar(m.h.fin, 'POST', yo, { run_id, eventos: [] });
+      m.avanzar(1);
+    }
+    const r = await llamar(m.h.progreso, 'GET', yo);
+    expect(r.cuerpo.paises.map((p: fila_progreso) => p.country)).toEqual(['Canada', 'Fiji']);
+    expect((await llamar(m.h.progreso, 'GET', otro)).cuerpo).toEqual({ paises: [] });
+    expect((await llamar(m.h.progreso, 'GET', null)).estado).toBe(401);
+    expect((await llamar(m.h.progreso, 'POST', yo)).estado).toBe(405);
+  });
+
+  test('la semilla solo se devuelve en inicio (fin y progreso no la incluyen)', async () => {
+    const m = montar();
+    const { run_id } = (await llamar(m.h.inicio, 'POST', yo, { country: 'Fiji' })).cuerpo;
+    m.avanzar(60_000);
+    const fin = await llamar(m.h.fin, 'POST', yo, { run_id, eventos: [] });
+    const prog = await llamar(m.h.progreso, 'GET', yo);
+    expect(JSON.stringify([fin.cuerpo, prog.cuerpo])).not.toMatch(/seed|semilla|4242/);
+  });
+});

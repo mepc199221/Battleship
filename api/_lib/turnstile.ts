@@ -12,6 +12,8 @@ export interface opciones_turnstile {
   secreto?: string;
   fetch?: fetch_inyectable;
   ip?: string;
+  /** Valor de `ANTIBOT_REGISTRO` (inyectable en pruebas). Solo `off` desactiva la verificación, y solo sin secreto. */
+  sin_antibot?: string;
 }
 
 /**
@@ -20,6 +22,9 @@ export interface opciones_turnstile {
  */
 export async function verificar_turnstile(token: unknown, opciones: opciones_turnstile = {}): Promise<void> {
   const secreto = opciones.secreto ?? process.env.TURNSTILE_SECRET_KEY;
+  // Salida explícita (nunca por omisión) mientras no exista cuenta de Turnstile: el registro queda protegido solo por el tope de
+  // registros por IP. Con un secreto configurado esta variable se ignora y la verificación es obligatoria.
+  if (!secreto && (opciones.sin_antibot ?? process.env.ANTIBOT_REGISTRO) === 'off') return;
   if (!secreto) throw new ApiError('config_error', 'Falta una variable de entorno obligatoria en el servidor.');
   if (typeof token !== 'string' || !token.trim() || token.length > 2048) {
     throw new ApiError('antibot_invalido', 'No se pudo verificar que eres una persona. Inténtalo de nuevo.');

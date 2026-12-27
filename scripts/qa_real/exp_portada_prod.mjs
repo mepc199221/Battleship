@@ -1,0 +1,14 @@
+import { chromium } from '@playwright/test';
+import { BYPASS } from './lib.mjs';
+const BASE = process.env.QA_BASE_URL;
+const b = await chromium.launch({ headless: true });
+const c = await b.newContext({ viewport: { width: 760, height: 900 } });
+await c.route(`${BASE}/**`, (r) => r.continue({ headers: { ...r.request().headers(), 'x-vercel-protection-bypass': BYPASS } }));
+const p = await c.newPage();
+await p.goto(BASE + '/');
+console.log('Jugar online visible:', await p.getByTestId('home-start-online').waitFor({ timeout: 15000 }).then(() => true, () => false));
+console.log('narración visible:', await p.getByTestId('home-demo-narration').count() === 1);
+await p.getByTestId('home-start-online').click();
+console.log('entra al modo online (acceso):', await p.getByTestId('auth-usuario').waitFor({ timeout: 15000 }).then(() => true, () => false));
+await p.screenshot({ path: process.argv[2] });
+await b.close();

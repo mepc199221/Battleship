@@ -93,4 +93,8 @@ test.describe('doble de la API de autenticación', () => {
     now += 20_000;
     await expect(mock.request('POST', '/api/auth/login', { usuario: 'capitan', clave: 'Zorro-Azul-42' })).resolves.toMatchObject({ access_token: expect.any(String) });
   });
+  test('rechaza claves de más de 72 bytes aunque tengan pocos caracteres (como el servidor)', () => {
+    expect(validate_clave('Aa1!' + '🔒'.repeat(25))).toMatchObject({ ok: false, message: expect.stringContaining('bytes') });
+    expect(validate_clave('ñ'.repeat(36)).ok).toBe(true);
+  });
 });

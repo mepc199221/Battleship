@@ -479,9 +479,6 @@ export default function App() {
           <button type="button" data-testid="bitacora-button" className="btn px-2 py-1 text-xs" onClick={() => set_bitacora_abierta(true)}>
             Bitácora{memoria_activa && memoria ? ` (${memoria.aprendizaje.partidas_totales})` : ''}
           </button>
-          <span data-testid="control-mode" className="rounded border border-radar-600 px-2 py-1">
-            Control: {voice.listening ? 'Clic + Voz' : 'Clic'}
-          </span>
         </div>
       </header>
 

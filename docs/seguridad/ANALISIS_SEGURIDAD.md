@@ -10,6 +10,7 @@ Las pruebas están en `scripts/qa_real/` (`fase_seguridad.mjs`, `fase_clave.mjs`
 | Identidad | uuid de `auth.users` (generado al registrarse) | El perfil público (`profiles`) se enlaza por ese uuid. No hay correo real: se usa un correo técnico interno. |
 | IP | Contadores de intentos | Solo el hash con sal (`AUTH_IP_SALT`), nunca la IP en claro. |
 | Partidas, chat, amigos | Tablas con RLS | Cada persona solo lee lo suyo; el tablero rival no sale del servidor. |
+| Modo historia (`story_runs`, `story_progress`; migración 0010, pendiente de aplicar) | Tablas con RLS de solo lectura propia | Escribe solo el servidor (service_role) tras reejecutar la simulación; `anon` sin acceso; borrado en cascada con la cuenta. La semilla solo se entrega en `inicio`. Riesgo residual: un bot puede disparar con precisión (no afecta a otros jugadores). |
 
 La clave no se «cifra con el uuid»: se **hashea** (una vía) y el backend compara el hash con lo que llega. El uuid no es secreto, así que no sirve como llave; la sal aleatoria de bcrypt sí protege.
 

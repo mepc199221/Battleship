@@ -144,6 +144,9 @@ test.describe('Tutorial interactivo', () => {
     await expect(video).toHaveAttribute('poster', /poster\.jpg/);
     await expect(video).toHaveAttribute('controls', '');
     await expect(video).not.toHaveAttribute('autoplay', /.*/);
+    await expect(video).not.toHaveAttribute('muted', /.*/);
+    await expect(video.locator('source[type="video/mp4"]')).toHaveCount(1);
+    await expect(video.locator('source[type="video/webm"]')).toHaveCount(1);
     await expect(video.locator('track[kind="captions"]')).toHaveAttribute('srclang', 'es');
     const ancho = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(ancho).toBeLessThanOrEqual(391);

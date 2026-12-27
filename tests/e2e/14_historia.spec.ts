@@ -15,7 +15,7 @@ function vigilar(page: Page) {
   return { errores, llamadas };
 }
 
-async function zarpar(page: Page, pais = 'Japan', extra = '') {
+async function zarpar(page: Page, pais = 'Afghanistan', extra = '') {
   await page.goto(url(extra));
   await page.getByTestId('mode-historia').click();
   await expect(page.getByTestId('screen-historia')).toBeVisible();
@@ -54,7 +54,7 @@ test.describe('modo historia', () => {
 
   test('ruta rápida con piloto automático: victoria', async ({ page }) => {
     const v = vigilar(page);
-    await zarpar(page, 'Fiji', '&historia_rapida=1');
+    await zarpar(page, 'Afghanistan', '&historia_rapida=1');
     await page.evaluate(() => window.__historia__!.autojugar(true));
     await expect(page.getByTestId('historia-fin')).toBeVisible({ timeout: 25_000 });
     await expect(page.getByTestId('historia-fin')).toHaveAttribute('data-resultado', 'victoria');
@@ -66,7 +66,7 @@ test.describe('modo historia', () => {
   });
 
   test('derrota por casco y reintentar', async ({ page }) => {
-    await zarpar(page, 'Fiji', '&historia_rapida=1');
+    await zarpar(page, 'Afghanistan', '&historia_rapida=1');
     await expect(page.getByTestId('historia-fin')).toBeVisible({ timeout: 25_000 });
     await expect(page.getByTestId('historia-fin')).toHaveAttribute('data-resultado', 'derrota');
     await page.getByTestId('historia-reintentar').click();

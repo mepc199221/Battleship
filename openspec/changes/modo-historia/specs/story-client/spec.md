@@ -57,3 +57,14 @@ El sistema SHALL permitir mover el barco con botones grandes, deslizando sobre l
 #### Scenario: Sin soporte de voz
 - **WHEN** el navegador no soporta reconocimiento de voz
 - **THEN** se avisa y el resto de controles siguen funcionando
+
+### Requirement: Campaña
+El sistema SHALL mostrar en el selector y el mapa un candado en los países bloqueados y no permitir zarpar con ellos, distinguir los abiertos de los conquistados, mostrar los puntos y estrellas totales y «Conquistados N de M», y anunciar «¡Nuevo país desbloqueado!» con sus nombres al conquistar. Sin sesión SHALL calcular el desbloqueo en el cliente; ante un 403 `country_locked` SHALL volver al mapa con un mensaje claro.
+
+#### Scenario: País bloqueado
+- **WHEN** el jugador elige un país bloqueado
+- **THEN** ve el candado, «Bloqueado» y no puede zarpar
+
+#### Scenario: Conquista
+- **WHEN** el jugador conquista un país nuevo
+- **THEN** el diálogo final dice «¡Nuevo país desbloqueado!» y nombra los países abiertos

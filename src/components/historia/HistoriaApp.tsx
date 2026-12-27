@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import WorldMap from '../WorldMap';
 import { attackable_countries, find_country_by_name_en, level_labels, type country_info } from '../../services/countries';
 import { random_seed } from '../../engine/rng';
+import { estrellas_totales, orden_campana, paises_desbloqueados, puntos_totales, siguiente_a_desbloquear } from '../../engine/historia/campana';
 import { api_error } from '../../online/http';
 import { finalizar, hay_sesion, iniciar, progreso, type pais_progreso } from '../../online/historia/api';
 import HistoriaJuego, { type fin_ruta } from './HistoriaJuego';
@@ -41,7 +42,32 @@ interface cierre {
   conquistado: boolean;
   puntos: number;
   estrellas: number;
+  /** Países que esta conquista acaba de abrir (campaña). */
+  nuevos?: string[];
+  puntos_totales?: number;
 }
+
+/** Datos de campaña que manda el servidor (si no los manda, se calculan aquí con campana.ts). */
+interface campana_servidor {
+  desbloqueados?: string[];
+  puntos?: number;
+  estrellas?: number;
+}
+
+/** Progreso de esta pestaña cuando no hay sesión: sobrevive al cambio de modo pero no a recargar (no se guarda). */
+let progreso_local: Record<string, pais_progreso> = {};
+
+/** Solo pruebas (nunca en producción): `?historia_desbloquear=todos` abre todos los países en el cliente. */
+function desbloqueo_forzado(): boolean {
+  if (import.meta.env.VITE_APP_ENV === 'production') return false;
+  try {
+    return new URLSearchParams(window.location.search).get('historia_desbloquear') === 'todos';
+  } catch {
+  return false;
+  }
+}
+
+const conquistados_de = (a: Record<string, pais_progreso>) => Object.values(a).filter((p) => p.conquered_at).map((p) => p.country);
 
 /** Parámetro de pruebas: acelera la ruta. Nunca en producción. */
 function velocidad_rapida(): number {
@@ -60,7 +86,10 @@ export default function HistoriaApp({ on_exit }: { on_exit: () => void }) {
   const [elegido, set_elegido] = useState<country_info | null>(null);
   const [partida, set_partida] = useState<partida | null>(null);
   const [cierre, set_cierre] = useState<cierre | null>(null);
-  const [avance, set_avance] = useState<Record<string, pais_progreso>>({});
+  const [avance, set_avance] = useState<Record<string, pais_progreso>>(() => (hay_sesion() ? {} : progreso_local));
+  const [servidor, set_servidor] = useState<campana_servidor>({});
+  const [aviso_mapa, set_aviso_mapa] = useState('');
+  const abrir_todo = useMemo(desbloqueo_forzado, []);
   const [aviso, set_aviso] = useState('');
   const titulo = useRef<HTMLHeadingElement>(null);
   const dialogo = useRef<HTMLDivElement>(null);
@@ -73,7 +102,11 @@ export default function HistoriaApp({ on_exit }: { on_exit: () => void }) {
     if (!hay_sesion()) return;
     let vivo = true;
     progreso()
-      .then((r) => vivo && set_avance(Object.fromEntries(r.paises.map((p) => [p.country, p]))))
+      .then((r) => {
+        if (!vivo) return;
+        set_avance(Object.fromEntries(r.paises.map((p) => [p.country, p])));
+        set_servidor({ desbloqueados: r.desbloqueados, puntos: r.puntos_totales, estrellas: r.estrellas_totales });
+      })
       .catch(() => undefined); // sin backend: el mapa queda sin marcas
     return () => {
       vivo = false;
@@ -112,12 +145,19 @@ export default function HistoriaApp({ on_exit }: { on_exit: () => void }) {
   const zarpar = useCallback(async (pais: country_info) => {
     set_fase('cargando');
     set_aviso('');
+    set_aviso_mapa('');
     let datos: Pick<partida, 'run_id' | 'semilla' | 'nivel'> = { run_id: null, semilla: random_seed(), nivel: pais.level };
     if (hay_sesion()) {
       try {
         const r = await iniciar(pais.name_en);
         datos = { run_id: r.run_id, semilla: r.seed, nivel: r.level };
       } catch (e) {
+        if (e instanceof api_error && e.status === 403 && e.code === 'country_locked') {
+          // El servidor manda: ese país sigue cerrado (el cliente iba desfasado). Se vuelve al mapa sin jugar.
+          set_aviso_mapa('Ese país aún está bloqueado: conquiste otros países para abrirlo.');
+          set_fase('paises');
+          return;
+        }
         set_aviso(
           e instanceof api_error && e.status === 401
             ? 'Inicia sesión de nuevo para guardar tu progreso'
@@ -134,8 +174,13 @@ export default function HistoriaApp({ on_exit }: { on_exit: () => void }) {
     set_cierre({ ...base, guardado: 'guardando' });
     try {
       const r = await finalizar(run_id, base.fin.disparos, base.fin.carriles);
-      set_cierre({ ...base, guardado: 'si', puntos: r.score, estrellas: r.stars, conquistado: r.conquistado });
+      set_cierre({ ...base, guardado: 'si', puntos: r.score, estrellas: r.stars, conquistado: r.conquistado, nuevos: r.desbloqueados_nuevos ?? [], puntos_totales: r.puntos_totales });
       if (r.progreso) set_avance((a) => ({ ...a, [r.progreso!.country]: r.progreso! }));
+      set_servidor((v) => ({
+        ...v,
+        desbloqueados: v.desbloqueados ? [...new Set([...v.desbloqueados, ...(r.desbloqueados_nuevos ?? [])])] : v.desbloqueados,
+        puntos: r.puntos_totales ?? v.puntos,
+      }));
     } catch (e) {
       set_cierre({ ...base, guardado: 'error', fallo: describir_fallo_guardado(e) });
     }
@@ -148,7 +193,25 @@ export default function HistoriaApp({ on_exit }: { on_exit: () => void }) {
       const base = { fin, conquistado: fin.resultado.completada, puntos: fin.resultado.puntos, estrellas: fin.resultado.estrellas };
       set_fase('fin');
       if (!p.run_id) {
-        set_cierre({ ...base, guardado: 'no' });
+        // Sin guardar en la cuenta: la campaña se calcula aquí con el progreso de esta pestaña.
+        let nuevos: string[] = [];
+        let total: number | undefined;
+        if (!hay_sesion() && fin.resultado.completada) {
+          const previo = progreso_local[p.pais.name_en];
+          const hecho: pais_progreso = {
+            country: p.pais.name_en,
+            conquered_at: previo?.conquered_at ?? new Date().toISOString(),
+            best_score: Math.max(previo?.best_score ?? 0, Math.round(fin.resultado.puntos)),
+            best_time_ms: Math.min(previo?.best_time_ms ?? Infinity, fin.resultado.duracion_ms),
+            stars: Math.max(previo?.stars ?? 0, fin.resultado.estrellas),
+          };
+          const antes = paises_desbloqueados(conquistados_de(progreso_local));
+          progreso_local = { ...progreso_local, [hecho.country]: hecho };
+          nuevos = paises_desbloqueados(conquistados_de(progreso_local)).filter((c) => !antes.includes(c));
+          total = puntos_totales(Object.values(progreso_local));
+          set_avance(progreso_local);
+        }
+        set_cierre({ ...base, guardado: 'no', nuevos, puntos_totales: total });
         return;
       }
       await guardar(p.run_id, base);
@@ -164,7 +227,18 @@ export default function HistoriaApp({ on_exit }: { on_exit: () => void }) {
   };
 
   const victoria = cierre?.fin.resultado.completada ?? false;
-  const conquistados = useMemo(() => new Set(Object.values(avance).filter((p) => p.conquered_at).map((p) => p.country)), [avance]);
+  const conquistados = useMemo(() => new Set(conquistados_de(avance)), [avance]);
+  const total_paises = useMemo(() => orden_campana().length, []);
+  /** Países abiertos: los del servidor si los mandó; si no, se calculan con campana.ts. Los conquistados siempre cuentan. */
+  const desbloqueados = useMemo(() => {
+    if (abrir_todo) return new Set(orden_campana());
+    return new Set([...(servidor.desbloqueados ?? paises_desbloqueados([...conquistados])), ...conquistados]);
+  }, [abrir_todo, servidor.desbloqueados, conquistados]);
+  const filas_conquistadas = useMemo(() => Object.values(avance).filter((p) => p.conquered_at), [avance]);
+  const pts_totales = servidor.puntos ?? puntos_totales(filas_conquistadas);
+  const est_totales = servidor.estrellas ?? estrellas_totales(filas_conquistadas);
+  const siguientes = useMemo(() => siguiente_a_desbloquear([...conquistados]), [conquistados]);
+  const bloqueado = (name_en: string) => !desbloqueados.has(name_en);
 
   if (fase === 'cargando')
     return (
@@ -221,6 +295,17 @@ export default function HistoriaApp({ on_exit }: { on_exit: () => void }) {
                     <dt className="text-radar-400">Precisión</dt>
                     <dd>{cierre.fin.resultado.disparos ? Math.round((cierre.fin.resultado.aciertos / cierre.fin.resultado.disparos) * 100) : 0}%</dd>
                   </dl>
+                  {cierre.nuevos && cierre.nuevos.length > 0 && (
+                    <div data-testid="historia-fin-desbloqueo" role="status" className="mt-2 rounded border border-amber-400/60 p-2 text-sm text-amber-300">
+                      <p className="font-bold">¡Nuevo país desbloqueado!</p>
+                      <p data-testid="historia-fin-desbloqueados">{cierre.nuevos.map((n) => find_country_by_name_en(n)?.name_es ?? n).join(', ')}</p>
+                    </div>
+                  )}
+                  {cierre.puntos_totales !== undefined && (
+                    <p data-testid="historia-fin-total" className="mt-1 text-xs text-radar-300">
+                      Puntos de historia: <b className="tabular-nums text-amber-400">{cierre.puntos_totales}</b>
+                    </p>
+                  )}
                   <p
                     data-testid="historia-fin-guardado"
                     data-estado={cierre.guardado}
@@ -265,9 +350,29 @@ export default function HistoriaApp({ on_exit }: { on_exit: () => void }) {
         on_select={set_elegido}
         title="Modo historia — elija el país que quiere conquistar"
         conquered_names={conquistados}
+        locked_names={new Set(orden_campana().filter(bloqueado))}
       />
       <section data-testid="historia-panel" aria-label="País elegido" className="panel flex flex-col gap-3 p-3">
         <div className="text-xs uppercase tracking-[0.25em] text-radar-400">Conquista los mares</div>
+        <div data-testid="historia-totales" className="grid grid-cols-3 gap-1 text-center text-xs">
+          <div className="rounded border border-radar-600 p-1">
+            <div className="text-radar-400">Puntos</div>
+            <b data-testid="historia-puntos-totales" className="tabular-nums text-amber-400">{pts_totales}</b>
+          </div>
+          <div className="rounded border border-radar-600 p-1">
+            <div className="text-radar-400">Estrellas</div>
+            <b data-testid="historia-estrellas-totales" className="tabular-nums text-amber-400">★ {est_totales}</b>
+          </div>
+          <div className="rounded border border-radar-600 p-1">
+            <div className="text-radar-400">Conquistados</div>
+            <b data-testid="historia-conquistados-total" className="tabular-nums">{conquistados.size} de {total_paises}</b>
+          </div>
+        </div>
+        {aviso_mapa && (
+          <p data-testid="historia-aviso-mapa" role="alert" className="rounded border border-amber-400/50 p-2 text-xs text-amber-400">
+            {aviso_mapa}
+          </p>
+        )}
         <label className="text-sm">
           <span className="mb-1 block text-radar-400">País</span>
           <select
@@ -279,7 +384,8 @@ export default function HistoriaApp({ on_exit }: { on_exit: () => void }) {
           >
             <option value="">Seleccione…</option>
             {paises.map((c) => (
-              <option key={c.name_en} value={c.name_en}>
+              <option key={c.name_en} value={c.name_en} disabled={bloqueado(c.name_en)} data-estado={bloqueado(c.name_en) ? 'bloqueado' : conquistados.has(c.name_en) ? 'conquistado' : 'abierto'}>
+                {bloqueado(c.name_en) ? '🔒 ' : ''}
                 {c.name_es}
                 {conquistados.has(c.name_en) ? ' ✔' : ''}
               </option>
@@ -292,15 +398,28 @@ export default function HistoriaApp({ on_exit }: { on_exit: () => void }) {
             <div>
               Nivel {elegido.level} — {level_labels[elegido.level]}
             </div>
-            <div data-testid="historia-estado" className={conquistados.has(elegido.name_en) ? 'text-amber-400' : 'text-radar-400'}>
-              {conquistados.has(elegido.name_en) ? `Conquistado · mejor ${info?.best_score ?? 0} pts · ${estrellas(info?.stars ?? 0)}` : 'Sin conquistar'}
+            <div
+              data-testid="historia-estado"
+              data-estado={bloqueado(elegido.name_en) ? 'bloqueado' : conquistados.has(elegido.name_en) ? 'conquistado' : 'abierto'}
+              className={conquistados.has(elegido.name_en) ? 'text-amber-400' : bloqueado(elegido.name_en) ? 'text-red-300' : 'text-radar-300'}
+            >
+              {conquistados.has(elegido.name_en)
+                ? `Conquistado · mejor ${info?.best_score ?? 0} pts · ${estrellas(info?.stars ?? 0)}`
+                : bloqueado(elegido.name_en)
+                  ? '🔒 Bloqueado: conquiste otros países para abrirlo'
+                  : 'Disponible · sin conquistar'}
             </div>
           </div>
         ) : (
           <p className="text-sm text-radar-400">Toque un país en el mapa o elíjalo en la lista.</p>
         )}
+        {siguientes.length > 0 && !abrir_todo && (
+          <p data-testid="historia-siguientes" className="text-xs text-radar-400">
+            Al conquistar un país se abren: {siguientes.map((n) => find_country_by_name_en(n)?.name_es ?? n).join(', ')}.
+          </p>
+        )}
         {!hay_sesion() && <p className="text-xs text-radar-400">Sin sesión online el progreso no se guarda.</p>}
-        <button type="button" data-testid="historia-zarpar" disabled={!elegido} className="btn btn-primary min-h-11 disabled:opacity-40" onClick={() => elegido && void zarpar(elegido)}>
+        <button type="button" data-testid="historia-zarpar" disabled={!elegido || bloqueado(elegido.name_en)} className="btn btn-primary min-h-11 disabled:opacity-40" onClick={() => elegido && void zarpar(elegido)}>
           ⚓ Zarpar
         </button>
         <button type="button" data-testid="historia-salir" className="btn min-h-11" onClick={on_exit}>

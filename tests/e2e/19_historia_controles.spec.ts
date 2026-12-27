@@ -3,7 +3,7 @@ import { no_speech_support_script, say, speech_mock_script } from './helpers';
 
 /** Tareas 7.1-7.4: origen del disparo, controles (botones, deslizar, teclado) y voz del modo historia. */
 
-async function zarpar(page: Page, extra = '', pais = 'Fiji') {
+async function zarpar(page: Page, extra = '', pais = 'Afghanistan') {
   await page.goto(`/?test_mode=true${extra}`);
   await page.getByTestId('mode-historia').click();
   await page.getByTestId('historia-select-pais').selectOption(pais);

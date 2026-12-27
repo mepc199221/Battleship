@@ -34,7 +34,7 @@ async function preparar(page: Page, s: Partial<Pick<servidor, 'inicio' | 'fin'>>
 async function zarpar(page: Page) {
   await page.goto('/?test_mode=true&historia_rapida=1');
   await page.getByTestId('mode-historia').click();
-  await page.getByTestId('historia-select-pais').selectOption('Fiji');
+  await page.getByTestId('historia-select-pais').selectOption('Afghanistan');
   await expect(page.getByTestId('historia-pais')).toContainText('Nivel');
   await page.getByTestId('historia-zarpar').click();
 }

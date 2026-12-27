@@ -28,7 +28,7 @@ try {
   await page.getByTestId('home-start-cpu').click({ timeout: 20000 });
   await page.getByTestId('mode-historia').click({ timeout: 10000 });
   await page.getByTestId('screen-historia').waitFor({ timeout: 10000 });
-  await page.getByTestId('historia-select-pais').selectOption('Fiji');
+  await page.getByTestId('historia-select-pais').selectOption('Afghanistan');
   await page.getByTestId('historia-zarpar').click();
   await page.getByTestId('historia-escena').waitFor({ timeout: 15000 });
   const canvas = await page.locator('[data-testid="historia-escena"] canvas').count();
@@ -43,7 +43,7 @@ try {
   const runs = await sql(`select status, score, stars, hull from public.story_runs where user_id='${c.id}' order by started_at desc`);
   check('el servidor cerró la partida como completada', runs.length >= 1 && runs[0].status === 'completada', JSON.stringify(runs[0] ?? null));
   const prog = await sql(`select country, best_score, stars from public.story_progress where user_id='${c.id}'`);
-  check('Fiji conquistada y guardada en la cuenta', prog.length === 1 && prog[0].country === 'Fiji', JSON.stringify(prog));
+  check('Fiji conquistada y guardada en la cuenta', prog.length === 1 && prog[0].country === 'Afghanistan', JSON.stringify(prog));
   await page.screenshot({ path: 'capturas/historia_fin.png' }).catch(() => {});
   await page.getByTestId('historia-volver').click();
   await page.reload();

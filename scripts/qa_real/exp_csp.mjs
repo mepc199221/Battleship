@@ -1,0 +1,28 @@
+// Comprueba que la CSP no bloquea nada de la aplicación: portada, login, menú, amigos, tablero 3D en partida local y video.
+import { chromium } from '@playwright/test';
+import { BASE, BYPASS } from './lib.mjs';
+import { estado } from './juego.mjs';
+const est = estado();
+const b = await chromium.launch({ headless: true });
+const c = await b.newContext({ viewport: { width: 1000, height: 900 } });
+await c.route(`${BASE}/**`, (r) => r.continue({ headers: { ...r.request().headers(), 'x-vercel-protection-bypass': BYPASS } }));
+await c.addInitScript(() => localStorage.setItem('battleship.tour_visto', '1'));
+const p = await c.newPage();
+const csp = [];
+p.on('console', (m) => { if (/Content Security Policy|Refused to/i.test(m.text())) csp.push(m.text().slice(0, 200)); });
+p.on('pageerror', (e) => csp.push('pageerror ' + e.message.slice(0, 120)));
+await p.goto(BASE + '/');
+await p.getByTestId('home-start-online').click();
+await p.getByTestId('auth-usuario').fill('qa_ana'); await p.getByTestId('auth-clave').fill(est.usuarios.qa_ana.clave); await p.getByTestId('auth-submit').click();
+console.log('login + menú online:', await p.getByTestId('online-menu').waitFor({ timeout: 20000 }).then(() => true, () => false));
+await p.getByTestId('online-menu-friends').click();
+console.log('amigos + presencia (Realtime wss):', await p.getByTestId('friend-row').first().waitFor({ timeout: 15000 }).then(() => true, () => false));
+await p.waitForTimeout(3000);
+await p.goto(BASE + '/'); await p.getByTestId('home-start-cpu').click();
+await p.getByTestId('country-brazil').click();
+await p.getByTestId('deploy-fleet-button').click();
+await p.getByTestId('auto-deploy-button').click({ timeout: 10000 }).catch(() => {});
+await p.getByTestId('start-battle-button').click({ timeout: 8000 }).catch(() => {}); await p.waitForTimeout(4000); await p.getByTestId('enemy-cell-A1').click({ timeout: 5000 }).catch(() => {}); await p.waitForTimeout(1500);
+console.log('pantalla actual:', await p.getByTestId('phase-indicator').getAttribute('data-screen'), '| canvas:', await p.locator('canvas').count(), '| textos 3D visibles:', await p.getByText(/3D/).count());
+console.log('violaciones de CSP / errores:', csp.length ? csp : 'ninguna');
+await b.close();

@@ -1,12 +1,17 @@
-# Guion del video de la portada (50 s, con audio)
+# Guion del video de la portada (50 s, con audio y voz elegible)
 
-El video `public/demo/partida.mp4` (H.264+AAC) y `partida.webm` (VP9+Opus) lleva audio incrustado: narración en español, efectos de sonido y música de fondo, todo generado localmente (sin audios de terceros). Se compone con Remotion en la carpeta independiente `video/` (su propio `package.json`; no toca las dependencias del proyecto). No se reproduce solo: `DemoVideo.tsx` usa controles, subtítulos grabados en la imagen (más una pista `partida.es.vtt` opcional) y, al terminar, el panel `home-demo-cta` («Ven y prueba» / «Te reto a una batalla naval», botón de jugar y «Ver otra vez»).
+La portada reproduce `public/demo/partida_base.mp4` (H.264+AAC) / `partida_base.webm` (VP9+Opus): imagen, rótulos, subtítulos, efectos y música, **sin narración**. La narración es una pista aparte por voz (`public/demo/voces/<id>.mp3`, mp3 mono 48 kbps, misma duración que el video, cada frase en su instante). `DemoVideo.tsx` reproduce la voz elegida en un `<audio>` oculto sincronizado por eventos (play, pause, seeking/seeked, timeupdate con corrección si la deriva supera 0,25 s, ratechange, volumechange/muted, waiting, ended). El selector «Voz del narrador» ofrece 15 voces (14 latinoamericanas y Helena de España; predeterminada México · Jorge) y guarda la última elección en `localStorage` (`battleship.voz_demo`). Si la voz no carga, el video sigue con música y efectos y aparece un aviso. No se reproduce solo. Al terminar aparece `home-demo-cta` («Ven y prueba» / «Te reto a una batalla naval», jugar y «Ver otra vez»). Las voces y su metadato están en `public/demo/voces/voces.json` y en `src/data/demo_voces.ts` (una prueba comprueba que coinciden).
 
-## Cómo regenerarlo (Windows)
+Los tiempos de rótulos, pasos y cierre son FIJOS: están en `video/plan_fijo.json` (salidos de la narración Helena). Las voces neuronales se ajustan a esos huecos: se piden a +20 % de velocidad (+30 % para Alex y Paola, más pausados) y ffmpeg aplica `atempo` (máx. +20 %) si aún no cabe; lo que sobre se recorta con fundido (solo 1 frase de Paola).
 
-1. Raíz del repositorio: `npm ci` y `node scripts/grabar_demo.mjs --crudo` (metraje limpio sin globos + `marcas.json` con el tiempo y la caja en pantalla de cada clic y disparo) en `video/public/generado/`.
-2. `cd video && npm install && npm run render`. Hace: copia logo y fuente; narración con SAPI (`scripts/voces.ps1`, voz «Microsoft Helena Desktop», es-ES); síntesis de efectos y música (`scripts/lib/`); mezcla con «ducking» (`scripts/generar_audio.mjs`); render con Remotion; póster; copia a `public/demo/`. `npm run render -- --solo-audio` solo genera audio y plan; `--sin-audio` reutiliza el ya generado.
-3. Los tiempos salen de `scripts/plan.mjs` (guion, aceleraciones, señales, zooms, efectos) a partir de las marcas y de la duración real de cada frase.
+> **Advertencia sobre edge-tts.** Las voces latinoamericanas se generan con el paquete `edge-tts`, que usa el servicio de lectura en voz alta de Microsoft Edge: no tiene cuenta ni clave, pero es un servicio NO oficial, sin contrato para terceros. Vale para una demo personal. Para uso comercial lo correcto es Azure AI Speech: mismas voces neuronales (es-MX, es-CO, etc.), plan gratuito F0 de 500.000 caracteres al mes, requiere cuenta de Azure.
+
+## Regenerar el video base y las voces (Windows)
+
+1. Raíz: `npm ci` y `node scripts/grabar_demo.mjs --crudo` (metraje limpio + `marcas.json` en `video/public/generado/`). Si se regraba el metraje hay que recalcular `video/plan_fijo.json` (`npm run render` en `video/` deja el plan nuevo en `public/generado/plan.json`; cópielo sobre `plan_fijo.json`).
+2. `cd video && npm install`. Video base: `npm run render:base` (genera audio sin voz con el «ducking» de las frases, renderiza con Remotion y copia a `public/demo/`). También deja `pista_voz.wav` (Helena, SAPI).
+3. Voces: `python -m venv .venv && .venv/Scripts/pip install edge-tts` (el venv está en `.gitignore`), y `npm run voces`. Convierte con ffmpeg (winget `Gyan.FFmpeg`), escribe los 15 mp3 y `voces.json`. `VOZ_LATAM=es-CO-SalomeNeural npm run voces` cambia la predeterminada. Si edge-tts falla por red reintenta 5 veces y avisa.
+4. `npm run render` (sin `--base`) sigue produciendo la versión con Helena horneada (`partida.mp4/webm`), que la portada ya no usa.
 
 ## Estructura
 
@@ -29,7 +34,7 @@ Capas: rótulo de paso, círculos/recuadros ámbar con flecha y etiqueta, subtí
 - Narración: Helena (es-ES), un WAV por frase, velocidad ajustada (Rate +3). Limitación: este equipo no tiene voz española latinoamericana sin conexión (Chromium/Edge sin voces es-* en modo sin cabeza; Pablo y Laura son es-ES de OneCore, sin acceso desde SAPI). Si se instala una voz es-MX/es-419 en SAPI, cambiar `VOZ` en `video/scripts/plan.mjs`.
 - Efectos (WAV PCM 16-bit sintetizados en Node): clic, radio, ping, whoosh, cañonazo, silbido+salpicadura, impacto, explosión, hundimiento, golpe de intro, fanfarria.
 - Música: marcha en La menor a 96 BPM (bajo, pad, bombo, caja, motivo de metales, ping), con fundido de entrada/salida; baja 70 % bajo la voz.
-- Niveles del resultado: media -16,3 dB, pico -2 dB, -14 LUFS.
+- Niveles del video con Helena horneada (versión anterior): media -16,3 dB, pico -2 dB, -14 LUFS. Video base sin voz: media -19,9 dB, pico -2,2 dB.
 
 ## Licencia de Remotion
 

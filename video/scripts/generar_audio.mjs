@@ -5,10 +5,14 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SR, escribir_wav, leer_wav, limitar, paso_alto, paso_bajo, pico, sumar } from './lib/dsp.mjs';
+import { SR, escribir_wav, leer_wav, limitar, pico, sumar } from './lib/dsp.mjs';
 import { bucle_musica } from './lib/musica.mjs';
 import { catalogo } from './lib/sfx.mjs';
+import { preparar_voz } from './lib/voz.mjs';
 import { FRASES, VOZ, construir_plan } from './plan.mjs';
+
+// --base: video sin narración; usa el plan FIJO (plan_fijo.json) y mezcla solo música y efectos (con el «ducking» de la voz que no se oye).
+const BASE = process.argv.includes('--base');
 
 const raiz = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const gen = join(raiz, 'public', 'generado');
@@ -34,21 +38,6 @@ if (r.status !== 0) {
   process.exit(1);
 }
 
-/** Recorta silencios de los extremos, realza un poco la presencia y iguala el volumen (RMS). */
-function preparar_voz(b) {
-  let i0 = 0;
-  let i1 = b.length - 1;
-  while (i0 < b.length && Math.abs(b[i0]) < 0.01) i0++;
-  while (i1 > i0 && Math.abs(b[i1]) < 0.01) i1--;
-  const v = b.slice(Math.max(0, i0 - Math.round(0.03 * SR)), Math.min(b.length, i1 + Math.round(0.08 * SR)));
-  const aire = paso_alto(v, 2200);
-  const cuerpo = paso_bajo(v, 220);
-  for (let i = 0; i < v.length; i++) v[i] = v[i] + 0.35 * aire[i] + 0.25 * cuerpo[i];
-  const rms = Math.sqrt(v.reduce((a, x) => a + x * x, 0) / v.length);
-  const g = 0.17 / Math.max(rms, 1e-6);
-  for (let i = 0; i < v.length; i++) v[i] *= g;
-  return limitar(v, 0.8);
-}
 const voces = {};
 const duraciones = {};
 for (const id of Object.keys(FRASES)) {
@@ -57,7 +46,7 @@ for (const id of Object.keys(FRASES)) {
 }
 
 // 2) Plan de montaje
-const plan = construir_plan(datos, duraciones);
+const plan = BASE ? JSON.parse(readFileSync(join(raiz, 'plan_fijo.json'), 'utf8')) : construir_plan(datos, duraciones);
 const N = Math.round((plan.duracion + 0.5) * SR);
 
 // 3) Mezcla
@@ -104,7 +93,7 @@ for (let i = 0; i < N; i++) {
   const fade = Math.min(1, t / 1.5) * Math.min(1, Math.max(0, (fin_musica - t) / 2.2));
   const mg = (GANANCIA_MUSICA / pico_m) * fade * duck[i];
   const dux_fx = 1 - 0.3 * (1 - duck[i]) / 0.68; // 0,7 bajo la voz
-  const c = voz[i] * 1.0 + fx[i] * dux_fx;
+  const c = (BASE ? 0 : voz[i]) + fx[i] * dux_fx;
   L[i] = c + mL[i] * mg;
   R[i] = c + mR[i] * mg;
 }
@@ -113,11 +102,15 @@ limitar(R, 0.92);
 // Cola de silencio exacta: el audio dura lo mismo que el video
 const final_L = L.slice(0, Math.round(plan.duracion * SR));
 const final_R = R.slice(0, Math.round(plan.duracion * SR));
-escribir_wav(join(gen, 'mezcla.wav'), [final_L, final_R]);
+escribir_wav(join(gen, BASE ? 'mezcla_base.wav' : 'mezcla.wav'), [final_L, final_R]);
 // Pistas sueltas para revisarlas por separado
 escribir_wav(join(gen, 'pista_voz.wav'), voz.slice(0, final_L.length));
 escribir_wav(join(gen, 'pista_efectos.wav'), fx.slice(0, final_L.length));
 
+if (BASE) {
+  console.log(`Audio base (sin voz) listo: ${plan.duracion.toFixed(1)} s`);
+  process.exit(0);
+}
 writeFileSync(join(gen, 'plan.json'), JSON.stringify(plan, null, 1));
 const t_vtt = (s) => {
   const ms = Math.round(s * 1000);

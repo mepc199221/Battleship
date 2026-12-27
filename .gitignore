@@ -51,3 +51,4 @@ scripts/qa_real/capturas/
 video/node_modules
 video/out
 video/public/generado
+video/.venv

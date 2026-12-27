@@ -2,11 +2,14 @@ import GeneralAvatar from './GeneralAvatar';
 import { country_catalog } from '../data/country_catalog';
 import { general_profile } from '../services/general_avatar';
 import { level_labels } from '../services/countries';
+import DemoVideo from './DemoVideo';
 import pkg from '../../package.json';
 
 interface home_page_props {
   on_start_cpu: () => void;
   on_start_versus: () => void;
+  /** Abre el modo online (solo si está disponible en este despliegue). */
+  on_start_online?: () => void;
   /** Hay una partida o un despliegue a medias: se ofrece continuar. */
   in_progress: boolean;
   on_continue: () => void;
@@ -37,7 +40,7 @@ const features = [
 
 const examples = ['Atacar Japón', 'Coloca el portaaviones en B3 horizontal', 'Acomoda el crucero en C4 parado', 'Fuego en C4', 'Mándale a D3', 'Ráfaga', 'Sí · Confirmo · Dale', 'No · Mejor no · Cancelar'];
 
-export default function HomePage({ on_start_cpu, on_start_versus, in_progress, on_continue, on_start_tour, extra_actions }: home_page_props) {
+export default function HomePage({ on_start_cpu, on_start_versus, on_start_online, in_progress, on_continue, on_start_tour, extra_actions }: home_page_props) {
   const generals = sample_countries.map((name_en) => country_catalog.find((c) => c.name_en === name_en)).filter((c) => c !== undefined);
 
   return (
@@ -60,7 +63,12 @@ export default function HomePage({ on_start_cpu, on_start_versus, in_progress, o
                 ▶ Continuar partida
               </button>
             )}
-            <button type="button" data-testid="home-start-cpu" className="btn btn-primary px-6 py-3" onClick={on_start_cpu}>
+            {on_start_online && (
+              <button type="button" data-testid="home-start-online" className="btn btn-primary px-6 py-3" onClick={on_start_online}>
+                🌐 Jugar online · reta a tus amigos
+              </button>
+            )}
+            <button type="button" data-testid="home-start-cpu" className={`btn px-6 py-3 ${on_start_online ? '' : 'btn-primary'}`} onClick={on_start_cpu}>
               🤖 Jugar contra la computadora
             </button>
             <button type="button" data-testid="home-start-versus" className="btn px-6 py-3" onClick={on_start_versus}>
@@ -85,22 +93,9 @@ export default function HomePage({ on_start_cpu, on_start_versus, in_progress, o
         <h2 id="home-video" className="font-display mb-3 text-2xl tracking-wide text-radar-300">
           Mira una partida
         </h2>
-        <video
-          data-testid="home-demo-video"
-          className="aspect-video w-full rounded border border-radar-600 bg-radar-950"
-          controls
-          muted
-          playsInline
-          preload="metadata"
-          poster="./demo/poster.jpg"
-          aria-describedby="home-demo-texto"
-        >
-          <source src="./demo/partida.webm" type="video/webm" />
-          <track kind="captions" src="./demo/partida.es.vtt" srcLang="es" label="Español" default />
-          Su navegador no reproduce vídeo. Descargue la partida de demostración desde ./demo/partida.webm.
-        </video>
+        <DemoVideo on_play={on_start_online ?? on_start_cpu} play_label={on_start_online ? '🌐 Jugar online' : '🤖 Jugar ahora'} />
         <p id="home-demo-texto" className="mt-2 text-xs text-radar-300/80">
-          Resumen de 50 segundos: se elige Brasil, se despliega la flota por clic y por voz, se dispara, se hunde un buque y se gana la batalla. El vídeo no tiene sonido; los subtítulos cuentan lo que ocurre.
+          Resumen de 50 segundos: se elige Brasil, se despliega la flota por clic y por voz, se dispara, se hunde un buque y se gana la batalla. Un narrador cuenta la partida con voz (se puede apagar) y los subtítulos acompañan lo que ocurre.
         </p>
       </section>
 

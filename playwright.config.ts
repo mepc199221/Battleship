@@ -27,5 +27,16 @@ export default defineConfig({
     url: base_url,
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
+    // Las pruebas nunca deben leer el `.env` local (claves reales de Supabase, interruptor online, Sentry):
+    // las variables ya presentes en el entorno tienen prioridad sobre los archivos .env en Vite.
+    env: {
+      VITE_ONLINE: '',
+      VITE_API_BASE_URL: '',
+      VITE_SUPABASE_URL: '',
+      VITE_SUPABASE_ANON_KEY: '',
+      VITE_SENTRY_DSN: '',
+      VITE_TURNSTILE_SITE_KEY: '',
+      VITE_APP_ENV: '',
+    },
   },
 });

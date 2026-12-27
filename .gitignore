@@ -21,3 +21,28 @@ android/.gradle/
 android/local.properties
 android/app/src/main/assets/public/
 android/capacitor-cordova-android-plugins/
+
+# Secretos y configuración local del modo online
+.env
+.env.*
+!.env.example
+.vercel
+supabase/.temp
+supabase/.branches
+
+# Modo online: variables locales (solo se versiona .env.example) y estado de herramientas
+.env
+.env.*
+!.env.example
+.vercel/
+supabase/.temp/
+supabase/.branches/
+# Árboles de trabajo temporales de los agentes
+.claude/worktrees/
+scripts/qa_real/.estado.json
+
+# Resultados generados por las pruebas reales (no se versionan)
+scripts/qa_real/.resultado_*.json
+scripts/qa_real/.salas_*.json
+scripts/qa_real/.informe_*.json
+scripts/qa_real/capturas/

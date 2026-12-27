@@ -8,7 +8,7 @@ import {
   type orientation,
   type ship,
   type ship_spec,
-} from './types';
+} from './types.js';
 
 export function coord_key(c: coord): string {
   return `${c.row},${c.col}`;

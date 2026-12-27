@@ -10,6 +10,8 @@ interface home_page_props {
   /** Hay una partida o un despliegue a medias: se ofrece continuar. */
   in_progress: boolean;
   on_continue: () => void;
+  /** Abre el tutorial interactivo (partida de práctica). */
+  on_start_tour?: () => void;
   /** Contenido extra junto a los botones principales (p. ej. «Instalar aplicación»). */
   extra_actions?: React.ReactNode;
 }
@@ -35,7 +37,7 @@ const features = [
 
 const examples = ['Atacar Japón', 'Coloca el portaaviones en B3 horizontal', 'Acomoda el crucero en C4 parado', 'Fuego en C4', 'Mándale a D3', 'Ráfaga', 'Sí · Confirmo · Dale', 'No · Mejor no · Cancelar'];
 
-export default function HomePage({ on_start_cpu, on_start_versus, in_progress, on_continue, extra_actions }: home_page_props) {
+export default function HomePage({ on_start_cpu, on_start_versus, in_progress, on_continue, on_start_tour, extra_actions }: home_page_props) {
   const generals = sample_countries.map((name_en) => country_catalog.find((c) => c.name_en === name_en)).filter((c) => c !== undefined);
 
   return (
@@ -44,11 +46,12 @@ export default function HomePage({ on_start_cpu, on_start_versus, in_progress, o
         <div aria-hidden className="radar-sweep pointer-events-none absolute left-1/2 top-1/2 aspect-square w-[140%] -translate-x-1/2 -translate-y-1/2 animate-sweep opacity-20" />
         <div className="relative">
           <img src="./favicon.svg" alt="" width={84} height={84} className="mx-auto mb-3" data-testid="home-logo" />
-          <p className="text-xs uppercase tracking-[0.4em] text-radar-400">Centro de mando</p>
-          <h1 className="mt-1 text-3xl font-bold uppercase tracking-[0.2em] text-radar-300 sm:text-5xl">Batalla Naval</h1>
-          <p className="mx-auto mt-4 max-w-2xl text-sm text-radar-300/90 sm:text-base">
-            Usted es el <b className="text-amber-400">General de Guerra</b>. Elija un país enemigo en el mapa mundial, despliegue su flota y ataque por clic, toque o <b>por voz en español</b>.
-            El enemigo tiene su propio general… y una IA que aprende de cada partida.
+          <h1 className="font-display mt-1 text-5xl font-black uppercase leading-none tracking-wide text-radar-300 [text-shadow:0_2px_0_#06130d,0_0_28px_rgba(74,222,128,0.45)] sm:text-8xl">
+            Batalla Naval
+          </h1>
+          <p className="font-display mt-2 text-lg tracking-wide text-amber-400 sm:text-2xl">Centro de mando: usted da las órdenes.</p>
+          <p className="mx-auto mt-4 max-w-xl text-sm text-radar-300/90 sm:text-base">
+            Elija un país enemigo, despliegue su flota y ataque con un clic, con el dedo o <b>con su voz en español</b>. El enemigo tiene su propio general y una IA que aprende de cada partida.
           </p>
 
           <div className="mt-6 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
@@ -57,13 +60,20 @@ export default function HomePage({ on_start_cpu, on_start_versus, in_progress, o
                 ▶ Continuar partida
               </button>
             )}
-            <button type="button" data-testid="home-start-cpu" className="btn px-6 py-3" onClick={on_start_cpu}>
+            <button type="button" data-testid="home-start-cpu" className="btn btn-primary px-6 py-3" onClick={on_start_cpu}>
               🤖 Jugar contra la computadora
             </button>
             <button type="button" data-testid="home-start-versus" className="btn px-6 py-3" onClick={on_start_versus}>
               ⚔ Versus · 2 a 4 jugadores
             </button>
           </div>
+          {on_start_tour && (
+            <div className="mt-3 flex justify-center">
+              <button type="button" data-testid="home-start-tour" className="btn px-4 py-2" onClick={on_start_tour}>
+                ❓ Cómo se juega: pruébelo paso a paso
+              </button>
+            </div>
+          )}
           {extra_actions && <div className="mt-3 flex justify-center">{extra_actions}</div>}
           <p className="mt-4 text-xs text-radar-400">
             v{pkg.version} · por Miguel Pérez
@@ -71,8 +81,31 @@ export default function HomePage({ on_start_cpu, on_start_versus, in_progress, o
         </div>
       </section>
 
+      <section aria-labelledby="home-video" data-testid="home-demo" className="panel p-3 sm:p-5">
+        <h2 id="home-video" className="font-display mb-3 text-2xl tracking-wide text-radar-300">
+          Mira una partida
+        </h2>
+        <video
+          data-testid="home-demo-video"
+          className="aspect-video w-full rounded border border-radar-600 bg-radar-950"
+          controls
+          muted
+          playsInline
+          preload="metadata"
+          poster="./demo/poster.jpg"
+          aria-describedby="home-demo-texto"
+        >
+          <source src="./demo/partida.webm" type="video/webm" />
+          <track kind="captions" src="./demo/partida.es.vtt" srcLang="es" label="Español" default />
+          Su navegador no reproduce vídeo. Descargue la partida de demostración desde ./demo/partida.webm.
+        </video>
+        <p id="home-demo-texto" className="mt-2 text-xs text-radar-300/80">
+          Resumen de 50 segundos: se elige Brasil, se despliega la flota por clic y por voz, se dispara, se hunde un buque y se gana la batalla. El vídeo no tiene sonido; los subtítulos cuentan lo que ocurre.
+        </p>
+      </section>
+
       <section aria-labelledby="home-generales">
-        <h2 id="home-generales" className="mb-3 text-center text-xs uppercase tracking-[0.3em] text-radar-400">
+        <h2 id="home-generales" className="font-display mb-3 text-center text-2xl tracking-wide text-radar-300">
           Un general por país
         </h2>
         <ul data-testid="home-generals" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
@@ -90,7 +123,7 @@ export default function HomePage({ on_start_cpu, on_start_versus, in_progress, o
       </section>
 
       <section aria-labelledby="home-como" data-testid="home-how-it-works">
-        <h2 id="home-como" className="mb-3 text-center text-xs uppercase tracking-[0.3em] text-radar-400">
+        <h2 id="home-como" className="font-display mb-3 text-center text-2xl tracking-wide text-radar-300">
           Cómo se juega
         </h2>
         <ol className="grid gap-3 md:grid-cols-3">
@@ -107,7 +140,7 @@ export default function HomePage({ on_start_cpu, on_start_versus, in_progress, o
       </section>
 
       <section aria-labelledby="home-caracteristicas" data-testid="home-features">
-        <h2 id="home-caracteristicas" className="mb-3 text-center text-xs uppercase tracking-[0.3em] text-radar-400">
+        <h2 id="home-caracteristicas" className="font-display mb-3 text-center text-2xl tracking-wide text-radar-300">
           Qué incluye
         </h2>
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -124,7 +157,7 @@ export default function HomePage({ on_start_cpu, on_start_versus, in_progress, o
       </section>
 
       <section className="panel p-4 sm:p-6" aria-labelledby="home-voz">
-        <h2 id="home-voz" className="text-xs uppercase tracking-[0.3em] text-radar-400">
+        <h2 id="home-voz" className="font-display text-2xl tracking-wide text-radar-300">
           Ejemplos de órdenes por voz
         </h2>
         <ul className="mt-3 flex flex-wrap gap-2">

@@ -40,17 +40,8 @@ function get_recognition_constructor(): recognition_constructor | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
-export const voice_languages = [
-  { code: 'es-ES', label: 'Español (España)' },
-  { code: 'es-MX', label: 'Español (México)' },
-  { code: 'es-AR', label: 'Español (Argentina)' },
-  { code: 'es-CO', label: 'Español (Colombia)' },
-  { code: 'es-CL', label: 'Español (Chile)' },
-  { code: 'es-PE', label: 'Español (Perú)' },
-  { code: 'es-VE', label: 'Español (Venezuela)' },
-  { code: 'es-US', label: 'Español (Estados Unidos)' },
-  { code: 'es-419', label: 'Español (Latinoamérica)' },
-] as const;
+/** Único idioma de reconocimiento: español de Latinoamérica. */
+export const VOICE_LANG = 'es-419';
 
 export interface use_voice_control_options {
   lang: string;

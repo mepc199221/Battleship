@@ -1,0 +1,104 @@
+name: online-ci
+
+# Cada PR hacia main-online o main ejecuta typecheck, pruebas, build y validación de migraciones.
+# Configura en GitHub (Settings > Branches) estas comprobaciones como obligatorias para poder fusionar.
+on:
+  pull_request:
+    branches: [main-online, main]
+  push:
+    branches: [main-online, main]
+
+concurrency:
+  group: online-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    name: Typecheck, pruebas y build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Variables de .env.example
+        run: npm run env:check
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Navegador para Playwright
+        run: npx playwright install --with-deps chromium
+      - name: Pruebas (255 originales + unitarias y SQL del modo online)
+        run: npx playwright test
+      - name: Build (sin variables: debe funcionar sin Supabase ni Sentry)
+        run: npm run build
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: informe-playwright
+          path: playwright-report
+          retention-days: 7
+
+  migraciones:
+    name: Validar migraciones (base temporal)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Arrancar Supabase local (base temporal en Docker)
+        run: supabase start
+      - name: Aplicar todas las migraciones desde cero
+        run: supabase db reset
+      - name: Reaplicar para comprobar que no falla
+        run: supabase db reset
+      - name: Comprobar RLS activo en todas las tablas de public
+        run: |
+          docker exec -i "supabase_db_batalla-naval" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/rls_activo.sql
+      - name: Parar
+        if: always()
+        run: supabase stop --no-backup
+
+  migrar-qa:
+    name: Aplicar migraciones a QA
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main-online'
+    needs: [verificar, migraciones]
+    runs-on: ubuntu-latest
+    environment: qa
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF_QA }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - run: supabase link --project-ref "$SUPABASE_PROJECT_REF"
+      - run: supabase db push
+
+  migrar-produccion:
+    name: Aplicar migraciones a producción
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [verificar, migraciones]
+    runs-on: ubuntu-latest
+    # El entorno `production` de GitHub debe tener "Required reviewers": exige aprobación manual.
+    environment: production
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF_PROD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - run: supabase link --project-ref "$SUPABASE_PROJECT_REF"
+      - run: supabase db push

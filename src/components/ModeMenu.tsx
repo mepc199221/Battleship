@@ -1,15 +1,18 @@
-export type game_mode = 'cpu' | 'versus';
+export type game_mode = 'cpu' | 'versus' | 'online';
 
 interface mode_menu_props {
   mode: game_mode;
   on_change: (mode: game_mode) => void;
+  /** Muestra la opción «Online» (solo con el interruptor online activo). */
+  online_enabled?: boolean;
 }
 
 /** Menú de modo de juego: contra la computadora o versus local de 2 a 4 jugadores. */
-export default function ModeMenu({ mode, on_change }: mode_menu_props) {
+export default function ModeMenu({ mode, on_change, online_enabled = false }: mode_menu_props) {
   const options: { value: game_mode; title: string; detail: string }[] = [
     { value: 'cpu', title: '🤖 Contra la computadora', detail: 'Elija un país enemigo en el mapa' },
     { value: 'versus', title: '⚔ Versus · 2 a 4 jugadores', detail: 'En el mismo equipo, por turnos' },
+    ...(online_enabled ? [{ value: 'online' as const, title: '🌐 Online', detail: 'Amigos, salas, chat y ranking' }] : []),
   ];
   return (
     <section data-testid="mode-menu" aria-label="Modo de juego" className="panel p-3">

@@ -1,0 +1,12 @@
+import { chromium } from '@playwright/test';
+import { BASE, BYPASS } from './lib.mjs';
+const b = await chromium.launch({ headless: true });
+const c = await b.newContext({ viewport: { width: 760, height: 900 } });
+await c.route(`${BASE}/**`, (r) => r.continue({ headers: { ...r.request().headers(), 'x-vercel-protection-bypass': BYPASS } }));
+const p = await c.newPage();
+await p.goto(BASE + '/');
+await p.waitForTimeout(2500);
+console.log('título:', await p.title());
+console.log('testids visibles:', (await p.locator('[data-testid]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')))).slice(0, 40).join(', '));
+await p.screenshot({ path: process.argv[2] });
+await b.close();

@@ -1,0 +1,13 @@
+import { ANON, SERVICE, SUPABASE_URL, borrar_usuario, clave_aleatoria, crear_usuario } from './lib.mjs';
+const clave = clave_aleatoria();
+const c = await crear_usuario('qa_exp', clave);
+const login = async (pw) => (await (await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, { method: 'POST', headers: { apikey: ANON, 'content-type': 'application/json' }, body: JSON.stringify({ email: 'qa_exp@jugadores.interno', password: pw }) })).json());
+const s1 = await login(clave), s2 = await login(clave);
+const nueva = clave_aleatoria();
+const up = await fetch(`${SUPABASE_URL}/auth/v1/admin/users/${c.id}`, { method: 'PUT', headers: { apikey: SERVICE, authorization: `Bearer ${SERVICE}`, 'content-type': 'application/json' }, body: JSON.stringify({ password: nueva }) });
+console.log('admin cambia clave', up.status);
+const refrescar = async (rt) => (await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, { method: 'POST', headers: { apikey: ANON, 'content-type': 'application/json' }, body: JSON.stringify({ refresh_token: rt }) })).status;
+console.log('refresh sesión 1 tras cambiar clave:', await refrescar(s1.refresh_token), '| sesión 2:', await refrescar(s2.refresh_token));
+const r = await fetch(`${SUPABASE_URL}/auth/v1/logout?scope=others`, { method: 'POST', headers: { apikey: ANON, authorization: `Bearer ${s1.access_token}` } });
+console.log('logout others con el access token de la sesión 1 (tras cambiar clave):', r.status, (await r.text()).slice(0, 200));
+await borrar_usuario(c.id);

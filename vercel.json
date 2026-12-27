@@ -1,0 +1,36 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "installCommand": "npm ci",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "rewrites": [
+    { "source": "/api/friends", "destination": "/api/friends/list" },
+    { "source": "/api/rooms/chat", "destination": "/api/chat/mensajes" },
+    { "source": "/api/rooms/chat/:accion", "destination": "/api/chat/:accion" },
+    { "source": "/api/rooms", "destination": "/api/rooms/crear" },
+    { "source": "/api/ranking", "destination": "/api/matches/ranking" },
+    { "source": "/api/matches", "destination": "/api/matches/list" },
+    { "source": "/sala/:code", "destination": "/index.html" },
+    { "source": "/invitar/:code", "destination": "/index.html" }
+  ],
+  "functions": {
+    "api/**/*.ts": { "maxDuration": 10 }
+  },
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+        { "key": "Permissions-Policy", "value": "microphone=(self), camera=(), geolocation=()" },
+        { "key": "Strict-Transport-Security", "value": "max-age=63072000; includeSubDomains" }
+      ]
+    },
+    {
+      "source": "/api/(.*)",
+      "headers": [{ "key": "Cache-Control", "value": "no-store" }]
+    }
+  ]
+}

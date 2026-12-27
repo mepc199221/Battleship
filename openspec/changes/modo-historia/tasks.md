@@ -48,3 +48,9 @@
 - [x] 7.2 Mover el barco: botones grandes y táctiles (sin repetición al mantener pulsado), deslizar sobre la escena con puntero (> 40 px cambia un carril; un toque corto sigue disparando; `touch-action: pan-y`), teclado (flechas, A/D; Espacio/Enter disparan a lo que hay bajo la mira o al más cercano) y ayuda «Desliza · ← → · Voz» que se oculta tras la primera partida. La simulación y los eventos `carriles` no cambian. Prueba: `19_historia_controles.spec.ts`.
 - [x] 7.3 Control por voz opcional y apagado por defecto (botón «🎤 Voz» con `aria-pressed`, `es-419`, micrófono solo al activarlo): analizador puro `ordenes_voz.ts`, disparos como eventos normales con la recarga de 0,35 s, última orden con `aria-live`, aviso sin soporte, ayuda plegable y micrófono apagado al terminar la ruta y al salir. Prueba: `19_historia_controles.spec.ts`.
 - [x] 7.4 Pruebas: unitarias del analizador (`tests/unit/historia_ordenes_voz.spec.ts`) y E2E con `SpeechRecognition` simulado, gestos de puntero, teclado, botones, origen del efecto, apagado del micrófono y 390 px.
+
+## 8. Campaña: desbloqueo país por país (BS-dev-backend-online)
+
+- [x] 8.1 Módulo puro `src/engine/historia/campana.ts`: orden determinista (nivel y luego `name_es`), desbloqueo (3 iniciales + 2 por conquista, conquistados siempre abiertos) y puntos/estrellas totales. Prueba: `historia_campana.spec.ts`.
+- [x] 8.2 Servidor: `inicio` rechaza un país bloqueado (403 `country_locked`); `progreso` añade `desbloqueados`, `siguientes`, `puntos_totales`, `estrellas_totales`, `conquistados_total`; `fin` añade `puntos_totales` y `desbloqueados_nuevos`. Prueba: `historia_servidor.spec.ts`.
+- [x] 8.3 `scripts/qa_real/fase_historia.mjs` comprueba el 403 de un país bloqueado, la apertura de 2 países y los puntos tras conquistar. Solo QA (`node --check` hecho; no ejecutado: aún no desplegado).

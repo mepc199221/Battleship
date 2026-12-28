@@ -16,3 +16,6 @@ Reglas:
 - Sentry: solo el id interno del usuario como contexto.
 - Trabaja en tu rama `online/<tema>`, no toques `main` ni `main-online` directamente y no hagas commit sin que se te pida.
 - Marca cada tarea de `tasks.md` al completarla y deja la evidencia (comando y resultado).
+
+## Regla de datos sensibles (obligatoria)
+Lee `docs/seguridad/REGLAS_DATOS_SENSIBLES.md`. En resumen: ni identificadores de usuario, ni correos, ni saldos o transacciones en el código, en registros de actividad, errores o telemetría (las pruebas generan sus datos y los borran; las claves solo en `.env`/variables de entorno). Lo sensible nuevo (artefactos, saldo, recargas) se cifra por usuario con `api/_lib/cifrado/usuario.ts` (HKDF + AES-256-GCM con nonce aleatorio + seudónimo para trazar). Todo cambio es ADITIVO: no cifres de nuevo ni migres lo que ya existe (salas, chat, ranking, historia, sesión) y no rompas pruebas existentes.

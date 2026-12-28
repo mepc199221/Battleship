@@ -52,3 +52,7 @@ video/node_modules
 video/out
 video/public/generado
 video/.venv
+
+scripts/qa_real/.salida_*.txt
+scripts/qa_real/capturas_prod/
+scripts/qa_real/.resultado_*.json

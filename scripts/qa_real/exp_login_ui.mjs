@@ -12,12 +12,12 @@ p.on('pageerror', (e) => console.log('ERROR JS', e.message.slice(0, 200)));
 p.on('requestfailed', (r) => console.log('RED FALLÓ', r.method(), r.url().slice(0, 120), r.failure()?.errorText));
 p.on('response', (r) => { if (r.url().includes('/api/') || r.url().includes('supabase')) console.log('RESP', r.status(), r.request().method(), r.url().replace(BASE, '').slice(0, 100)); });
 await p.goto(BASE + '/');
-await p.getByTestId('home-start-cpu').click();
-await p.getByTestId('mode-online').click();
+await p.getByTestId('home-login').click();
 await p.getByTestId('auth-usuario').fill('qa_ana');
 await p.getByTestId('auth-clave').fill(est.usuarios.qa_ana.clave);
 p.on('websocket', (ws) => { console.log('WS abierto', ws.url().replace(/apikey=[^&]+/, 'apikey=…').slice(0, 110)); ws.on('framesent', (f) => console.log('  →', String(f.payload).slice(0, 230))); ws.on('framereceived', (f) => console.log('  ←', String(f.payload).slice(0, 230))); ws.on('close', () => console.log('WS cerrado')); });
 await p.getByTestId('auth-submit').click();
+await p.getByTestId('home-start-online').click({ timeout: 20000 }); // tras iniciar sesión se vuelve a la portada
 await p.getByTestId('online-menu').waitFor({ timeout: 20000 });
 await p.getByTestId('online-menu-friends').click();
 await p.waitForTimeout(14000);

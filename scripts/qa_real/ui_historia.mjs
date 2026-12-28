@@ -17,11 +17,11 @@ try {
   page.on('pageerror', (e) => errores.push(`pageerror: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error' && !/status of (404|409)/.test(m.text())) errores.push(`consola: ${m.text().slice(0, 200)}`); });
   await page.goto(BASE + '/');
-  await page.getByTestId('home-start-cpu').click({ timeout: 20000 });
-  await page.getByTestId('mode-online').click({ timeout: 20000 });
+  await page.getByTestId('home-login').click({ timeout: 20000 });
   await page.getByTestId('auth-usuario').fill(usuario);
   await page.getByTestId('auth-clave').fill(clave);
   await page.getByTestId('auth-submit').click();
+  await page.getByTestId('home-start-online').click({ timeout: 20000 }); // tras iniciar sesión se vuelve a la portada
   await page.getByTestId('online-menu').waitFor({ timeout: 20000 });
   check('inicio de sesión online', true);
   await page.goto(BASE + '/');

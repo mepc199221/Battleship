@@ -22,11 +22,11 @@ async function abrir(nombre) {
   page.on('pageerror', (e) => errores.push(`${nombre}: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error' && !/status of (404|409)/.test(m.text())) errores.push(`${nombre} consola: ${m.text().slice(0, 160)}`); });
   await page.goto(BASE + '/');
-  await page.getByTestId('home-start-cpu').click({ timeout: 20000 });
-  await page.getByTestId('mode-online').click({ timeout: 20000 });
+  await page.getByTestId('home-login').click({ timeout: 20000 });
   await page.getByTestId('auth-usuario').fill(`qa_${nombre}`);
   await page.getByTestId('auth-clave').fill(est.usuarios[`qa_${nombre}`].clave);
   await page.getByTestId('auth-submit').click();
+  await page.getByTestId('home-start-online').click({ timeout: 20000 }); // tras iniciar sesión se vuelve a la portada
   await page.getByTestId('online-menu').waitFor({ timeout: 20000 });
   return { nombre, context, page };
 }

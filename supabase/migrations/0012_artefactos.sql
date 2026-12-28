@@ -134,6 +134,16 @@ revoke all on function public.art_libro_inmutable() from public, anon, authentic
 drop trigger if exists wallet_ledger_inmutable on public.wallet_ledger;
 create trigger wallet_ledger_inmutable before update or delete on public.wallet_ledger
   for each row execute function public.art_libro_inmutable();
+-- Tampoco se puede vaciar de golpe (TRUNCATE no dispara los triggers por fila).
+create or replace function public.art_libro_sin_truncate() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  raise exception 'el libro de Anclas es inmutable' using errcode = '42501';
+end $$;
+revoke all on function public.art_libro_sin_truncate() from public, anon, authenticated;
+drop trigger if exists wallet_ledger_sin_truncate on public.wallet_ledger;
+create trigger wallet_ledger_sin_truncate before truncate on public.wallet_ledger
+  for each statement execute function public.art_libro_sin_truncate();
 
 -- Semilla del catálogo de la Fase 1 (cosméticos y consumibles Reparación y Radio). Los precios son datos: se cambian aquí.
 insert into public.item_catalog (id, kind, rarity, price, modes, permanent, max_stock, slots, sort) values

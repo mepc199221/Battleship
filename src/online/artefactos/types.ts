@@ -98,6 +98,24 @@ export interface historial_respuesta {
   next_cursor: string | null;
 }
 
+/** Partida de una sala «artefactos» (`GET /api/artefactos/partidas`; historial aparte, fuera de «Mi récord» y del ranking). */
+export interface partida_artefactos {
+  room_id: string;
+  won: boolean;
+  /** Milisegundos Unix. */
+  finished_at: number;
+  shots: number;
+  hits: number;
+  opponent_shots: number;
+  opponent_hits: number;
+  opponent_nickname: string;
+}
+export interface partidas_respuesta {
+  matches: partida_artefactos[];
+  /** Cursor opaco; `null` si no hay más. */
+  next_cursor: string | null;
+}
+
 /** Equipo de una ruta de historia (se declara en `POST /api/historia/inicio`, campo opcional `equipo`). */
 export interface linea_equipo_api {
   item_id: 'reparacion' | 'radio';

@@ -34,6 +34,8 @@ export interface mock_options {
   random?: () => number;
   /** Fase 3: existencias de Desvío por usuario (por defecto 1 cada uno). Se descuentan al declararlo, como el servidor real. */
   desvio_stock?: (user_id: string) => number;
+  /** Fase 3: inventario externo (lo usa el simulado completo para compartirlo con la tienda simulada). Sustituye a `desvio_stock`. */
+  inventory?: { qty(user_id: string): number; consume(user_id: string): void };
 }
 
 interface chat_record extends chat_message {
@@ -148,7 +150,25 @@ export function create_mock_rooms_server(options: mock_options = {}): mock_rooms
   }
 
   const stock = new Map<string, number>();
-  const stock_of = (id: string) => stock.get(id) ?? options.desvio_stock?.(id) ?? 1;
+  const stock_of = (id: string) => (options.inventory ? options.inventory.qty(id) : (stock.get(id) ?? options.desvio_stock?.(id) ?? 1));
+  const consume_desvio = (id: string) => {
+    if (options.inventory) options.inventory.consume(id);
+    else stock.set(id, stock_of(id) - 1);
+  };
+
+  /** Historial aparte de salas `artefactos` terminadas (`GET /api/artefactos/partidas`), solo con lo que ve cada jugador. */
+  function artifact_matches(user: mock_user, cursor: string | null) {
+    const mine = [...rooms.values()].filter((r) => r.rules === 'artefactos' && r.status === 'finished' && r.winner_id && is_member(r, user));
+    const rows = mine.map((r) => {
+      const opponent = other_of(r, user.id)!;
+      const count = (id: string, only_hits: boolean) => r.shots.filter((x) => x.shooter_id === id && (!only_hits || x.result !== 'water')).length;
+      return { room_id: r.code, won: r.winner_id === user.id, finished_at: r.last_activity, shots: count(user.id, false), hits: count(user.id, true), opponent_shots: count(opponent.id, false), opponent_hits: count(opponent.id, true), opponent_nickname: opponent.nickname };
+    });
+    rows.sort((a, b) => b.finished_at - a.finished_at);
+    const start = cursor ? Number(cursor) : 0;
+    if (!Number.isInteger(start) || start < 0) fail(400, 'invalid_request', 'La petición no es válida.');
+    return { matches: rows.slice(start, start + 20), next_cursor: start + 20 < rows.length ? String(start + 20) : null };
+  }
 
   function create_record(host: mock_user, guest: mock_user | null, rules: room_rules = 'clasica'): room_record {
     const t = now();
@@ -369,6 +389,12 @@ export function create_mock_rooms_server(options: mock_options = {}): mock_rooms
     const input = (body ?? {}) as Record<string, unknown>;
     const route = `${method} ${path}`;
 
+    if (route === 'GET /api/artefactos/inventario') {
+      const qty = stock_of(user.id);
+      return { items: qty > 0 ? [{ item_id: 'desvio', qty }] : [], equipment: { casco: null, estela: null, hundimiento: null } };
+    }
+    if (route === 'GET /api/artefactos/partidas') return artifact_matches(user, params.get('cursor'));
+
     if (route === 'POST /api/rooms') {
       const rules = input.rules ?? 'clasica';
       if (rules !== 'clasica' && rules !== 'artefactos') fail(400, 'invalid_request', 'La regla de la sala no es válida.');
@@ -418,7 +444,7 @@ export function create_mock_rooms_server(options: mock_options = {}): mock_rooms
         if (!valid) fail(400, 'invalid_fleet', 'La flota no es válida.');
         if (input.item === 'desvio') {
           if (stock_of(user.id) < 1) fail(403, 'not_owned', 'No tiene ese artículo.');
-          stock.set(user.id, stock_of(user.id) - 1);
+          consume_desvio(user.id);
           room.loadouts.set(user.id, { item_id: 'desvio', charges_left: cargas_desvio });
         }
         room.fleets.set(user.id, valid);

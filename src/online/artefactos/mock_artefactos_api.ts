@@ -8,7 +8,7 @@ import { calcular_bonificacion, catalogo_fase1, dia_utc, item_por_id, max_qty_co
 import { api_error, type http_method, type http_transport } from '../http';
 import type {
   bonificacion_respuesta, catalogo_respuesta, comprar_respuesta, equipamiento, equipar_respuesta, historial_respuesta,
-  inventario_respuesta, movimiento, ranura, saldo_respuesta,
+  inventario_respuesta, movimiento, partida_artefactos, partidas_respuesta, ranura, saldo_respuesta,
 } from './types';
 import { errores_artefactos, type codigo_error_artefactos } from './types';
 
@@ -25,7 +25,7 @@ export interface mock_artefactos_api extends http_transport {
   /** Hace fallar la próxima petición con el código indicado (por defecto `internal_error`, 500). */
   fail_next(code?: string, status?: number): void;
   /** Estado para aserciones y para simular premios ganados jugando. */
-  state: { balance: number; inventory: Map<string, number>; equipment: equipamiento; streak: number; ultimo_bono: string | null; ganado_hoy: number };
+  state: { balance: number; inventory: Map<string, number>; equipment: equipamiento; streak: number; ultimo_bono: string | null; ganado_hoy: number; partidas: partida_artefactos[] };
   /** Simula que el servidor acredita Anclas por jugar (historia). */
   acreditar(anclas: number): void;
 }
@@ -41,6 +41,7 @@ export function crear_mock_artefactos_api(opciones: mock_artefactos_opciones = {
     streak: 0,
     ultimo_bono: null,
     ganado_hoy: 0,
+    partidas: [],
   };
   const compras = new Map<string, comprar_respuesta>();
   const libro: movimiento[] = [];
@@ -179,6 +180,13 @@ export function crear_mock_artefactos_api(opciones: mock_artefactos_opciones = {
           if (!Number.isInteger(desde) || desde < 0) throw err('invalid_request');
           const trozo = libro.slice(desde, desde + pagina);
           return { movements: trozo, next_cursor: desde + pagina < libro.length ? String(desde + pagina) : null } satisfies historial_respuesta as T;
+        }
+        case 'partidas': {
+          necesita('GET');
+          const desde = Number(url.searchParams.get('cursor') ?? 0);
+          if (!Number.isInteger(desde) || desde < 0) throw err('invalid_request');
+          const todas = [...state.partidas].sort((a, b) => b.finished_at - a.finished_at);
+          return { matches: todas.slice(desde, desde + pagina), next_cursor: desde + pagina < todas.length ? String(desde + pagina) : null } satisfies partidas_respuesta as T;
         }
         default:
           throw err('not_found');

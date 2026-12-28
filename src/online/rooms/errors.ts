@@ -1,4 +1,5 @@
 import { api_error } from '../http';
+import { errores_sala } from '../artefactos/textos';
 
 /** Mensajes en español para los códigos de error estables del contrato (y los que añade la sala). */
 const messages: Record<string, string> = {
@@ -16,8 +17,7 @@ const messages: Record<string, string> = {
   unauthenticated: 'Su sesión caducó: vuelva a entrar.',
   unauthorized: 'Su sesión caducó: vuelva a entrar.', // antiguo; el backend real emite `unauthenticated`
   room_closed: 'Esa sala ya está cerrada.',
-  items_not_allowed: 'Esta sala es clásica: no admite artículos.',
-  not_owned: 'No tiene ese artículo.',
+  ...errores_sala,
   not_invited: 'Esta sala es solo para el jugador invitado.',
   game_not_over: 'La partida aún no terminó.',
   not_friends: 'Solo puede retar a sus amigos aceptados.',

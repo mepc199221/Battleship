@@ -13,6 +13,14 @@ export const es = {
   'moneda.nombre_one': 'Ancla',
   'moneda.nombre_other': 'Anclas',
 
+  // Artículo de partida «Desvío» y errores de sala «artefactos» (la pantalla lee `src/online/artefactos/textos.ts`; claves previstas para i18n)
+  'artefactos.item.desvio.nombre': 'Desvío',
+  'artefactos.item.desvio.descripcion': 'Desvía hacia el agua hasta 2 misiles que apunten a uno de tus buques.',
+  'artefactos.sala.regla_clasica': 'Clásica',
+  'artefactos.sala.regla_artefactos': 'Artefactos',
+  'artefactos.error.items_not_allowed': 'Esta sala es clásica: no admite artículos.',
+  'artefactos.error.not_owned': 'No tienes ese artículo.',
+
   'comun.nivel_1': 'Recluta',
   'comun.nivel_2': 'Veterano',
   'comun.nivel_3': 'Élite',

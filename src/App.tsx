@@ -36,11 +36,13 @@ import { cancel_speech, is_narrative_enabled, set_voice_replies_enabled, speak_e
 import { play_ui_click, set_sound_enabled } from './services/sound_engine';
 import { is_online_enabled } from './online/app/online_flag';
 import { hay_sesion } from './online/auth/hay_sesion';
+import { sala as textos_sala } from './online/artefactos/textos';
 import { parse_online_route } from './online/app/online_routes';
 
 // Modo online: solo se descarga si el interruptor está activo (VITE_ONLINE=on o ?online=on en pruebas).
 const HistoriaApp = lazy(() => import('./components/historia/HistoriaApp'));
 const OnlineApp = lazy(() => import('./online/app/OnlineApp'));
+const PracticaDesvio = lazy(() => import('./online/artefactos/PracticaDesvio'));
 
 type screen = 'map' | 'placement' | 'battle';
 
@@ -109,6 +111,8 @@ export default function App() {
   const [tour_open, set_tour_open] = useState(false);
   // Partida de práctica del tutorial: no toca la memoria ni el arsenal guardados.
   const [practica, set_practica] = useState(false);
+  // Práctica con Desvío (solo con sesión y artículo poseído): no consume inventario ni da premios.
+  const [practica_desvio, set_practica_desvio] = useState(false);
   const [seconds_left, set_seconds_left] = useState(confirm_timeout_s);
   const partida_guardada_ref = useRef<number | null>(null);
   const memoria_activa = is_memory_enabled();
@@ -166,7 +170,7 @@ export default function App() {
 
   // Al terminar la partida se guardan las ráfagas (las que sobran + la recompensa) para la siguiente.
   useEffect(() => {
-    if (!game || game.phase === 'battle' || !is_arsenal_enabled() || practica) return;
+    if (!game || game.phase === 'battle' || !is_arsenal_enabled() || practica || game.practice) return;
     if (arsenal_guardado_ref.current === game.started_at) return;
     arsenal_guardado_ref.current = game.started_at;
     const intacta = game.player_board.ships.every((s) => !is_ship_sunk(game.player_board, s));
@@ -191,7 +195,15 @@ export default function App() {
   const begin_battle = () => {
     if (!selected || player_fleet.ships.length !== fleet_specs.length) return;
     set_memoria_estado('');
-    battle.start_game({ country_name: selected.name_es, difficulty: selected.level, player_board: player_fleet, memoria: memoria_activa && !practica ? memoria : null, starting_salvos: is_arsenal_enabled() && !practica ? load_arsenal() : 0 });
+    const con_desvio = practica_desvio && !practica;
+    battle.start_game({
+      country_name: selected.name_es,
+      difficulty: selected.level,
+      player_board: player_fleet,
+      memoria: memoria_activa && !practica && !con_desvio ? memoria : null,
+      starting_salvos: is_arsenal_enabled() && !practica && !con_desvio ? load_arsenal() : 0,
+      ...(con_desvio ? { practice_items: ['desvio'] } : {}),
+    });
     set_recompensa('');
     set_screen('battle');
   };
@@ -667,7 +679,12 @@ export default function App() {
       )}
 
       {screen === 'placement' && selected && (
-        <main data-testid="screen-placement">
+        <main data-testid="screen-placement" className="space-y-3">
+          {mode === 'cpu' && !practica && (
+            <Suspense fallback={null}>
+              <PracticaDesvio value={practica_desvio} on_change={set_practica_desvio} />
+            </Suspense>
+          )}
           <FleetPlacement
             board={player_fleet}
             on_change={set_player_fleet}
@@ -702,6 +719,11 @@ export default function App() {
             last_shot={battle.last_shots.enemy}
           />
           <div className="flex flex-col gap-4">
+            {game.practice && (
+              <p data-testid="practica-banner" role="status" className="panel border-amber-400 px-3 py-2 text-xs text-amber-300">
+                {textos_sala.practica.banner} <b data-testid="practica-cargas">{textos_sala.practica.cargas(game.practice.desvio_charges)}</b>
+              </p>
+            )}
             <div className="panel p-3">
               <GeneralCard testid="enemy-general" seed={selected.name_en} level={selected.level} title={`General de ${selected.name_es}`} subtitle="Comandante enemigo" size={64} />
             </div>

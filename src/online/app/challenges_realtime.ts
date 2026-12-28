@@ -7,7 +7,7 @@ import type { realtime_client_like } from './presence_realtime';
 import type { challenge_source } from './sim_sources';
 
 interface broadcast_channel {
-  on(type: 'broadcast', filter: { event: string }, callback: (message: { payload?: { code?: string; from_id?: string } }) => void): broadcast_channel;
+  on(type: 'broadcast', filter: { event: string }, callback: (message: { payload?: { code?: string; from_id?: string; rules?: string } }) => void): broadcast_channel;
   subscribe(): broadcast_channel;
 }
 type client_with_broadcast = { channel(name: string, options?: { config?: Record<string, unknown> }): unknown; removeChannel(channel: unknown): unknown };
@@ -31,7 +31,7 @@ export function create_realtime_challenges(options: {
         channel = ch;
         ch.on('broadcast', { event: 'challenge_received' }, ({ payload }) => {
           if (!payload?.code || !payload.from_id) return;
-          listener({ code: payload.code, from_id: payload.from_id, from_nickname: options.nickname_of(payload.from_id) ?? 'Un amigo' });
+          listener({ code: payload.code, from_id: payload.from_id, from_nickname: options.nickname_of(payload.from_id) ?? 'Un amigo', ...(payload.rules === 'artefactos' ? { rules: 'artefactos' as const } : {}) });
         }).subscribe();
       });
       return () => {

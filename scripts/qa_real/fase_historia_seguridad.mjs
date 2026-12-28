@@ -83,9 +83,9 @@ const M = await import(pathToFileURL(path.join(tmp, 'motor.mjs')).href);
 function bot(semilla, nivel, error = 0) {
   const sim = new M.Simulacion(semilla, nivel);
   while (!sim.terminada && sim.paso_n < 20000) { M.bot_jugar(sim, error); sim.paso(); }
-  return { disparos: sim.registro_disparos, carriles: sim.registro_carriles, res: sim.resultado() };
+  return { disparos: sim.registro_disparos, carriles: sim.registro_carriles, usos: sim.registro_usos, res: sim.resultado() };
 }
-const cuerpo_fin = (run_id, b) => ({ run_id, eventos: b.disparos, carril: b.carriles });
+const cuerpo_fin = (run_id, b) => ({ run_id, eventos: b.disparos, carril: b.carriles, ...(b.usos?.length ? { usos: b.usos } : {}) });
 
 // ---------- JWT forjados (con el secreto del proyecto QA; solo para comprobar el rechazo) ----------
 const b64 = (o) => Buffer.from(typeof o === 'string' ? o : JSON.stringify(o)).toString('base64url');
@@ -100,11 +100,11 @@ const UUID0 = '00000000-0000-4000-8000-000000000000';
 try {
   console.log('Preparando usuarios desechables…');
   const U = {};
-  for (const x of ['ana', 'beto', 'bot', 'replay', 'ritmo', 'orden', 'coord', 'tgrande', 'tneg', 'raro', 'vacio', 'r1', 'r2', 'r3', 'r4', 'ghost']) U[x] = await usuario(x);
+  for (const x of ['ana', 'beto', 'bot', 'replay', 'ritmo', 'orden', 'coord', 'tgrande', 'tneg', 'raro', 'vacio', 'r1', 'r2', 'r3', 'r4', 'ghost', 'uso1', 'uso2', 'uso3', 'uso4', 'uso5', 'uso6']) U[x] = await usuario(x);
   // r2/r3: cierres concurrentes (4.2). Todas las partidas «profundas» se abren ahora y comparten una única espera.
-  const profundos = ['bot', 'replay', 'ritmo', 'orden', 'coord', 'tgrande', 'tneg', 'raro', 'vacio', 'r2', 'r3', 'ana', 'beto'];
+  const profundos = ['uso1', 'uso2', 'uso3', 'uso4', 'uso5', 'uso6', 'bot', 'replay', 'ritmo', 'orden', 'coord', 'tgrande', 'tneg', 'raro', 'vacio', 'r2', 'r3', 'ana', 'beto'];
   const ini = await Promise.all(profundos.map((x) => inicio(U[x])));
-  check('setup: 13 partidas abiertas (inicio 200)', ini.every((r) => r.status === 200), ini.map((r) => r.status).join(','));
+  check('setup: 19 partidas abiertas (inicio 200)', ini.every((r) => r.status === 200), ini.map((r) => r.status).join(','));
   const T0 = Date.now();
 
   // ═══ 1. Forma del cuerpo de `fin` (no debe tocar la partida ni dar 5xx) ═══
@@ -147,6 +147,16 @@ try {
     'carril t null': { run_id: rid, eventos: [], carril: [{ t: null, c: 1 }] },
     '601 eventos': { run_id: rid, eventos: ev(601, 10) },
     '3000 eventos (cuerpo > 64 KB)': { run_id: rid, eventos: ev(3000, 1) },
+    // Radio (usos): forma inválida → 400
+    'usos no array (string)': { run_id: rid, eventos: [], usos: 'x' },
+    'usos objeto': { run_id: rid, eventos: [], usos: { t: 1 } },
+    'usos [null]': { run_id: rid, eventos: [], usos: [null] },
+    'usos [numero]': { run_id: rid, eventos: [], usos: [5] },
+    'uso t string': { run_id: rid, eventos: [], usos: [{ t: '5000' }] },
+    'uso t null': { run_id: rid, eventos: [], usos: [{ t: null }] },
+    'uso sin t': { run_id: rid, eventos: [], usos: [{}] },
+    'usos demasiados (3 > 2)': { run_id: rid, eventos: [], usos: [{ t: 5000 }, { t: 8000 }, { t: 11000 }] },
+    'usos 601': { run_id: rid, eventos: [], usos: Array.from({ length: 601 }, (_, i) => ({ t: 1000 + i * 2000 })) },
     '601 carriles': { run_id: rid, eventos: [], carril: Array.from({ length: 601 }, (_, i) => ({ t: i + 1, c: 1 })) },
   };
   for (const [n, c] of Object.entries(casos400)) {
@@ -424,6 +434,22 @@ try {
   check('eventos exóticos pero válidos (t fraccionario, -0, bordes, carril repetido) → 200 sin 5xx', raro.status === 200 && ['derrota', 'invalida', 'completada'].includes(raro.datos?.status), `${raro.status} ${raro.texto.slice(0, 120)}`);
   const vacio = await fin(U.vacio, { run_id: U.vacio.run, eventos: [] });
   check('sin disparos ni carriles (carril omitido): 200 y NO conquista', vacio.status === 200 && vacio.datos.conquistado === false, `${vacio.status} ${vacio.texto.slice(0, 120)}`);
+
+  console.log('\n### 9a. Usos del Radio (nivel 1 no tiene cajas: cualquier uso es imposible)');
+  const caso_uso = async (n, u, usos, esperado) => {
+    const r = await fin(u, { run_id: u.run, eventos: [], usos });
+    const est = await estado_run(u.run);
+    check(`usos ${n}: ${esperado}`, r.status === esperado && (esperado !== 422 || est?.status === 'invalida'), `${r.status} ${r.texto.slice(0, 100)} run=${JSON.stringify(est)}`);
+  };
+  await caso_uso('uso imposible (sin bodega)', U.uso1, [{ t: 9000 }], 422);
+  await caso_uso('tiempos no crecientes', U.uso2, [{ t: 9000 }, { t: 8000 }], 422);
+  await caso_uso('tiempos repetidos', U.uso3, [{ t: 9000 }, { t: 9000 }], 422);
+  await caso_uso('t negativo', U.uso4, [{ t: -1 }], 422);
+  await caso_uso('t = 1e308 (fuera de la ruta)', U.uso5, [{ t: 1e308 }], 422);
+  { // compatibilidad: sin `usos` (cliente anterior) y `usos: []` siguen valiendo
+    const r = await fin(U.uso6, { run_id: U.uso6.run, eventos: [], usos: [] });
+    check('usos [] (o ausente) → 200 sin 5xx', r.status === 200, `${r.status} ${r.texto.slice(0, 100)}`);
+  }
 
   console.log('\n### 9b. Jugador perfecto (bot) y reproducción');
   const b1 = bot(U.bot.seed, 1);

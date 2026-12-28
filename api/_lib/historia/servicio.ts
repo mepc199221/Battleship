@@ -112,7 +112,7 @@ export function crear_handlers_historia(deps: dependencias_historia) {
     fin: crear_handler({
       metodos: ['POST'],
       async ejecutar(ctx) {
-        const { run_id, disparos, carriles } = leer_cuerpo_fin(ctx.body);
+        const { run_id, disparos, carriles, usos } = leer_cuerpo_fin(ctx.body);
         const run = await deps.almacen.obtener_run(run_id);
         // Ajena e inexistente son indistinguibles.
         if (!run || run.user_id !== ctx.user_id) throw new ApiError('not_found', 'Partida no encontrada.');
@@ -123,7 +123,7 @@ export function crear_handlers_historia(deps: dependencias_historia) {
           throw imposible();
         };
         try {
-          comprobar_trampas(disparos, carriles, run.level, deps.ahora() - run.started_at);
+          comprobar_trampas(disparos, carriles, run.level, deps.ahora() - run.started_at, usos);
         } catch (e) {
           if (e instanceof ApiError && e.code === 'invalid_run') return invalidar();
           throw e;
@@ -131,7 +131,7 @@ export function crear_handlers_historia(deps: dependencias_historia) {
 
         let r;
         try {
-          r = deps.simular({ semilla: run.seed, nivel: run.level, disparos, carriles });
+          r = deps.simular({ semilla: run.seed, nivel: run.level, disparos, carriles, usos });
         } catch {
           return invalidar();
         }
@@ -140,6 +140,8 @@ export function crear_handlers_historia(deps: dependencias_historia) {
           Number.isFinite(r.puntos) && r.puntos >= 0 && r.casco >= 0 && r.casco <= 5 && r.disparos >= 0 && r.aciertos >= 0 &&
           r.aciertos <= r.disparos && r.duracion_ms >= 0 && r.duracion_ms <= ruta + margen_tiempo_ms && !(r.completada && r.derrota);
         if (!coherente) return invalidar();
+        // Un uso del Radio que la simulación no aceptó (sin bodega o en enfriamiento) es un evento imposible: 422.
+        if (r.radios_usados !== undefined && r.radios_usados < usos.length) return invalidar();
 
         try {
           comprobar_duracion_real(deps.ahora() - run.started_at, r.duracion_ms);

@@ -55,3 +55,14 @@
 - [x] 8.2 Servidor: `inicio` rechaza un país bloqueado (403 `country_locked`); `progreso` añade `desbloqueados`, `siguientes`, `puntos_totales`, `estrellas_totales`, `conquistados_total`; `fin` añade `puntos_totales` y `desbloqueados_nuevos`. Prueba: `historia_servidor.spec.ts`.
 - [x] 8.3 `scripts/qa_real/fase_historia.mjs` comprueba el 403 de un país bloqueado, la apertura de 2 países y los puntos tras conquistar. Solo QA (`node --check` hecho; no ejecutado: aún no desplegado).
 - [x] 8.4 Interfaz de la campaña (`campana.ts`): candado en el selector y el mapa, sin poder zarpar con países bloqueados; abiertos y conquistados distinguibles; totales (puntos, estrellas, «Conquistados N de M»); «¡Nuevo país desbloqueado!» con los nombres de `desbloqueados_nuevos`; sin sesión, desbloqueo calculado en el cliente con el progreso de la pestaña (no se guarda); 403 `country_locked` vuelve al mapa con mensaje. Gancho de pruebas fuera de producción `?historia_desbloquear=todos`. Las pruebas y los scripts de QA usan los 3 iniciales (Afghanistan, Albania, Angola) o siembran el desbloqueo. Prueba: `20_historia_campana.spec.ts`.
+
+## 10. Recompensas: Reparación y Radio (BS-dev-backend-online)
+
+- [x] 10.1 Generador de cajas determinista con sub-generador independiente (nivel 1: ninguna; 2: 1+1; 3: 2+2; separación ≥ 12 s, ninguna en los 6 primeros s ni llegando en los últimos 25 s). Aceptación: el calendario de obstáculos no cambia. Prueba: `historia_recompensas.spec.ts` (huella de rutas antiguas, 300 semillas).
+- [x] 10.2 Recogida por carril, Reparación (+1, tope 5) y bodega de Radio (tope 2); cajas visibles y eventos en el motor. Prueba: `historia_recompensas.spec.ts`.
+- [x] 10.3 Uso del Radio (`usos`, 4 misiles × 2 de daño, reparto determinista, enfriamiento 1,5 s, sin puntos de precisión). Prueba: `historia_recompensas.spec.ts`.
+- [x] 10.4 Servidor: `fin` acepta `usos` (400 forma, 422 tiempos/uso imposible, compatibilidad sin `usos`, sin migración). Prueba: `historia_servidor.spec.ts` (bloque «usos del Radio»).
+- [x] 10.5 Bot: recoge cajas y usa el Radio con ≥ 3 obstáculos. Balance medido con 200 semillas (ver DISENO.md); nivel 3 sube +5 % de vida (roca 9, barco 7, jefe 42) porque el bot pasaba del 95 %. Cambios en pruebas existentes: `vida_para` nivel 3 y `grabar` incluye `usos`.
+- [x] 10.6 `scripts/qa_real/fase_historia_seguridad.mjs` con casos de `usos` (formas inválidas, demasiados, tiempos no crecientes, uso imposible → 422). Solo `node --check` (no ejecutado; nunca contra producción).
+- [ ] 10.7 Cliente (otro agente): dibujar cajas, bodega y botón/tecla del Radio, enviar `usos`, efectos de ráfaga. Contrato en `docs/historia/DISENO.md`.
+

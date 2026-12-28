@@ -4,6 +4,8 @@ export interface EntradaRuta {
   nivel: 1 | 2 | 3;
   disparos: { t: number; x: number; y: number }[];
   carriles: { t: number; c: -1 | 0 | 1 }[];
+  /** Usos del Radio (opcional). */
+  usos?: { t: number }[];
 }
 export interface ResultadoRuta {
   completada: boolean;
@@ -14,6 +16,9 @@ export interface ResultadoRuta {
   aciertos: number;
   duracion_ms: number;
   estrellas: 0 | 1 | 2 | 3;
+  /** Recogidas y radios usados según la simulación (el cliente nunca los aporta). */
+  recogidos?: { reparacion: number; radio: number };
+  radios_usados?: number;
 }
 export type simulador = (e: EntradaRuta) => ResultadoRuta;
 

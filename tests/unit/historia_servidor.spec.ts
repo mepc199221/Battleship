@@ -9,6 +9,10 @@ import { es_error_pg } from '../../api/_lib/historia/almacen_supabase';
 import { ConflictoRunEnCurso, UsuarioInexistente, duracion_max_abierta_ms, duracion_ruta_ms, type EntradaRuta, type ResultadoRuta } from '../../api/_lib/historia/tipos';
 import { comprobar_trampas } from '../../api/_lib/historia/validar';
 import { country_catalog } from '../../src/data/country_catalog';
+import { simular_ruta as simular_real } from '../../api/_lib/historia/motor';
+import { Simulacion } from '../../src/engine/historia';
+import { bot_jugar } from '../../src/engine/historia/bot';
+import { max_usos } from '../../api/_lib/historia/validar';
 
 /** Primeros países de la campaña (siempre abiertos, nivel 1). */
 const PAIS1 = orden_campana()[0];
@@ -435,5 +439,146 @@ test.describe('historia · servidor', () => {
     expect(p.paises).toHaveLength(1);
     const otro_usuario = (await llamar(m.h.progreso, 'GET', otro)).cuerpo;
     expect(otro_usuario).toMatchObject({ puntos_totales: 0, conquistados_total: 0, desbloqueados: orden_campana().slice(0, 3) });
+  });
+});
+
+test.describe('historia · servidor · usos del Radio (10.x)', () => {
+  test.beforeEach(() => { process.env.SUPABASE_JWT_SECRET = secreto; delete process.env.SENTRY_DSN; });
+
+  async function abrir(m: ReturnType<typeof montar>, pais = PAIS1, espera = 60_000) {
+    const { run_id } = (await llamar(m.h.inicio, 'POST', yo, { country: pais })).cuerpo;
+    m.avanzar(espera);
+    return run_id as string;
+  }
+
+  test('usos válidos llegan al motor; sin `usos` (cliente antiguo) funciona y se pasa vacío', async () => {
+    const m = montar({ radios_usados: 2, recogidos: { reparacion: 0, radio: 2 } });
+    const run_id = await abrir(m);
+    const r = await llamar(m.h.fin, 'POST', yo, { run_id, eventos: [], usos: [{ t: 8000 }, { t: 12_000 }] });
+    expect(r.estado).toBe(200);
+    expect(m.entradas[0].usos).toEqual([{ t: 8000 }, { t: 12_000 }]);
+    const m2 = montar();
+    const run2 = await abrir(m2);
+    expect((await llamar(m2.h.fin, 'POST', yo, { run_id: run2, eventos: [] })).estado).toBe(200);
+    expect(m2.entradas[0].usos).toEqual([]);
+  });
+
+  test('forma inválida de `usos`: 400 y la partida sigue en curso', async () => {
+    const m = montar();
+    const run_id = await abrir(m);
+    const malos: unknown[] = [
+      'x', 5, {}, false, [1], [null], [[]], [{}], [{ t: 'a' }], [{ t: NaN }], [{ t: null }], [{ t: '5' }],
+      Array.from({ length: max_usos + 1 }, (_, i) => ({ t: 1000 + i * 2000 })),
+      Array.from({ length: 500 }, (_, i) => ({ t: 1000 + i * 2000 })),
+    ];
+    for (const usos of malos) {
+      const r = await llamar(m.h.fin, 'POST', yo, { run_id, eventos: [], usos });
+      // `false` tampoco es un arreglo.
+      expect(r.estado, JSON.stringify(usos)?.slice(0, 50)).toBe(400);
+    }
+    expect(m.runs.get(run_id)!.status).toBe('en_curso');
+    expect(m.entradas).toHaveLength(0);
+  });
+
+  test('tiempos de `usos` no crecientes, repetidos, negativos o fuera de la ruta: 422 e invalida', async () => {
+    const casos: [string, { t: number }[]][] = [
+      ['no creciente', [{ t: 9000 }, { t: 8000 }]],
+      ['repetido', [{ t: 9000 }, { t: 9000 }]],
+      ['negativo', [{ t: -1 }]],
+      ['fuera de la ruta', [{ t: duracion_ruta_ms(1) + 25_001 }]],
+    ];
+    for (const [nombre, usos] of casos) {
+      const m = montar();
+      const run_id = await abrir(m);
+      const r = await llamar(m.h.fin, 'POST', yo, { run_id, eventos: [], usos });
+      expect(r.estado, nombre).toBe(422);
+      expect(r.cuerpo.error.code).toBe('invalid_run');
+      expect(m.runs.get(run_id)!.status).toBe('invalida');
+      expect(m.entradas).toHaveLength(0);
+    }
+    // el margen es el mismo que el de los demás eventos
+    expect(() => comprobar_trampas([], [], 1, 60_000, [{ t: duracion_ruta_ms(1) + 25_000 }])).not.toThrow();
+  });
+
+  test('uso imposible (el motor acepta menos usos de los enviados): 422 e invalida, sin progreso', async () => {
+    const m = montar({ radios_usados: 0 });
+    const run_id = await abrir(m);
+    const r = await llamar(m.h.fin, 'POST', yo, { run_id, eventos: [], usos: [{ t: 8000 }] });
+    expect(r.estado).toBe(422);
+    expect(m.runs.get(run_id)!.status).toBe('invalida');
+    expect(m.progreso.size).toBe(0);
+  });
+
+  test('con el motor real: un Radio en el nivel 1 (sin cajas) es imposible → 422; dos usos en el nivel 2 también', async () => {
+    const nivel2 = country_catalog.find((c) => c.level === 2)!.name_en;
+    for (const [pais, usos] of [[PAIS1, [{ t: 9000 }]], [nivel2, [{ t: 9000 }, { t: 12_000 }]]] as const) {
+      const m = montar();
+      abrir_todo(m, yo);
+      const h = crear_handlers_historia({ ...m.deps_base, simular: simular_real });
+      const { run_id } = (await llamar(h.inicio, 'POST', yo, { country: pais })).cuerpo;
+      m.avanzar(80_000);
+      const r = await llamar(h.fin, 'POST', yo, { run_id, eventos: [], usos });
+      expect(r.estado, pais).toBe(422);
+    }
+  });
+
+  test('con el motor real: una partida legítima con Radio se acepta y los puntos salen del servidor', async () => {
+    const nivel2 = country_catalog.find((c) => c.level === 2)!.name_en;
+    let semilla = 0;
+    let sim = new Simulacion(1, 2);
+    for (let s = 1; s < 200 && sim.radios_usados === 0; s++) {
+      semilla = s;
+      sim = new Simulacion(s, 2);
+      for (let n = 0; !sim.terminada && n < 12_000; n++) { bot_jugar(sim); sim.paso(); }
+    }
+    expect(sim.radios_usados).toBeGreaterThan(0);
+    const esperado = sim.resultado();
+    const m = montar();
+    abrir_todo(m, yo);
+    const h = crear_handlers_historia({ ...m.deps_base, simular: simular_real, semilla: () => semilla });
+    const { run_id } = (await llamar(h.inicio, 'POST', yo, { country: nivel2 })).cuerpo;
+    m.avanzar(esperado.duracion_ms + 1000);
+    const r = await llamar(h.fin, 'POST', yo, {
+      run_id, eventos: sim.registro_disparos, carril: sim.registro_carriles, usos: sim.registro_usos,
+      // lo que el cliente «afirme» no cuenta:
+      score: 999_999, stars: 3, recogidos: { reparacion: 99, radio: 99 }, radios_usados: 0, casco: 5,
+    });
+    expect(r.estado).toBe(200);
+    expect(r.cuerpo.status).toBe(esperado.completada ? 'completada' : 'derrota');
+    expect(r.cuerpo.score).toBe(Math.round(esperado.puntos));
+    expect(r.cuerpo.stars).toBe(esperado.completada ? esperado.estrellas : 0);
+  });
+
+  test('el mismo registro SIN `usos` no gana lo que ganó el Radio (los usos solo cuentan si se envían)', async () => {
+    let semilla = 0;
+    let sim = new Simulacion(1, 3);
+    for (let s = 1; s < 200 && sim.radios_usados === 0; s++) {
+      semilla = s;
+      sim = new Simulacion(s, 3);
+      for (let n = 0; !sim.terminada && n < 12_000; n++) { bot_jugar(sim); sim.paso(); }
+    }
+    const nivel3 = country_catalog.find((c) => c.level === 3)!.name_en;
+    const m = montar();
+    abrir_todo(m, yo);
+    const h = crear_handlers_historia({ ...m.deps_base, simular: simular_real, semilla: () => semilla });
+    const { run_id } = (await llamar(h.inicio, 'POST', yo, { country: nivel3 })).cuerpo;
+    m.avanzar(100_000);
+    const con = simular_real({ semilla, nivel: 3, disparos: sim.registro_disparos, carriles: sim.registro_carriles, usos: sim.registro_usos });
+    const sin = simular_real({ semilla, nivel: 3, disparos: sim.registro_disparos, carriles: sim.registro_carriles });
+    expect(sin.radios_usados).toBe(0);
+    expect(sin.puntos).toBeLessThanOrEqual(con.puntos);
+    const r = await llamar(h.fin, 'POST', yo, { run_id, eventos: sim.registro_disparos, carril: sim.registro_carriles });
+    expect(r.estado).toBe(200);
+    expect(r.cuerpo.score).toBe(Math.round(sin.puntos));
+  });
+
+  test('concurrencia: dos `fin` simultáneos con `usos` cierran una sola vez (200 y 409), sin doble conquista', async () => {
+    const m = montar({ radios_usados: 1 });
+    const run_id = await abrir(m);
+    const cuerpo = { run_id, eventos: [], usos: [{ t: 8000 }] };
+    const [a, b] = await Promise.all([llamar(m.h.fin, 'POST', yo, cuerpo), llamar(m.h.fin, 'POST', yo, cuerpo)]);
+    expect([a.estado, b.estado].sort()).toEqual([200, 409]);
+    expect(m.progreso.size).toBe(1);
+    expect(m.progreso.get(`${yo}|${PAIS1}`)?.best_score).toBe(900);
   });
 });

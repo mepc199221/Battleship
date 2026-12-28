@@ -97,9 +97,6 @@ export default function HomePage({ on_start_cpu, on_start_versus, on_start_onlin
             </div>
           )}
           {extra_actions && <div className="mt-3 flex justify-center">{extra_actions}</div>}
-          <p className="mt-4 text-xs text-radar-400">
-            v{pkg.version} · por Miguel Pérez
-          </p>
         </div>
       </section>
 

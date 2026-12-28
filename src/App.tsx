@@ -33,6 +33,7 @@ import { construir_partida, crear_memoria_vacia, registrar_partida, type memoria
 import { cancel_speech, is_narrative_enabled, set_voice_replies_enabled, speak_es } from './services/radio_speech';
 import { play_ui_click, set_sound_enabled } from './services/sound_engine';
 import { is_online_enabled } from './online/app/online_flag';
+import { hay_sesion } from './online/auth/hay_sesion';
 import { parse_online_route } from './online/app/online_routes';
 
 // Modo online: solo se descarga si el interruptor está activo (VITE_ONLINE=on o ?online=on en pruebas).
@@ -78,7 +79,7 @@ export default function App() {
   const [online_route] = useState(() => (online_enabled ? parse_online_route(window.location.pathname) : null));
   const [mode, set_mode] = useState<game_mode>(online_route ? 'online' : 'cpu');
   // Acceso o ranking global pedidos desde el modo historia: al salir del modo online se vuelve a historia.
-  const [online_intent, set_online_intent] = useState<{ login: boolean; tab?: 'global' } | null>(null);
+  const [online_intent, set_online_intent] = useState<{ login: boolean; tab?: 'global'; home?: boolean } | null>(null);
   const [show_home, set_show_home] = useState(() => is_home_enabled() && !online_route);
   const [recompensa, set_recompensa] = useState('');
   const arsenal_guardado_ref = useRef<number | null>(null);
@@ -398,9 +399,24 @@ export default function App() {
 
   const in_progress = screen !== 'map' || selected !== null;
   if (show_home) {
+    const con_sesion = hay_sesion();
     return (
       <HomePage
         extra_actions={<InstallButton />}
+        con_sesion={con_sesion}
+        on_login={
+          online_enabled
+            ? () => {
+                set_online_intent({ login: true, home: true });
+                set_mode('online');
+                if (screen !== 'map') {
+                  battle.reset();
+                  set_screen('map');
+                }
+                set_show_home(false);
+              }
+            : undefined
+        }
         in_progress={in_progress}
         on_continue={() => set_show_home(false)}
         on_start_tour={start_tour}
@@ -534,7 +550,8 @@ export default function App() {
             <OnlineApp
               key={online_intent ? (online_intent.login ? 'login' : 'ranking-global') : 'online'}
               on_exit={() => {
-                set_mode(online_intent ? 'historia' : 'cpu');
+                if (online_intent?.home) set_show_home(true);
+                set_mode(online_intent && !online_intent.home ? 'historia' : 'cpu');
                 set_online_intent(null);
               }}
               initial_route={online_intent ? null : online_route}
@@ -542,8 +559,13 @@ export default function App() {
               on_signed_in={
                 online_intent?.login
                   ? () => {
+                      if (online_intent.home) {
+                        set_mode('cpu');
+                        set_show_home(true);
+                      } else {
+                        set_mode('historia');
+                      }
                       set_online_intent(null);
-                      set_mode('historia');
                     }
                   : undefined
               }

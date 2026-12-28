@@ -20,6 +20,10 @@ interface home_page_props {
   on_start_tour?: () => void;
   /** Contenido extra junto a los botones principales (p. ej. «Instalar aplicación»). */
   extra_actions?: React.ReactNode;
+  /** Con el modo online activo: ¿hay sesión? Sin ella solo se ofrece «Iniciar sesión / Registrarte» (y el modo historia). */
+  con_sesion?: boolean;
+  /** Abre el acceso (iniciar sesión o registrarse). */
+  on_login?: () => void;
 }
 
 const sample_countries = ['Brazil', 'Japan', 'France', 'Egypt', 'Canada', 'Australia'];
@@ -43,7 +47,9 @@ const features = [
 
 const examples = ['Atacar Japón', 'Coloca el portaaviones en B3 horizontal', 'Acomoda el crucero en C4 parado', 'Fuego en C4', 'Mándale a D3', 'Ráfaga', 'Sí · Confirmo · Dale', 'No · Mejor no · Cancelar'];
 
-export default function HomePage({ on_start_cpu, on_start_versus, on_start_online, on_start_historia, in_progress, on_continue, on_start_tour, extra_actions }: home_page_props) {
+export default function HomePage({ on_start_cpu, on_start_versus, on_start_online, on_start_historia, in_progress, on_continue, on_start_tour, extra_actions, con_sesion = true, on_login }: home_page_props) {
+  // Con el modo online activo y sin sesión, los modos de juego se ocultan y se pide iniciar sesión.
+  const pedir_login = on_start_online !== undefined && on_login !== undefined && !con_sesion;
   const generals = sample_countries.map((name_en) => country_catalog.find((c) => c.name_en === name_en)).filter((c) => c !== undefined);
 
   return (
@@ -77,6 +83,12 @@ export default function HomePage({ on_start_cpu, on_start_versus, on_start_onlin
                 ▶ Continuar partida
               </button>
             )}
+            {pedir_login ? (
+              <button type="button" data-testid="home-login" className="btn btn-primary px-6 py-3" onClick={on_login}>
+                🔑 Iniciar sesión / Registrarte
+              </button>
+            ) : (
+              <>
             {on_start_online && (
               <button type="button" data-testid="home-start-online" className="btn btn-primary px-6 py-3" onClick={on_start_online}>
                 🌐 Jugar online · reta a tus amigos
@@ -88,6 +100,8 @@ export default function HomePage({ on_start_cpu, on_start_versus, on_start_onlin
             <button type="button" data-testid="home-start-versus" className="btn px-6 py-3" onClick={on_start_versus}>
               ⚔ Versus · 2 a 4 jugadores
             </button>
+              </>
+            )}
           </div>
           {on_start_tour && (
             <div className="mt-3 flex justify-center">

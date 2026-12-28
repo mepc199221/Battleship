@@ -42,3 +42,43 @@ El sistema SHALL limitar el disparo a una recarga de 0,35 s; los disparos que la
 #### Scenario: Ráfaga imposible
 - **WHEN** se envían cinco disparos en un segundo
 - **THEN** solo cuentan los que respetan la recarga
+
+### Requirement: Recompensas Reparación y Radio
+El sistema SHALL generar, de forma determinista desde la semilla y con un generador independiente del de los obstáculos, cajas recogibles que viajan por los carriles: ninguna en el nivel 1, 1 Reparación y 1 Radio en el nivel 2, 2 y 2 en el nivel 3, separadas al menos 12 s, ninguna en los 6 primeros segundos ni llegando al barco en los últimos 25 s. Una caja se recoge si al llegar a la línea del barco el carril del barco es el de la caja; la Reparación da +1 de casco (máximo 5) y el Radio se guarda en una bodega de máximo 2. El uso del Radio (evento `usos`) SHALL lanzar 4 misiles de 2 de daño sobre los obstáculos visibles (salvo el jefe), los más próximos primero, con enfriamiento de 1,5 s, sin contar como disparos ni aciertos. El servidor SHALL calcular puntos y estrellas reejecutando la simulación con los `usos` y rechazar (422) los usos imposibles.
+
+#### Scenario: Calendario de obstáculos intacto
+- **WHEN** se genera la ruta de una semilla con el generador de recompensas añadido
+- **THEN** las apariciones de obstáculos son idénticas a las de antes
+
+#### Scenario: Sin recompensas en el nivel 1
+- **WHEN** se genera la ruta del nivel 1
+- **THEN** no contiene cajas
+
+#### Scenario: Separación y límites
+- **WHEN** se genera cualquier ruta del nivel 2 o 3
+- **THEN** las cajas distan ≥ 12 s, aparecen después de 6 s y llegan al barco antes de los últimos 25 s
+
+#### Scenario: Recogida correcta
+- **WHEN** una caja llega al barco y este está en su carril
+- **THEN** se recoge: la Reparación suma 1 de casco (tope 5) y el Radio entra en la bodega (tope 2)
+
+#### Scenario: Recogida fallida
+- **WHEN** una caja llega al barco y este está en otro carril
+- **THEN** la caja se pierde y no cambia casco ni bodega
+
+#### Scenario: Reparto de la ráfaga
+- **WHEN** se usa el Radio con 3 obstáculos visibles
+- **THEN** los 4 misiles dan 4, 2 y 2 de daño del más próximo al más lejano y el jefe no es objetivo
+
+#### Scenario: Uso sin Radio o en enfriamiento
+- **WHEN** se usa el Radio sin tenerlo, o antes de 1,5 s desde el uso anterior
+- **THEN** no ocurre nada; si el cliente lo envía al servidor, `fin` responde 422
+
+#### Scenario: Puntos sin inflar la precisión
+- **WHEN** el Radio derriba un obstáculo
+- **THEN** suma sus puntos pero no cuenta como disparo ni acierto
+
+#### Scenario: Cliente antiguo
+- **WHEN** `fin` llega sin `usos`
+- **THEN** se procesa como antes
+

@@ -9,6 +9,8 @@ export interface EntradaRuta {
   nivel: 1 | 2 | 3;
   disparos: { t: number; x: number; y: number }[];
   carriles: { t: number; c: -1 | 0 | 1 }[];
+  /** Usos del Radio (opcional; por defecto ninguno). Un uso imposible (sin bodega o en enfriamiento) no hace nada. */
+  usos?: { t: number }[];
 }
 
 export interface ResultadoRuta {
@@ -20,6 +22,10 @@ export interface ResultadoRuta {
   aciertos: number;
   duracion_ms: number;
   estrellas: 0 | 1 | 2 | 3;
+  /** Cajas recogidas (el carril del barco coincidía al llegar), con independencia de que el tope impidiera aprovecharlas. */
+  recogidos: { reparacion: number; radio: number };
+  /** Usos del Radio que la simulación aceptó. */
+  radios_usados: number;
 }
 
 /** Paso fijo de simulación. */
@@ -29,6 +35,7 @@ export const tiempo_paso_ms = (i: number): number => Math.round((i * 1000) / 60)
 
 export const recarga_ms = 350;
 export const casco_inicial = 5;
+export const casco_max = 5;
 export const duracion_ruta_s: Record<nivel_ruta, number> = { 1: 60, 2: 75, 3: 90 };
 export const multiplicador_vida: Record<nivel_ruta, number> = { 1: 1, 2: 1.5, 3: 2 };
 /** Segundos antes del final de la ruta en los que aparece el jefe. */
@@ -52,9 +59,14 @@ export const fichas: Record<tipo_objeto, ficha_tipo> = {
   jefe: { vida: 20, velocidad: 0.12, puntos: 150, radio: 2.3 },
 };
 
+/** Compensación del nivel 3 por las recompensas (ver DISENO.md, «Recompensas»). */
+export const vida_extra_nivel3 = 1.05;
+
 /** Vida de un objeto según el nivel: vida base × 1 / 1,5 / 2 redondeada hacia arriba. */
 export function vida_para(tipo: tipo_objeto, nivel: nivel_ruta): number {
-  return Math.ceil(fichas[tipo].vida * multiplicador_vida[nivel]);
+  // Nivel 3 con recompensas: +5 % extra de vida (rocas, barcos y jefe; el misil se mantiene en 2 para no cambiar su carácter).
+  const extra = nivel === 3 && tipo !== 'misil' ? vida_extra_nivel3 : 1;
+  return Math.ceil(fichas[tipo].vida * multiplicador_vida[nivel] * extra);
 }
 
 export interface aparicion {
@@ -67,11 +79,43 @@ export interface aparicion {
   oleada: number;
 }
 
+/** Recompensas recogibles («cajas»): viajan por los carriles como los obstáculos pero no se pueden disparar. */
+export type tipo_caja = 'reparacion' | 'radio';
+export const cajas_por_nivel: Record<nivel_ruta, { reparacion: number; radio: number }> = {
+  1: { reparacion: 0, radio: 0 },
+  2: { reparacion: 1, radio: 1 },
+  3: { reparacion: 2, radio: 2 },
+};
+/** Velocidad de acercamiento de las cajas (fija, sin multiplicador de nivel): tardan 10 s del horizonte al barco. */
+export const caja_velocidad = 0.1;
+/** Segundos que tarda una caja en llegar al barco. */
+export const caja_viaje_ms = 10000;
+/** Separación mínima entre cajas (aparición y llegada). */
+export const caja_separacion_ms = 12000;
+/** Ninguna caja aparece antes de este instante. */
+export const caja_inicio_ms = 6000;
+/** Ninguna caja llega al barco en los últimos 25 s de la ruta (el jefe aparece a los 20 s). */
+export const caja_cierre_ms = 25000;
+/** Bodega del Radio. */
+export const bodega_max = 2;
+export const radio_misiles = 4;
+export const radio_dano = 2;
+export const radio_enfriamiento_ms = 1500;
+
+export interface caja_ruta {
+  id: number;
+  t_ms: number;
+  tipo: tipo_caja;
+  carril: carril;
+}
+
 export interface ruta {
   semilla: number;
   nivel: nivel_ruta;
   duracion_ms: number;
   apariciones: aparicion[];
+  /** Recompensas (vacío en el nivel 1). Sub-generador independiente del de los obstáculos. */
+  cajas: caja_ruta[];
   /** Instantes de inicio de cada oleada (ms). */
   oleadas_ms: number[];
   jefe_ms: number;

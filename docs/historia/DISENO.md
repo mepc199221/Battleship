@@ -60,6 +60,30 @@ Navegas un barco por la ruta marítima de un país. Aparecen obstáculos (barcos
 - **Cálculo:** una sola consulta agregada (`historia_ranking(p_user, p_limit)`, SECURITY DEFINER, solo `service_role`) sobre `story_progress` + `profiles`: puntos = suma de `best_score` de los países conquistados, estrellas = suma de `stars`. Las derrotas y rutas sin conquistar no escriben en `story_progress`, así que no suman. Solo aparecen jugadores con >= 1 conquista.
 - **Orden:** puntos desc; `conquistados` desc; quien conquistó antes (menor `conquered_at` más reciente); nickname. `rank` es la posición (1..n). Top 20; `me` trae mi posición aunque esté fuera; `null` sin conquistas. `total_jugadores` = jugadores con conquistas.
 - **Privacidad:** solo nickname público y agregados; nunca `user_id` ni correo (`is_me` basta para resaltar la propia fila; el servicio aplica además una lista blanca de campos). Sin caché (`no-store`). Sin límite por usuario propio: la consulta está acotada (agregado + 20 filas) y la función de Vercel ya tiene el límite general.
+## Recompensas: Reparación y Radio (10.x)
+
+Petición: «mientras más difícil el nivel, puede tener vidas en el camino u objetos que le ayuden a eliminar obstáculos, como ráfaga de misiles a los objetivos, y es un radio el elemento.»
+
+- **Cajas** (recogibles): viajan por los carriles como los obstáculos pero **no se pueden disparar**. Dos tipos: **Reparación** (❤, +1 de casco, tope 5) y **Radio** (📻, se guarda en la bodega, tope 2). Cantidad por nivel: 1 = ninguna; 2 = 1 Reparación + 1 Radio; 3 = 2 + 2.
+- **Generación** (`generar_cajas` en `rutas.ts`): determinista desde la semilla con un generador aleatorio **independiente** del de los obstáculos (otra mezcla de la semilla), así el calendario de obstáculos no cambia (huella SHA-1 de rutas antiguas verificada en pruebas). Aparición en [6 s, duración − 25 s − 10 s de viaje]: ninguna aparece en los 6 primeros s y ninguna **llega** al barco en los últimos 25 s (el jefe sale a los 20 s). Separación mínima de 12 s (aparición y llegada, misma velocidad). Carril y orden de tipos los decide la semilla. Velocidad fija 0,1/s (10 s de viaje, sin el multiplicador de nivel de los obstáculos).
+- **Recogida:** al llegar a la línea del barco (z ≤ 0) se recoge si el carril del barco (`carril_actual`, el de los eventos `carriles {t,c}`) es el de la caja; si no, se pierde. La caja se cuenta en `recogidos` aunque el tope impida aprovecharla (Reparación con casco 5, Radio con bodega llena).
+- **Uso del Radio:** evento de entrada `usos: [{t}]`. Ráfaga de **4 misiles de 2 de daño**. Objetivos: obstáculos en pantalla **salvo el jefe** (el jefe sigue siendo habilidad del jugador), ordenados del más próximo (menor `z`, luego menor `id`). Con m = min(4, n) objetivos, el misil i va al objetivo i mod m: 1 obstáculo recibe 8; 2 reciben 4 y 4; 3 reciben 4, 2, 2; 4 o más, 2 a cada uno de los 4 más próximos. El daño se suma por objetivo (el sobrante se pierde). Los derribos dan los puntos normales del obstáculo pero **no cuentan como disparos ni aciertos** (la precisión no se infla). Enfriamiento de 1,5 s entre usos. Sin Radio, en enfriamiento o con la ruta terminada no hace nada. Con el campo vacío el Radio se gasta sin efecto. En la misma marca de tiempo el orden es carril, uso, disparo.
+- **Balance (nivel 3):** con recompensas el bot ganaba el 100 % (> 95 %), así que el nivel 3 sube un **+5 % extra de vida** (`vida_extra_nivel3 = 1.05`) a roca, barco y jefe: tras redondear hacia arriba, roca 8 → 9, barco 6 → 7, jefe 40 → 42 (el misil se queda en 2). Medido con 200 semillas y el bot (mismos criterios que antes, estrellas 0/1/2/3):
+  | Caso | Nivel 1 | Nivel 2 | Nivel 3 |
+  |---|---|---|---|
+  | Antes (sin cajas) | 100 % · 0/0/0/200 | 100 % · 0/0/0/200 | 98 % · 4/17/55/124 |
+  | Con cajas, sin ajustar | 100 % | 100 % | 100 % · 0/1/22/177 |
+  | **Final (cajas + 5 % de vida)** | 100 % · 0/0/0/200 | 100 % · 0/0/0/200 | **97,5 % · 5/19/57/119** |
+  En el nivel 3 el bot recoge 2 + 2 cajas y usa ~1,95 Radios por partida; en el nivel 2, ~0,6.
+- **Puntos y estrellas:** solo los calcula el servidor, sin cambios en la fórmula (los derribos por Radio suman puntos de objeto; una Reparación puede devolver el casco 5 para la 3.ª estrella).
+
+### Contrato para el cliente
+
+- **Estado/instantáneas del motor:** `sim.cajas: {id, tipo: 'reparacion'|'radio', carril, z, x}[]` (visibles, `z` 1 = horizonte, 0 = el barco), `proyectar_caja(c)` → `{x, y, rx, ry}` (misma proyección que los obstáculos), `sim.bodega` (0..2), `sim.puede_radio`, `sim.recogidos {reparacion, radio}`, `sim.radios_usados`, `sim.usar_radio()` (devuelve si se aceptó; registra en `sim.registro_usos`), `sim.registro_usos: {t}[]`.
+- **Eventos del paso** (`sim.eventos`): `recogida {id, caja, x, y}`, `caja_perdida {id, caja}`, `radio {impactos: [{id, x, y}]}` (un impacto por misil; vacío si no había objetivos), más los `derribo` de siempre.
+- **`simular_ruta`:** entrada `usos?: {t}[]` (opcional); resultado añade `recogidos {reparacion, radio}` y `radios_usados`. Los campos anteriores no cambian.
+- **API:** `POST /api/historia/fin` acepta `usos?: [{t}]` junto a `eventos` y `carril`. Forma inválida (no es array, elementos sin `t` finito, más de 2) → 400 sin tocar la partida; tiempos no crecientes o fuera de [0, ruta + 25 s] → 422 `invalid_run`; un uso que la simulación no acepta (sin bodega o en enfriamiento) → 422 e `invalida`. Sin `usos`, el cliente anterior funciona igual. El cliente no envía ni puede afirmar recogidas: salen de la simulación del servidor. No hay migración.
+- **Bot / `window.__historia__.autojugar`:** `bot_jugar` ya cambia de carril para recoger la caja más cercana (cuando le faltan < 1,5 s) y usa el Radio con ≥ 3 obstáculos visibles; la interfaz solo debe llamar a `bot_jugar` como hasta ahora y enviar `sim.registro_usos`.
 
 ## Seguridad
 - Anti-trampas: resultado calculado en servidor por reejecución; límites de cadencia y de duración; semilla secreta hasta `inicio` (solo se conoce al empezar, no se puede precomputar).

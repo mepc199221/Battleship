@@ -64,3 +64,13 @@
 - [x] 9.2 Modo historia solo en la portada: se quita del menú de modos (`ModeMenu`) y `home-start-historia` pasa a tarjeta destacada con «Regístrate para guardar tu progreso»; salir del modo historia devuelve a la portada. Las pruebas E2E (`14`–`20`) y `scripts/qa_real/*.mjs` entran con `home-start-historia` (en pruebas con `&inicio=on`). Prueba: `21_rankings_entrada_historia.spec.ts`.
 - [x] 9.3 Registro para guardar: aviso `historia-aviso-registro` + botón `historia-login` en el selector, y «Tu resultado NO se guardó…» + `historia-fin-login` en el diálogo final (sin sesión). El acceso online se abre con una intención en `App.tsx` (`online_intent`) y `OnlineApp` avisa con `on_signed_in`; al iniciar sesión o cancelar se vuelve al modo historia. Sin el interruptor online no hay botón (solo el aviso).
 - [x] 9.4 Dos rankings: `RankingPage` con pestañas «Entre amigos» y «Global» (`RankingGlobal.tsx`, `obtener_ranking_global()` sobre `GET /api/historia/ranking`), dobles en `mock_ranking_api.ts`, `sim_backend.ts` y el banco `friends/harness.tsx`; enlaces «Ver ranking global» en el selector y el diálogo final. Prueba: `21_rankings_entrada_historia.spec.ts`.
+## 10. Recompensas: Reparación y Radio (BS-dev-backend-online)
+
+- [x] 10.1 Generador de cajas determinista con sub-generador independiente (nivel 1: ninguna; 2: 1+1; 3: 2+2; separación ≥ 12 s, ninguna en los 6 primeros s ni llegando en los últimos 25 s). Aceptación: el calendario de obstáculos no cambia. Prueba: `historia_recompensas.spec.ts` (huella de rutas antiguas, 300 semillas).
+- [x] 10.2 Recogida por carril, Reparación (+1, tope 5) y bodega de Radio (tope 2); cajas visibles y eventos en el motor. Prueba: `historia_recompensas.spec.ts`.
+- [x] 10.3 Uso del Radio (`usos`, 4 misiles × 2 de daño, reparto determinista, enfriamiento 1,5 s, sin puntos de precisión). Prueba: `historia_recompensas.spec.ts`.
+- [x] 10.4 Servidor: `fin` acepta `usos` (400 forma, 422 tiempos/uso imposible, compatibilidad sin `usos`, sin migración). Prueba: `historia_servidor.spec.ts` (bloque «usos del Radio»).
+- [x] 10.5 Bot: recoge cajas y usa el Radio con ≥ 3 obstáculos. Balance medido con 200 semillas (ver DISENO.md); nivel 3 sube +5 % de vida (roca 9, barco 7, jefe 42) porque el bot pasaba del 95 %. Cambios en pruebas existentes: `vida_para` nivel 3 y `grabar` incluye `usos`.
+- [x] 10.6 `scripts/qa_real/fase_historia_seguridad.mjs` con casos de `usos` (formas inválidas, demasiados, tiempos no crecientes, uso imposible → 422). Solo `node --check` (no ejecutado; nunca contra producción).
+- [ ] 10.7 Cliente (otro agente): dibujar cajas, bodega y botón/tecla del Radio, enviar `usos`, efectos de ráfaga. Contrato en `docs/historia/DISENO.md`.
+

@@ -1,7 +1,15 @@
 import { generar_ruta } from './rutas.js';
 import { calcular_estrellas, calcular_puntos } from './puntuacion.js';
 import {
+  bodega_max,
+  caja_velocidad,
   casco_inicial,
+  casco_max,
+  radio_dano,
+  radio_enfriamiento_ms,
+  radio_misiles,
+  type caja_ruta,
+  type tipo_caja,
   dt_s,
   fichas,
   prorroga_jefe_s,
@@ -34,7 +42,21 @@ export interface objeto_sim {
   proximo_misil_s: number;
 }
 
+/** Caja de recompensa en vuelo (visible mientras viaja; se recoge o se pierde al llegar a la línea del barco). */
+export interface caja_sim {
+  id: number;
+  tipo: tipo_caja;
+  carril: carril;
+  /** Profundidad: 1 = horizonte, 0 = el barco. */
+  z: number;
+  /** Posición lateral (= carril). */
+  x: number;
+}
+
 export type evento_sim =
+  | { tipo: 'recogida'; id: number; caja: tipo_caja; x: number; y: number }
+  | { tipo: 'caja_perdida'; id: number; caja: tipo_caja }
+  | { tipo: 'radio'; impactos: { id: number; x: number; y: number }[] }
   | { tipo: 'disparo'; x: number; y: number; acierto: boolean; id?: number }
   | { tipo: 'derribo'; id: number; objeto: tipo_objeto; x: number; y: number }
   | { tipo: 'choque'; id: number; objeto: tipo_objeto; x: number; y: number }
@@ -71,6 +93,13 @@ export function proyectar(o: Pick<objeto_sim, 'x' | 'z' | 'tipo'>): pantalla_obj
   return { x: 0.5 + o.x * (0.1 + 0.2 * cerca), y: horizonte + alto_mar * cerca, rx, ry: rx * 1.45 };
 }
 
+/** Proyección de una caja (misma que la de los obstáculos; radio visual fijo de 1). */
+export function proyectar_caja(c: Pick<caja_sim, 'x' | 'z'>): pantalla_objeto {
+  const cerca = 1 - c.z;
+  const rx = 0.04 + 0.07 * cerca;
+  return { x: 0.5 + c.x * (0.1 + 0.2 * cerca), y: horizonte + alto_mar * cerca, rx, ry: rx * 1.45 };
+}
+
 /**
  * Simulación de una ruta con paso fijo de 1/60 s. Es la misma que reejecuta el servidor:
  * el cliente la avanza en vivo y registra los eventos exactos que luego se envían.
@@ -85,6 +114,12 @@ export class Simulacion {
   puntos_objetos = 0;
   disparos = 0;
   aciertos = 0;
+  /** Cajas visibles (el cliente las dibuja como los obstáculos). */
+  cajas: caja_sim[] = [];
+  /** Radios guardados (máximo 2). */
+  bodega = 0;
+  recogidos = { reparacion: 0, radio: 0 };
+  radios_usados = 0;
   completada = false;
   derrota = false;
   duracion_ms = 0;
@@ -93,6 +128,9 @@ export class Simulacion {
   /** Eventos aceptados (lo que se envía al servidor). */
   registro_disparos: { t: number; x: number; y: number }[] = [];
   registro_carriles: { t: number; c: carril }[] = [];
+  registro_usos: { t: number }[] = [];
+  private ultimo_uso_ms = -Infinity;
+  private siguiente_caja = 0;
   private ultimo_disparo_ms = -Infinity;
   private siguiente = 0;
   private jefe_creado = false;
@@ -118,6 +156,46 @@ export class Simulacion {
     if (this.terminada || (c !== -1 && c !== 0 && c !== 1) || c === this.carril_actual || this.registro_carriles.length >= max_cambios_carril) return false;
     this.carril_actual = c;
     this.registro_carriles.push({ t: this.t_ms, c });
+    return true;
+  }
+
+  /** ¿Se puede usar el Radio ahora? (hay uno en la bodega, enfriamiento cumplido y la ruta sigue). */
+  get puede_radio(): boolean {
+    return !this.terminada && this.bodega > 0 && this.t_ms - this.ultimo_uso_ms >= radio_enfriamiento_ms;
+  }
+
+  /**
+   * Usa un Radio: ráfaga de `radio_misiles` (4) misiles de `radio_dano` (2) de daño. Objetivos = obstáculos en pantalla
+   * salvo el jefe, ordenados del más próximo al barco (menor z, luego menor id). Con m = min(4, n) objetivos, el misil i
+   * va al objetivo i mod m (si hay menos de 4, se concentran en los más próximos). Los derribos dan los puntos del
+   * obstáculo pero no cuentan como disparos ni aciertos. Sin Radio o en enfriamiento no hace nada (devuelve false).
+   */
+  usar_radio(): boolean {
+    if (!this.puede_radio) return false;
+    this.bodega--;
+    this.radios_usados++;
+    this.ultimo_uso_ms = this.t_ms;
+    this.registro_usos.push({ t: this.t_ms });
+    const objetivos = this.objetos.filter((o) => o.tipo !== 'jefe').sort((a, b) => a.z - b.z || a.id - b.id).slice(0, radio_misiles);
+    const impactos: { id: number; x: number; y: number }[] = [];
+    const dano = new Map<number, number>();
+    for (let i = 0; i < radio_misiles && objetivos.length > 0; i++) {
+      const o = objetivos[i % objetivos.length];
+      dano.set(o.id, (dano.get(o.id) ?? 0) + radio_dano);
+      const p = proyectar(o);
+      impactos.push({ id: o.id, x: p.x, y: p.y });
+    }
+    this.eventos.push({ tipo: 'radio', impactos });
+    for (const o of objetivos) {
+      const d = dano.get(o.id);
+      if (!d) continue;
+      o.vida -= d;
+      if (o.vida > 0) continue;
+      this.puntos_objetos += fichas[o.tipo].puntos;
+      const p = proyectar(o);
+      this.eventos.push({ tipo: 'derribo', id: o.id, objeto: o.tipo, x: p.x, y: p.y });
+      this.objetos = this.objetos.filter((q) => q !== o);
+    }
     return true;
   }
 
@@ -161,6 +239,8 @@ export class Simulacion {
     // Apariciones programadas.
     while (this.siguiente < r.apariciones.length && r.apariciones[this.siguiente].t_ms <= t) this.crear(r.apariciones[this.siguiente++]);
     if (!this.jefe_creado && t >= r.jefe_ms) this.crear_jefe();
+    while (this.siguiente_caja < r.cajas.length && r.cajas[this.siguiente_caja].t_ms <= t) this.crear_caja(r.cajas[this.siguiente_caja++]);
+    this.mover_cajas();
     // Barco propio hacia su carril.
     const delta = this.carril_actual - this.x_barco;
     const max = velocidad_carril * dt_s;
@@ -217,6 +297,33 @@ export class Simulacion {
     this.objetos.push(base);
   }
 
+  private crear_caja(a: caja_ruta): void {
+    this.cajas.push({ id: a.id, tipo: a.tipo, carril: a.carril, z: 1, x: a.carril });
+  }
+
+  /** Avanza las cajas; al llegar a la línea del barco se recogen si el carril del barco coincide (si no, se pierden). */
+  private mover_cajas(): void {
+    if (this.cajas.length === 0) return;
+    const vivas: caja_sim[] = [];
+    for (const c of this.cajas) {
+      c.z -= caja_velocidad * dt_s;
+      if (c.z > 1e-9) {
+        vivas.push(c);
+        continue;
+      }
+      if (c.carril !== this.carril_actual) {
+        this.eventos.push({ tipo: 'caja_perdida', id: c.id, caja: c.tipo });
+        continue;
+      }
+      this.recogidos[c.tipo]++;
+      if (c.tipo === 'reparacion') this.casco = Math.min(casco_max, this.casco + 1);
+      else this.bodega = Math.min(bodega_max, this.bodega + 1);
+      const p = proyectar_caja({ x: c.x, z: 0 });
+      this.eventos.push({ tipo: 'recogida', id: c.id, caja: c.tipo, x: p.x, y: p.y });
+    }
+    this.cajas = vivas;
+  }
+
   private crear_jefe(): void {
     this.jefe_creado = true;
     const vida = vida_para('jefe', this.nivel);
@@ -239,6 +346,8 @@ export class Simulacion {
       aciertos: this.aciertos,
       duracion_ms: this.duracion_ms,
       estrellas: calcular_estrellas(completada, this.casco, this.disparos, this.aciertos),
+      recogidos: { ...this.recogidos },
+      radios_usados: this.radios_usados,
     };
   }
 }

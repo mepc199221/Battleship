@@ -220,6 +220,23 @@ Durante la batalla suena música de fondo y se puede cambiar entre **3 canciones
 
 **Pruebas:** en `?test_mode=true` la música no arranca sola (`&musica=on` la activa). `tests/unit/music_tracks.spec.ts` valida las pistas y `tests/e2e/06_musica_efectos.spec.ts` cubre el reproductor, el cambio de canción, la persistencia y los efectos.
 
+## Clips para compartir (portada)
+
+La portada tiene un **carrusel de clips verticales 9:16** (`src/components/ClipsCarrusel.tsx`, datos en `src/data/clips_compartir.ts`) para retar a los amigos por WhatsApp:
+
+1. **Reta a tus amigos** (`public/demo/reto_vertical.mp4/.webm/.jpg`, ~20 s): partida contra la computadora.
+2. **Reto: Modo historia** (`public/demo/historia_vertical.mp4/.webm/.jpg`, ~28 s, segundo episodio): conversación de chat que reta al amigo, intercalada con metraje REAL del modo historia (mapa con candados, rocas, barcos, misiles, cambio de carril, jefe, victoria y campaña).
+
+Cada diapositiva tiene póster, reproducir/pausar (nada se reproduce solo; solo la diapositiva visible carga y suena), título, descripción y **Compartir** con su propio texto de reto: Web Share con el archivo si el navegador lo permite; si no, WhatsApp (`wa.me`) con el texto y la URL; y descarga del MP4 como último recurso. Flechas, puntos, teclado ← →, deslizar (scroll-snap y puntero) y `prefers-reduced-motion`. Cada clip es un dato con `idioma` y `reto` con marcador `{url}` (preparado para añadir versiones en otros idiomas).
+
+Regenerar el clip del modo historia (Windows, ffmpeg y `video/.venv` con edge-tts; detalles y guion en `docs/diseno/GUION_VIDEO.md`):
+
+```bash
+node scripts/grabar_historia.mjs            # metraje real (390x844 a factor 2) → video/public/generado/historia/ (PW_PORT=<puerto libre>)
+cd video && npm ci && npm run render:historia   # voz + montaje + mezcla → public/demo/historia_vertical.*
+node scripts/qc_videos.mjs                  # control de calidad (formato, duración, códecs, sonoridad, pico, negros, pósters)
+```
+
 ## Memoria de la IA y bitácora de partidas
 
 La IA enemiga **aprende de cada partida**. Al terminar una batalla (victoria o derrota) el juego la anota en la **bitácora** y actualiza `memoria.json`, un archivo en la raíz del repo que se versiona con git.

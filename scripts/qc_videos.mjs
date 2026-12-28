@@ -36,6 +36,9 @@ const videos = [
   { f: 'partida.webm', w: 1280, h: 720, dur: [45, 60], mb: 8, lufs: [-20, -14], voz: true },
   { f: 'reto_vertical.mp4', w: 1080, h: 1920, dur: [15, 20], mb: 4, lufs: [-16, -12], voz: true },
   { f: 'reto_vertical.webm', w: 1080, h: 1920, dur: [15, 20], mb: 4, lufs: [-16, -12], voz: true },
+  // Clip 2 «Reto: Modo historia»: 9:16, 20-28 s, ≤ 8 MB, ≈ −16,5 LUFS y pico ≤ −3,5 dBFS (receta de mezcla del video principal)
+  { f: 'historia_vertical.mp4', w: 1080, h: 1920, dur: [20, 28], mb: 8, lufs: [-18, -15], pico: -3.5, voz: true, faststart: true },
+  { f: 'historia_vertical.webm', w: 1080, h: 1920, dur: [20, 28], mb: 8, lufs: [-18, -15], pico: -3.5, voz: true },
 ];
 for (const v of videos) {
   const ruta = path.join(demo, v.f);
@@ -51,10 +54,30 @@ for (const v of videos) {
   ok(vid?.pix_fmt === 'yuv420p', `formato de píxel ${vid?.pix_fmt} (yuv420p de rango limitado: colores correctos en todos los reproductores; yuvj420p puede verse desvaído)`, true);
   const { lufs, pico } = medir(ruta);
   ok(lufs >= v.lufs[0] && lufs <= v.lufs[1], `sonoridad ${lufs} LUFS (rango ${v.lufs.join(' a ')})`);
-  ok(pico <= -0.5, `pico ${pico} dBFS (sin saturar, máx. −0,5)`);
+  const tope = v.pico ?? -0.5;
+  ok(pico <= tope, `pico ${pico} dBFS (sin saturar, máx. ${String(tope).replace('.', ',').replace('-', '−')})`);
+  if (v.faststart) {
+    const cab = fs.readFileSync(ruta).subarray(0, 65536);
+    const moov = cab.indexOf('moov'), mdat = cab.indexOf('mdat');
+    ok(moov > 0 && (mdat < 0 || moov < mdat), 'faststart: el átomo moov va antes que mdat (arranque sin descargar todo el archivo)');
+    ok(aud?.codec_name === 'aac' && vid?.profile !== undefined, `perfil de video ${vid?.profile}`);
+  }
   const sil = silencios(ruta), neg = negros(ruta);
   ok(sil.length === 0, `sin silencios largos${sil.length ? ' (' + sil.join(', ') + ' s)' : ''}`, true);
   ok(neg.length === 0, `sin fotogramas negros${neg.length ? ' (' + neg.join(', ') + ' s)' : ''}`);
+}
+
+// Pósters (el del clip 2 debe ser 9:16, ligero y no negro)
+for (const p of ['reto_vertical.jpg', 'historia_vertical.jpg']) {
+  const ruta = path.join(demo, p);
+  console.log(`\n# ${p}`);
+  if (!fs.existsSync(ruta)) { ok(false, `${p}: no existe`); continue; }
+  const v = sonda(ruta).streams[0];
+  ok(v.width === 1080 && v.height === 1920, `resolución ${v.width}x${v.height} (esperada 1080x1920)`);
+  const kb = fs.statSync(ruta).size / 1024;
+  ok(kb <= 600, `tamaño ${kb.toFixed(0)} KB (máx. 600)`);
+  const m = Number([...ffmpeg(['-i', ruta, '-vf', 'signalstats,metadata=print:key=lavfi.signalstats.YAVG', '-f', 'null', '-']).matchAll(/YAVG=([\d.]+)/g)].pop()?.[1]);
+  ok(m > 12, `póster no negro (luma media ${m})`);
 }
 
 console.log(`\n=== QC: ${fallos.length} fallos, ${avisos.length} avisos ===`);

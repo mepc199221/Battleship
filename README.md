@@ -228,6 +228,16 @@ Durante la batalla suena música de fondo y se puede cambiar entre **3 canciones
 
 **Pruebas:** en `?test_mode=true` la música no arranca sola (`&musica=on` la activa). `tests/unit/music_tracks.spec.ts` valida las pistas y `tests/e2e/06_musica_efectos.spec.ts` cubre el reproductor, el cambio de canción, la persistencia y los efectos.
 
+## Conservar la partida al recargar
+
+Si se recarga la página por error, la partida no se pierde:
+
+- **Guarda anti-recarga** (`src/hooks/use_proteger_partida.ts`): mientras hay una partida en curso (batalla contra la computadora, versus, ruta del modo historia o sala online en batalla) el navegador pregunta antes de recargar o cerrar. Se quita al terminar o al salir a propósito.
+- **Persistencia** (`src/services/partida_en_curso.ts`, clave `localStorage` `battleship.partida_en_curso`): contra la computadora se guarda país, pantalla (mapa con país elegido, despliegue o batalla), flota, tableros, turno, disparos, ráfagas, registro y semilla del enemigo; al abrir la app se restaura exactamente ahí, sin portada, y si el enemigo iba a disparar su turno se reanuda. En versus solo se guarda la batalla (vuelve por «Pase el dispositivo»; el despliegue secreto no se guarda). En el modo historia no se puede reanudar una ruta a medias: se vuelve al selector con el mismo país y el aviso «La ruta se reinició al recargar».
+- Solo estado de juego (nada de ids, correos ni datos de cuenta). Versión 1, caduca a las 12 h; lo corrupto, caducado o de otra versión se ignora y se borra.
+- Se borra al terminar la partida o al salir a propósito (**Inicio**, tutorial, cambio de modo o empezar otra). Las salas online ya sobreviven por su URL `/sala/<código>` y el estado en el servidor.
+- Pruebas: `?sin_persistencia=1` desactiva guardar y restaurar. En `?test_mode=true` la persistencia sigue activa (la semilla fija se respeta porque la semilla del enemigo va dentro de lo guardado).
+
 ## Memoria de la IA y bitácora de partidas
 
 La IA enemiga **aprende de cada partida**. Al terminar una batalla (victoria o derrota) el juego la anota en la **bitácora** y actualiza `memoria.json`, un archivo en la raíz del repo que se versiona con git.

@@ -8,6 +8,8 @@ import { finalizar, hay_sesion, iniciar, progreso, type pais_progreso } from '..
 import HistoriaJuego, { type fin_ruta } from './HistoriaJuego';
 import BotonPantallaCompleta from './BotonPantallaCompleta';
 import { use_pantalla_completa, type pantalla_completa } from './pantalla_completa';
+import { use_proteger_partida } from '../../hooks/use_proteger_partida';
+import type { partida_guardada, partida_historia } from '../../services/partida_en_curso';
 
 type fase = 'paises' | 'cargando' | 'jugando' | 'fin';
 
@@ -89,6 +91,10 @@ export interface historia_app_props {
   on_login?: () => void;
   /** Abre el ranking global (pestaña «Global»); pide iniciar sesión si no la hay. */
   on_ver_ranking?: () => void;
+  /** Recarga de la página: vuelve al selector con el mismo país y avisa si había una ruta corriendo. */
+  restaurada?: partida_historia | null;
+  /** Avisa a la app de lo que hay que conservar al recargar (`null` = nada). */
+  on_persistir?: (partida: partida_guardada | null) => void;
 }
 
 /**
@@ -105,14 +111,14 @@ export default function HistoriaApp(props: historia_app_props) {
   );
 }
 
-function HistoriaFlujo({ on_exit, on_login, on_ver_ranking, pc }: historia_app_props & { pc: pantalla_completa }) {
+function HistoriaFlujo({ on_exit, on_login, on_ver_ranking, restaurada = null, on_persistir, pc }: historia_app_props & { pc: pantalla_completa }) {
   const [fase, set_fase] = useState<fase>('paises');
-  const [elegido, set_elegido] = useState<country_info | null>(null);
+  const [elegido, set_elegido] = useState<country_info | null>(() => (restaurada?.pais ? find_country_by_name_en(restaurada.pais) ?? null : null));
   const [partida, set_partida] = useState<partida | null>(null);
   const [cierre, set_cierre] = useState<cierre | null>(null);
   const [avance, set_avance] = useState<Record<string, pais_progreso>>(() => (hay_sesion() ? {} : progreso_local));
   const [servidor, set_servidor] = useState<campana_servidor>({});
-  const [aviso_mapa, set_aviso_mapa] = useState('');
+  const [aviso_mapa, set_aviso_mapa] = useState(restaurada?.ruta_en_curso ? 'La ruta se reinició al recargar.' : '');
   const abrir_todo = useMemo(desbloqueo_forzado, []);
   const [aviso, set_aviso] = useState('');
   const titulo = useRef<HTMLHeadingElement>(null);
@@ -121,6 +127,17 @@ function HistoriaFlujo({ on_exit, on_login, on_ver_ranking, pc }: historia_app_p
   const jugo = useRef(false);
   const velocidad = useMemo(velocidad_rapida, []);
   const paises = useMemo(() => [...attackable_countries].sort((a, b) => a.name_es.localeCompare(b.name_es, 'es')), []);
+
+  // Ruta corriendo: antes de recargar o cerrar el navegador pide confirmación (la ruta no se puede reanudar a medias).
+  const ruta_corriendo = fase === 'cargando' || fase === 'jugando';
+  use_proteger_partida(ruta_corriendo);
+
+  // Para la recarga solo se conserva el país (y si había ruta corriendo, para avisar); nunca el avance de la ruta.
+  const pais_a_conservar = ruta_corriendo ? (partida?.pais.name_en ?? elegido?.name_en ?? null) : (elegido?.name_en ?? null);
+  useEffect(() => {
+    on_persistir?.(pais_a_conservar ? { modo: 'historia', pais: pais_a_conservar, ruta_en_curso: ruta_corriendo } : null);
+  }, [pais_a_conservar, ruta_corriendo, on_persistir]);
+  useEffect(() => () => on_persistir?.(null), [on_persistir]);
 
   useEffect(() => {
     if (!hay_sesion()) return;

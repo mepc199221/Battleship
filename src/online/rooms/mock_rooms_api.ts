@@ -9,7 +9,9 @@ import type { board } from '../../engine/types';
 import { coord_to_label, fire_at, is_fleet_sunk, label_to_coord, can_place_ship, place_ship, create_empty_board } from '../../engine/board';
 import { fleet_specs } from '../../engine/fleet';
 import { create_event_bus, type room_events_source, type room_event } from './room_events';
-import type { end_reason, fleet_payload_ship, room_state, room_shot, room_status, shoot_response } from './types';
+import type { end_reason, fleet_payload_ship, room_loadout, room_rules, room_state, room_shot, room_status, shoot_response } from './types';
+import { cargas_desvio, resolver_desvio } from '../../engine/artefactos/desvio';
+import { create_rng } from '../../engine/rng';
 import type { chat_message } from '../chat/types';
 import { chat_max_length } from '../chat/types';
 
@@ -30,6 +32,8 @@ export interface mock_options {
   /** Quién abre la batalla: sorteo (por defecto) o fijo para pruebas deterministas. */
   first_turn?: 'host' | 'guest' | 'random';
   random?: () => number;
+  /** Fase 3: existencias de Desvío por usuario (por defecto 1 cada uno). Se descuentan al declararlo, como el servidor real. */
+  desvio_stock?: (user_id: string) => number;
 }
 
 interface chat_record extends chat_message {
@@ -54,6 +58,8 @@ interface room_record {
   messages: chat_record[];
   chat_log: Map<string, number[]>;
   reports: Set<string>;
+  rules: room_rules;
+  loadouts: Map<string, room_loadout>;
 }
 
 export interface mock_rooms_server {
@@ -141,7 +147,10 @@ export function create_mock_rooms_server(options: mock_options = {}): mock_rooms
     }
   }
 
-  function create_record(host: mock_user, guest: mock_user | null): room_record {
+  const stock = new Map<string, number>();
+  const stock_of = (id: string) => stock.get(id) ?? options.desvio_stock?.(id) ?? 1;
+
+  function create_record(host: mock_user, guest: mock_user | null, rules: room_rules = 'clasica'): room_record {
     const t = now();
     const room: room_record = {
       code: new_code(),
@@ -161,6 +170,8 @@ export function create_mock_rooms_server(options: mock_options = {}): mock_rooms
       messages: [],
       chat_log: new Map(),
       reports: new Set(),
+      rules,
+      loadouts: new Map(),
     };
     if (guest) room.seen.set(guest.id, t);
     rooms.set(room.code, room);
@@ -252,6 +263,8 @@ export function create_mock_rooms_server(options: mock_options = {}): mock_rooms
       rematch: { me: room.rematch.has(user.id), opponent: opponent ? room.rematch.has(opponent.id) : false },
       rematch_code: room.rematch_code,
       opponent_ships: over && theirs ? theirs.ships : null,
+      rules: room.rules,
+      loadouts: { me: room.loadouts.get(user.id) ?? null, opponent: opponent ? (room.loadouts.get(opponent.id) ?? null) : null },
     };
   }
 
@@ -266,6 +279,30 @@ export function create_mock_rooms_server(options: mock_options = {}): mock_rooms
     if (!response.ok) {
       if (response.error === 'already_shot') fail(409, 'cell_already_shot', 'Ya disparó a esa casilla.');
       fail(400, 'invalid_cell', 'Casilla no válida.');
+    }
+    // Desvío (misma semántica que el servidor): casilla de caída en agua no disparada; la apuntada no se marca.
+    const defensa = room.rules === 'artefactos' ? room.loadouts.get(target.id) : undefined;
+    if (defensa?.item_id === 'desvio' && response.result.outcome !== 'water') {
+      const d = resolver_desvio({
+        apuntada: coord_to_label(coord),
+        casillas_buque: target_fleet.board.ships.flatMap((s) => s.cells.map(coord_to_label)),
+        casillas_disparadas: room.shots.filter((s) => s.shooter_id === user.id).map((s) => s.cell),
+        cargas: defensa.charges_left,
+        rng: create_rng(Math.floor(random() * 0xffffffff)),
+      });
+      if (d.desviado) {
+        defensa.charges_left = d.cargas;
+        const fall = fire_at(target_fleet.board, label_to_coord(d.cae_en)!);
+        if (fall.ok) target_fleet.board = fall.board;
+        const dshot: room_shot = { n: room.shots.length + 1, shooter_id: user.id, cell: d.cae_en, result: 'water', deflected: true };
+        room.shots.push(dshot);
+        room.last_activity = now();
+        emit({ type: 'shot_resolved', code: room.code, shot: dshot });
+        room.turn_player_id = target.id;
+        room.turn_deadline = now() + turn_ms;
+        emit({ type: 'turn_changed', code: room.code, turn_player_id: target.id, turn_deadline: iso(room.turn_deadline), reason: 'shot' });
+        return { result: 'water', game_over: false, deflected: true, cell: d.cae_en, deflect_charges_left: d.cargas };
+      }
     }
     target_fleet.board = response.board;
     const ship_id = response.result.ship_name ? fleet_specs.find((f) => f.name_es === response.result.ship_name)?.id : undefined;
@@ -333,8 +370,14 @@ export function create_mock_rooms_server(options: mock_options = {}): mock_rooms
     const route = `${method} ${path}`;
 
     if (route === 'POST /api/rooms') {
-      const room = create_record(user, null);
+      const rules = input.rules ?? 'clasica';
+      if (rules !== 'clasica' && rules !== 'artefactos') fail(400, 'invalid_request', 'La regla de la sala no es válida.');
+      const room = create_record(user, null, rules as room_rules);
       return { code: room.code };
+    }
+    if (route === 'GET /api/rooms/info') {
+      const r = get_room(params.get('code'));
+      return { code: r.code, rules: r.rules, status: r.status, joinable: r.status === 'waiting' };
     }
 
     const code = method === 'GET' ? params.get('code') : input.code;
@@ -348,14 +391,14 @@ export function create_mock_rooms_server(options: mock_options = {}): mock_rooms
     switch (route) {
       case 'POST /api/rooms/join': {
         if (room.host.id === user.id) fail(409, 'cannot_join_own_room', 'Esa sala es suya.');
-        if (room.guest?.id === user.id) return { code: room.code };
+        if (room.guest?.id === user.id) return { code: room.code, rules: room.rules };
         if (room.guest || room.status !== 'waiting') fail(409, 'room_full', 'La sala ya tiene dos jugadores.');
         room.guest = user;
         room.status = 'placing';
         room.seen.set(user.id, now());
         room.last_activity = now();
         emit({ type: 'player_joined', code: room.code, guest: { id: user.id, nickname: user.nickname } });
-        return { code: room.code };
+        return { code: room.code, rules: room.rules };
       }
       case 'GET /api/rooms/state':
         return state_for(room, user);
@@ -367,11 +410,22 @@ export function create_mock_rooms_server(options: mock_options = {}): mock_rooms
       case 'POST /api/rooms/ready': {
         if (room.status !== 'placing') fail(409, 'wrong_phase', 'La flota solo se confirma durante el despliegue.');
         if (room.fleets.has(user.id)) fail(409, 'already_ready', 'Su flota ya está confirmada.');
+        if (input.item !== undefined && input.item !== null) {
+          if (room.rules !== 'artefactos') fail(409, 'items_not_allowed', 'Esta sala es clásica: no admite artículos.');
+          if (input.item !== 'desvio') fail(400, 'invalid_request', 'La petición no es válida.');
+        }
         const valid = validate_fleet(input.ships);
         if (!valid) fail(400, 'invalid_fleet', 'La flota no es válida.');
+        if (input.item === 'desvio') {
+          if (stock_of(user.id) < 1) fail(403, 'not_owned', 'No tiene ese artículo.');
+          stock.set(user.id, stock_of(user.id) - 1);
+          room.loadouts.set(user.id, { item_id: 'desvio', charges_left: cargas_desvio });
+        }
         room.fleets.set(user.id, valid);
         room.last_activity = now();
         emit({ type: 'player_ready', code: room.code, player_id: user.id });
+        const declared = room.loadouts.get(user.id);
+        if (declared) emit({ type: 'loadout_declared', code: room.code, player_id: user.id, item_id: declared.item_id, charges_left: declared.charges_left });
         if (room.fleets.size === 2) {
           const pick = options.first_turn ?? 'random';
           const first = pick === 'host' ? room.host : pick === 'guest' ? room.guest! : random() < 0.5 ? room.host : room.guest!;
@@ -394,7 +448,7 @@ export function create_mock_rooms_server(options: mock_options = {}): mock_rooms
         if (room.status !== 'finished' && room.status !== 'abandoned') fail(409, 'wrong_phase', 'La revancha solo se pide al terminar.');
         room.rematch.add(user.id);
         if (room.rematch.size === 2 && !room.rematch_code && room.guest) {
-          const next = create_record(room.host, room.guest);
+          const next = create_record(room.host, room.guest, room.rules); // hereda la regla; el artículo no se arrastra
           room.rematch_code = next.code;
         }
         emit({ type: 'resync', code: room.code });

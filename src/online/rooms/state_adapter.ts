@@ -4,13 +4,14 @@
  * Diferencias que cubre: ids en vez de apodos, instantes en milisegundos (no ISO), disparos separados en
  * `shots_fired`/`shots_received` sin `shooter_id`, `sunk_enemy`, `rematch {you, opponent, code}` y flotas en `fleets`.
  */
-import type { fleet_payload_ship, room_shot, room_state, room_status } from './types';
+import type { fleet_payload_ship, room_loadout, room_rules, room_shot, room_state, room_status } from './types';
 
 interface shot_view {
   n: number;
   cell: string;
   result: 'water' | 'hit' | 'sunk';
   ship_id?: string | null;
+  deflected?: true;
 }
 
 /** Forma real de la respuesta (subconjunto que usa la interfaz). */
@@ -34,6 +35,8 @@ export interface real_state {
   rematch: { you: boolean; opponent: boolean; code: string | null };
   server_now: number;
   fleets?: { own: fleet_payload_ship[] | null; opponent: fleet_payload_ship[] | null };
+  rules?: room_rules;
+  loadouts?: { you: room_loadout | null; opponent: room_loadout | null };
 }
 
 export interface adapter_context {
@@ -62,6 +65,7 @@ export function adapt_state(raw: unknown, context: adapter_context = {}): room_s
     cell: s.cell,
     result: s.result,
     ...(s.ship_id ? { ship_id: s.ship_id as room_shot['ship_id'] } : {}),
+    ...(s.deflected ? { deflected: true as const } : {}),
     ...(s.result === 'sunk' ? { sunk_cells: sunk_of(raw.sunk_enemy, s.ship_id) ?? sunk_of(raw.fleets?.opponent, s.ship_id) } : {}),
   }));
   const theirs: room_shot[] = raw.shots_received.map((s) => ({
@@ -70,6 +74,7 @@ export function adapt_state(raw: unknown, context: adapter_context = {}): room_s
     cell: s.cell,
     result: s.result,
     ...(s.ship_id ? { ship_id: s.ship_id as room_shot['ship_id'] } : {}),
+    ...(s.deflected ? { deflected: true as const } : {}),
     ...(s.result === 'sunk' ? { sunk_cells: sunk_of(own, s.ship_id) } : {}),
   }));
 
@@ -93,5 +98,7 @@ export function adapt_state(raw: unknown, context: adapter_context = {}): room_s
     rematch: { me: raw.rematch.you, opponent: raw.rematch.opponent },
     rematch_code: raw.rematch.code,
     opponent_ships: raw.fleets?.opponent ?? null,
+    rules: raw.rules ?? 'clasica',
+    loadouts: { me: raw.loadouts?.you ?? null, opponent: raw.loadouts?.opponent ?? null },
   };
 }

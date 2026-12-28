@@ -47,6 +47,19 @@ export interface almacen_artefactos {
   comprar(a: { user_id: string; item_id: string; qty: number; version: number; saldo_cifrado: string; asiento: asiento_sql; idem_idx: string; detalle_cifrado: string }): Promise<resultado_compra>;
   acreditar(a: { user_id: string; version: number; saldo_cifrado: string; asientos: asiento_sql[]; dia: string | null }): Promise<{ ok: true } | { conflicto: true } | { duplicado: true }>;
   equipar(user_id: string, slot: ranura, item_id: string | null): Promise<{ ok: true } | { error: string }>;
+  /** Historial aparte de partidas de sala «artefactos» (no cuentan para el ranking). */
+  leer_partidas_sala(user_id: string, antes: { antes_ms: number; antes_sala: string } | null, limite: number): Promise<{ records: registro_partida_sala[]; nicknames: Record<string, string> }>;
+}
+
+export interface registro_partida_sala {
+  room_id: string;
+  winner_id: string;
+  loser_id: string;
+  winner_shots: number;
+  loser_shots: number;
+  winner_hits: number;
+  loser_hits: number;
+  finished_at: number;
 }
 
 /** Datos del pago de una partida ya preparados por el servidor (todo cifrado salvo la versión). */

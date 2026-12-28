@@ -153,7 +153,7 @@ export default function App() {
 
   // Al terminar una partida se anota en la bitácora y la IA la usa en la siguiente.
   useEffect(() => {
-    if (!game || game.phase === 'battle' || !memoria_activa || practica) return;
+    if (!game || game.phase === 'battle' || !memoria_activa || practica || game.practice) return;
     if (partida_guardada_ref.current === game.started_at) return;
     partida_guardada_ref.current = game.started_at;
     const partida = construir_partida(game, Date.now());

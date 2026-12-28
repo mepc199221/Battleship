@@ -1,5 +1,5 @@
 /** Adaptador del puerto `almacen_artefactos` sobre las funciones SQL de `0012_artefactos.sql` (RPC con service_role). */
-import type { almacen_artefactos, fila_catalogo, fila_libro, resultado_compra } from './tipos.js';
+import type { almacen_artefactos, fila_catalogo, fila_libro, registro_partida_sala, resultado_compra } from './tipos.js';
 
 export type rpc_artefactos = (funcion: string, args: Record<string, unknown>) => Promise<unknown>;
 
@@ -50,6 +50,11 @@ export function almacen_artefactos_por_rpc(rpc: rpc_artefactos): almacen_artefac
         if (es_conflicto(e)) return { conflicto: true };
         throw e;
       }
+    },
+    async leer_partidas_sala(user_id, antes, limite) {
+      const r = (await rpc('rooms_historial_artefactos', { p_user: user_id, p_before_ms: antes?.antes_ms ?? null, p_before_room: antes?.antes_sala ?? null, p_limit: limite })) as
+        { records?: registro_partida_sala[]; nicknames?: Record<string, string> } | null;
+      return { records: r?.records ?? [], nicknames: r?.nicknames ?? {} };
     },
     async equipar(user_id, slot, item_id) {
       return (await rpc('art_equipar', { p_user: user_id, p_slot: slot, p_item: item_id })) as { ok: true } | { error: string };

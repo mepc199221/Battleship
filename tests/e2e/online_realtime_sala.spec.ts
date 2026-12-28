@@ -58,7 +58,7 @@ test.describe('Realtime en la sala', () => {
     if (!(await caja.isVisible().catch(() => false))) await ana.page.getByTestId('chat-collapse').click();
     await caja.fill('hola por realtime');
     await ana.page.getByTestId('chat-send').click();
-    const aviso = { type: 'chat', sender_id: users.ana.id, body: 'hola por realtime', created_at: Date.now() };
+    const aviso = { type: 'chat', message: { id: 'x', sender_id: users.ana.id, body: 'hola por realtime', created_at: new Date().toISOString() } }; // forma real del servidor
     await emit(b.page, 'chat', aviso);
     await emit(b.page, 'chat', aviso);
     await emit(b.page, 'chat', { ...aviso, code: 'ZZZ999', body: 'otra sala' }); // dice ser de otra sala: se ignora

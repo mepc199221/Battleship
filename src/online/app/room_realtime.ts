@@ -56,7 +56,7 @@ export function parse_room_event(event_name: string, payload: unknown, code: str
       if (typeof payload.n !== 'number') return null;
       break;
     case 'chat':
-      if (typeof payload.body !== 'string') return null;
+      if (!is_object(payload.message) && typeof payload.body !== 'string') return null; // api/_lib/chat/servicio.ts publica { type, message }
       break;
     case 'turn_changed':
     case 'battle_started':

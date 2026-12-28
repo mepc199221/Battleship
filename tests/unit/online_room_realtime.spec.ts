@@ -41,7 +41,7 @@ test.describe('eventos de sala por Realtime', () => {
     await expect.poll(() => resyncs(received)).toBe(1); // el de la suscripción
     channel.emit('shot_resolved', shot);
     channel.emit('turn_changed', { type: 'turn_changed', turn_player_id: 'u1', turn_deadline: 1798420694847, reason: 'shot' });
-    channel.emit('chat', { type: 'chat', sender_id: 'u1', body: 'hola', created_at: 1798420694847 });
+    channel.emit('chat', { type: 'chat', message: { id: 'm1', sender_id: 'u1', body: 'hola', created_at: '2026-01-01T00:00:00Z' } }); // forma real: api/_lib/chat/servicio.ts
     channel.emit('player_joined', { type: 'player_joined', player_id: 'u2' });
     channel.emit('game_over', { type: 'game_over', winner_id: null, reason: 'timeout' });
     channel.emit('rematch_created', { type: 'rematch_created', code: 'ZZZ999' }); // el código es el de la sala NUEVA
@@ -49,7 +49,7 @@ test.describe('eventos de sala por Realtime', () => {
     channel.emit('shot_resolved', { ...shot, code: 'ZZZ999' }); // dice ser de otra sala
     channel.emit('shot_resolved', { ...shot, type: 'hack' }); // type distinto del evento
     channel.emit('shot_resolved', { type: 'shot_resolved' }); // sin n
-    channel.emit('chat', { type: 'chat' }); // sin body
+    channel.emit('chat', { type: 'chat' }); // sin message
     channel.emit('presence', { type: 'presence', user_id: 'u', online: true }); // sin oyente (no es del contrato)
     channel.emit('chat', 'texto');
     expect(resyncs(received)).toBe(7);
@@ -166,5 +166,5 @@ test('el cliente acepta todos los eventos reales del servidor', () => {
     { type: 'rematch_created', code: 'ZZZ999' },
   ] as unknown as server_event[];
   for (const e of del_servidor) expect(parse_room_event(e.type, e, 'ABC234'), e.type).toEqual({ type: 'resync', code: 'ABC234' });
-  expect(parse_room_event('chat', { type: 'chat', sender_id: 'u1', body: 'hola', created_at: 1 }, 'ABC234')).toEqual({ type: 'resync', code: 'ABC234' });
+  expect(parse_room_event('chat', { type: 'chat', message: { id: 'm1', sender_id: 'u1', body: 'hola', created_at: '2026-01-01T00:00:00Z' } }, 'ABC234')).toEqual({ type: 'resync', code: 'ABC234' });
 });

@@ -18,6 +18,9 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
     locale: 'es-ES',
+    // La suite existente fija el idioma en español (battleship.idioma = es) para no depender del navegador.
+    // Las pruebas de idiomas que necesitan «sin elección guardada» lo anulan con `test.use({ storageState: sin_idioma_guardado })`.
+    storageState: { cookies: [], origins: [{ origin: base_url, localStorage: [{ name: 'battleship.idioma', value: 'es' }] }] },
     // Sin animación del oleaje del fondo: con muchas pruebas en paralelo repintaría sin parar.
     reducedMotion: 'reduce',
   },

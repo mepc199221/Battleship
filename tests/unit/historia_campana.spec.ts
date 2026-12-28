@@ -72,3 +72,16 @@ test.describe('historia · campaña', () => {
     expect(puntos_totales([])).toBe(0);
   });
 });
+
+test.describe('historia · orden de campaña congelado (idiomas, tarea 0.3)', () => {
+  test('coincide con la lista fija de 176 países (no depende de ICU ni del idioma de la interfaz)', async () => {
+    const fijo = (await import('./datos/orden_campana_fijo.json', { with: { type: 'json' } })).default as string[];
+    expect(fijo).toHaveLength(176);
+    expect(orden_campana()).toEqual(fijo);
+  });
+
+  test('hash vigente del orden (sha256, 12 primeros, unido con «|»)', async () => {
+    const { createHash } = await import('node:crypto');
+    expect(createHash('sha256').update(orden_campana().join('|')).digest('hex').slice(0, 12)).toBe('4a5a0f6f9aab');
+  });
+});

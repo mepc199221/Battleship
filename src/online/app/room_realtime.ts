@@ -35,37 +35,37 @@ export interface realtime_room_options {
 
 export const room_topic = (code: string): string => `room:${code.toUpperCase()}`;
 
-const known = ['player_joined', 'player_ready', 'battle_started', 'shot_resolved', 'turn_changed', 'game_over', 'chat'] as const;
+/** Eventos que publica el servidor en `room:<CÓDIGO>` (api/_lib/rooms/types.ts y api/_lib/chat/message.ts). */
+const known = ['player_joined', 'player_ready', 'battle_started', 'shot_resolved', 'turn_changed', 'game_over', 'rematch_requested', 'rematch_created', 'chat'] as const;
 type known_type = (typeof known)[number];
 
 const is_object = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** Valida mínimamente la forma; devuelve el evento o `null` si se debe ignorar. */
+/**
+ * Valida mínimamente la forma que REALMENTE envía el servidor y devuelve la señal para el cliente, o `null` si se debe ignorar.
+ * Los eventos son avisos de que algo cambió: el estado y el chat se reconcilian al instante con `GET /api/rooms/state` y
+ * `GET /api/rooms/chat` (los datos oficiales), así que cada aviso válido se traduce en un `resync`. El servidor NO repite el código
+ * de la sala en la carga (lo da el canal), por eso no se exige; y su forma difiere de los eventos del sondeo (otros nombres de
+ * campos, `turn_deadline` numérico, el chat sin `id`): por eso no se aplica la carga directamente.
+ */
 export function parse_room_event(event_name: string, payload: unknown, code: string): room_event | null {
-  if (!is_object(payload) || payload.type !== event_name || !known.includes(event_name as known_type)) return null;
-  if (typeof payload.code !== 'string' || payload.code.toUpperCase() !== code.toUpperCase()) return null;
-  const p = payload;
+  if (!known.includes(event_name as known_type) || !is_object(payload) || payload.type !== event_name) return null;
+  if (typeof payload.code === 'string' && event_name !== 'rematch_created' && payload.code.toUpperCase() !== code.toUpperCase()) return null; // si trae código, debe ser el de esta sala
   switch (event_name as known_type) {
     case 'shot_resolved':
-      if (!is_object(p.shot) || typeof p.shot.n !== 'number') return null;
+      if (typeof payload.n !== 'number') return null;
       break;
     case 'chat':
-      if (!is_object(p.message) || typeof p.message.id !== 'string' || typeof p.message.created_at !== 'string') return null;
+      if (typeof payload.body !== 'string') return null;
       break;
     case 'turn_changed':
     case 'battle_started':
-      if (typeof p.turn_player_id !== 'string') return null;
-      break;
-    case 'player_ready':
-      if (typeof p.player_id !== 'string') return null;
-      break;
-    case 'player_joined':
-      if (!is_object(p.guest)) return null;
+      if (typeof payload.turn_player_id !== 'string') return null;
       break;
     default:
       break;
   }
-  return p as unknown as room_event;
+  return { type: 'resync', code: code.toUpperCase() };
 }
 
 interface entry {

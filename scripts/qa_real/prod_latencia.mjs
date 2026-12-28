@@ -11,7 +11,7 @@ const sufijo = Math.random().toString(36).slice(2, 5);
 const nombres = { ana: `qp_a${sufijo}`, beto: `qp_b${sufijo}` };
 const dir = fileURLToPath(new URL('./capturas_prod/', import.meta.url));
 fs.mkdirSync(dir, { recursive: true });
-const ids = [], errores = [], red = [];
+const ids = [], errores = [], red = [], ws_info = [], ws_frames = {}, ws_traza = [];
 const pct = (a, p) => (a.length ? [...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor((p / 100) * a.length))] : null);
 const resumen_lat = (a) => (a.length ? { n: a.length, min: Math.min(...a), p50: pct(a, 50), p90: pct(a, 90), max: Math.max(...a) } : { n: 0 });
 const salida = { base: BASE };
@@ -36,12 +36,16 @@ async function abrir(nombre) {
   const context = await browser.newContext({ locale: 'es-ES', viewport: { width: 1100, height: 900 } });
   await context.addInitScript(() => { try { localStorage.setItem('battleship.tour_visto', '1'); } catch {} });
   await context.addInitScript(observador);
+  // El QA está protegido por Vercel: el bypass solo va a nuestro dominio (no a Supabase, cuyo CORS no admite esa cabecera).
+  if (process.env.VERCEL_BYPASS && /qa\.vercel/.test(BASE)) await context.route(`${BASE}/**`, (route) => route.continue({ headers: { ...route.request().headers(), 'x-vercel-protection-bypass': process.env.VERCEL_BYPASS } }));
   const page = await context.newPage();
   page.on('pageerror', (e) => errores.push(`${nombre}: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error' && !/status of (404|409)/.test(m.text())) errores.push(`${nombre} consola: ${m.text().slice(0, 140)}`); });
+  page.on('websocket', (ws) => { ws_info.push({ jugador: nombre, url: ws.url().replace(/apikey=[^&]+/, 'apikey=…').slice(0, 90), t: Date.now() }); ws.on('framesent', (f) => { if (!process.env.WS_TRAZA) return; try { const a = JSON.parse(String(f.payload)); const ev = a[3]; const tema = String(a[2] ?? ''); if (/^phx_(join|leave)$/.test(ev) && tema.includes('room:')) ws_traza.push({ j: nombre, t: Date.now(), tema: 'realtime:room:* (enviado)', ev }); } catch {} });
+  ws.on('framereceived', (f) => { ws_frames[nombre] = (ws_frames[nombre] ?? 0) + 1; if (process.env.WS_TRAZA) { try { const a = JSON.parse(String(f.payload)); const tema = String(a[2] ?? '').replace(/room:[A-Z0-9]{6}/, 'room:*').replace(/user:[0-9a-f-]+/i, 'user:*').replace(/presence:user:[0-9a-f-]+/i, 'presence:*'); const ev = a[3]; if (ev !== 'heartbeat' && !(ev === 'phx_reply' && tema === 'phoenix')) ws_traza.push({ j: nombre, t: Date.now(), tema, ev, st: ev === 'phx_reply' ? a[4]?.status : undefined, tipo: ev === 'broadcast' ? a[4]?.event : undefined }); } catch {} } }); });
   const pend = new Map();
   page.on('request', (r) => { if (r.url().includes('/api/')) pend.set(r, Date.now()); });
-  page.on('response', (r) => { const t0 = pend.get(r.request()); if (t0) red.push({ jugador: nombre, ruta: new URL(r.url()).pathname, metodo: r.request().method(), status: r.status(), ms: Date.now() - t0 }); });
+  page.on('response', (r) => { const t0 = pend.get(r.request()); if (t0) red.push({ jugador: nombre, ruta: new URL(r.url()).pathname, metodo: r.request().method(), status: r.status(), ms: Date.now() - t0, t: t0 }); });
   return { nombre, context, page };
 }
 const foto = (j, e) => j.page.screenshot({ path: `${dir}/${j.nombre}_${e}.png` }).catch(() => {});
@@ -128,7 +132,8 @@ try {
   const turnos = { ana: 0, beto: 0 };
   let resultado = null, capturada_pausa = false;
   const t0 = Date.now();
-  while (Date.now() - t0 < 20 * 60_000 && !resultado) {
+  const max_disparos = Number(process.env.MAX_DISPAROS ?? 0) || Infinity;
+  while (Date.now() - t0 < 20 * 60_000 && !resultado && turnos.ana + turnos.beto < max_disparos) {
     for (const j of [ana, beto]) {
       const { fin, turno } = await j.page.evaluate(() => ({ fin: document.querySelector('[data-testid="room-endgame"]')?.getAttribute('data-outcome') ?? null, turno: document.querySelector('[data-testid="online-turn-indicator"]')?.getAttribute('data-turn') ?? null }));
       if (fin) { resultado = resultado ?? { [j.nombre]: fin }; continue; }
@@ -166,12 +171,19 @@ try {
   salida.respuesta_propia_celda_ms = resumen_lat(optimista.filter((x) => x !== null));
   salida.turno_propio_cambia_ms = resumen_lat(al_propio);
   salida.rival_ve_su_turno_ms = resumen_lat(al_rival);
+  const por_dir = { 'ana→beto': [], 'beto→ana': [] };
+  for (const c of clic) { const rival = c.j === 'ana' ? 'beto' : 'ana'; const riv = por_j[rival].turnos.find((x) => x.t >= c.t && x.v === 'mine'); if (riv) por_dir[`${c.j}→${rival}`].push(Math.round(riv.t - c.t)); }
+  salida.rival_ve_su_turno_por_direccion = { 'ana→beto': resumen_lat(por_dir['ana→beto']), 'beto→ana': resumen_lat(por_dir['beto→ana']) };
   const disp = red.filter((r) => /shot|fire/i.test(r.ruta));
   salida.api_disparo_ms = resumen_lat(disp.map((r) => r.ms));
   const sondeo = red.filter((r) => !/shot|fire|ready|join|login/i.test(r.ruta));
   const por_ruta = {};
   for (const r of red) (por_ruta[`${r.metodo} ${r.ruta}`] ??= []).push(r.ms);
   salida.api_por_ruta = Object.fromEntries(Object.entries(por_ruta).map(([k, v]) => [k, { ...resumen_lat(v), errores: red.filter((r) => `${r.metodo} ${r.ruta}` === k && r.status >= 400).length }]));
+  salida.ws_traza = ws_traza.filter((x) => x.tema.startsWith('realtime:room')).slice(0, 400).map((x) => ({ ...x, t: x.t - t0 }));
+  salida.red_estado = red.filter((x) => x.ruta.endsWith('/state')).map((x) => ({ j: x.jugador, t: x.t - t0, ms: x.ms })).filter((x) => x.t > -1000);
+  salida.turnos_dom = { ana: A.turnos.map((x) => ({ t: Math.round(x.t - t0), v: x.v })), beto: B.turnos.map((x) => ({ t: Math.round(x.t - t0), v: x.v })) };
+  salida.websockets = ws_info.length; salida.websocket_tramas_recibidas = ws_frames;
   salida.peticiones_total = red.length;
   salida.peticiones_por_s = +(red.length / Math.max(1, salida.duracion_partida_s)).toFixed(2);
 

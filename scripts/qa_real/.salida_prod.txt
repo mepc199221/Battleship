@@ -1,0 +1,185 @@
+Objetivo: https://battleship-online-roan.vercel.app
+{
+ "base": "https://battleship-online-roan.vercel.app",
+ "login_ms": {
+  "ana": 5517,
+  "beto": 3931
+ },
+ "crear_sala_ms": 388,
+ "abrir_sala_ana_ms": 1704,
+ "abrir_sala_beto_ms": 2251,
+ "estado_tras_unirse": {
+  "ana": "placing",
+  "beto": "placing"
+ },
+ "chat_entrega_ms": [
+  1281.300048828125,
+  1730.5,
+  799.5,
+  1621
+ ],
+ "chat_entrega_resumen": {
+  "n": 4,
+  "min": 799.5,
+  "p50": 1621,
+  "p90": 1730.5,
+  "max": 1730.5
+ },
+ "chat_remitente_beto": [
+  {
+   "de": "other",
+   "texto": "Hola, ¿listo para jugar?"
+  },
+  {
+   "de": "me",
+   "texto": "Listo, que gane el mejor"
+  },
+  {
+   "de": "other",
+   "texto": "Voy a desplegar mi flota"
+  },
+  {
+   "de": "me",
+   "texto": "¡Suerte! 👍"
+  }
+ ],
+ "chat_plegado_no_leidos": "1",
+ "reportar": {
+  "texto": "⚑ Reportar",
+  "fuente": "9.6px",
+  "mensaje": "14px"
+ },
+ "entrar_batalla_ms": 1566,
+ "aviso_espera_texto": "TURNO DE RIVAL",
+ "duracion_partida_s": 999,
+ "disparos": {
+  "ana": 95,
+  "beto": 96
+ },
+ "respuesta_propia_celda_ms": {
+  "n": 191,
+  "min": 35,
+  "p50": 111,
+  "p90": 207,
+  "max": 333
+ },
+ "turno_propio_cambia_ms": {
+  "n": 190,
+  "min": 469,
+  "p50": 628,
+  "p90": 864,
+  "max": 1239
+ },
+ "rival_ve_su_turno_ms": {
+  "n": 190,
+  "min": 464,
+  "p50": 1157,
+  "p90": 1385,
+  "max": 1925
+ },
+ "api_disparo_ms": {
+  "n": 0
+ },
+ "api_por_ruta": {
+  "GET /api/memoria": {
+   "n": 4,
+   "min": 128,
+   "p50": 582,
+   "p90": 1019,
+   "max": 1019,
+   "errores": 4
+  },
+  "POST /api/auth/login": {
+   "n": 2,
+   "min": 1213,
+   "p50": 2091,
+   "p90": 2091,
+   "max": 2091,
+   "errores": 0
+  },
+  "GET /api/profile": {
+   "n": 4,
+   "min": 74,
+   "p50": 82,
+   "p90": 97,
+   "max": 97,
+   "errores": 4
+  },
+  "GET /api/friends": {
+   "n": 8,
+   "min": 193,
+   "p50": 442,
+   "p90": 1324,
+   "max": 1324,
+   "errores": 0
+  },
+  "POST /api/rooms/join": {
+   "n": 2,
+   "min": 261,
+   "p50": 672,
+   "p90": 672,
+   "max": 672,
+   "errores": 1
+  },
+  "GET /api/rooms/state": {
+   "n": 1571,
+   "min": 168,
+   "p50": 216,
+   "p90": 294,
+   "max": 1393,
+   "errores": 0
+  },
+  "POST /api/rooms/heartbeat": {
+   "n": 102,
+   "min": 286,
+   "p50": 336,
+   "p90": 581,
+   "max": 1025,
+   "errores": 0
+  },
+  "GET /api/rooms/chat": {
+   "n": 1378,
+   "min": 262,
+   "p50": 371,
+   "p90": 445,
+   "max": 904,
+   "errores": 0
+  },
+  "POST /api/rooms/chat": {
+   "n": 5,
+   "min": 557,
+   "p50": 871,
+   "p90": 1095,
+   "max": 1095,
+   "errores": 0
+  },
+  "POST /api/rooms/ready": {
+   "n": 2,
+   "min": 483,
+   "p50": 489,
+   "p90": 489,
+   "max": 489,
+   "errores": 0
+  },
+  "POST /api/rooms/shoot": {
+   "n": 191,
+   "min": 363,
+   "p50": 437,
+   "p90": 667,
+   "max": 1062,
+   "errores": 0
+  }
+ },
+ "peticiones_total": 3269,
+ "peticiones_por_s": 3.27,
+ "resultado": {
+  "ana": "defeat",
+  "beto": "victory"
+ },
+ "final_texto": {
+  "ana": "DERROTA",
+  "beto": "¡VICTORIA!"
+ },
+ "errores_js": [],
+ "usuarios_qp_restantes": 0
+}

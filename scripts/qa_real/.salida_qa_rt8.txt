@@ -1,0 +1,511 @@
+{
+ "base": "https://battleship-online-qa.vercel.app",
+ "login_ms": {
+  "ana": 4998,
+  "beto": 3443
+ },
+ "crear_sala_ms": 1034,
+ "abrir_sala_ana_ms": 2265,
+ "abrir_sala_beto_ms": 2216,
+ "estado_tras_unirse": {
+  "ana": "placing",
+  "beto": "placing"
+ },
+ "chat_abs": [
+  {
+   "de": "ana",
+   "t0": 1798421511134,
+   "llego_abs": null
+  },
+  {
+   "de": "beto",
+   "t0": 1798421520466,
+   "llego_abs": 1798421527296.7998
+  },
+  {
+   "de": "ana",
+   "t0": 1798421527725,
+   "llego_abs": 1798421529076.2002
+  },
+  {
+   "de": "beto",
+   "t0": 1798421529528,
+   "llego_abs": 1798421536808
+  }
+ ],
+ "chat_entrega_ms": [
+  null,
+  6830.7998046875,
+  1351.2001953125,
+  7280
+ ],
+ "chat_entrega_resumen": {
+  "n": 3,
+  "min": 1351.2001953125,
+  "p50": 6830.7998046875,
+  "p90": 7280,
+  "max": 7280
+ },
+ "chat_remitente_beto": [
+  {
+   "de": "other",
+   "texto": "Hola, ¿listo para jugar?"
+  },
+  {
+   "de": "me",
+   "texto": "Listo, que gane el mejor"
+  },
+  {
+   "de": "other",
+   "texto": "Voy a desplegar mi flota"
+  },
+  {
+   "de": "me",
+   "texto": "¡Suerte! 👍"
+  }
+ ],
+ "chat_plegado_no_leidos": "1",
+ "reportar": {
+  "texto": "⚑ Reportar",
+  "fuente": "9.6px",
+  "mensaje": "14px"
+ },
+ "entrar_batalla_ms": 1826,
+ "duracion_partida_s": 0,
+ "disparos": {
+  "ana": 1,
+  "beto": 0
+ },
+ "respuesta_propia_celda_ms": {
+  "n": 1,
+  "min": 134,
+  "p50": 134,
+  "p90": 134,
+  "max": 134
+ },
+ "turno_propio_cambia_ms": {
+  "n": 0
+ },
+ "rival_ve_su_turno_ms": {
+  "n": 0
+ },
+ "rival_ve_su_turno_por_direccion": {
+  "ana→beto": {
+   "n": 0
+  },
+  "beto→ana": {
+   "n": 0
+  }
+ },
+ "api_disparo_ms": {
+  "n": 0
+ },
+ "api_por_ruta": {
+  "POST /api/auth/login": {
+   "n": 2,
+   "min": 1505,
+   "p50": 1797,
+   "p90": 1797,
+   "max": 1797,
+   "errores": 0
+  },
+  "GET /api/friends": {
+   "n": 8,
+   "min": 232,
+   "p50": 463,
+   "p90": 1080,
+   "max": 1080,
+   "errores": 0
+  },
+  "POST /api/rooms/join": {
+   "n": 2,
+   "min": 517,
+   "p50": 607,
+   "p90": 607,
+   "max": 607,
+   "errores": 1
+  },
+  "GET /api/rooms/state": {
+   "n": 18,
+   "min": 183,
+   "p50": 241,
+   "p90": 512,
+   "max": 539,
+   "errores": 0
+  },
+  "POST /api/rooms/heartbeat": {
+   "n": 5,
+   "min": 450,
+   "p50": 567,
+   "p90": 878,
+   "max": 878,
+   "errores": 0
+  },
+  "GET /api/rooms/chat": {
+   "n": 17,
+   "min": 300,
+   "p50": 402,
+   "p90": 885,
+   "max": 1146,
+   "errores": 0
+  },
+  "POST /api/rooms/chat": {
+   "n": 5,
+   "min": 553,
+   "p50": 679,
+   "p90": 1048,
+   "max": 1048,
+   "errores": 0
+  },
+  "POST /api/rooms/ready": {
+   "n": 2,
+   "min": 795,
+   "p50": 967,
+   "p90": 967,
+   "max": 967,
+   "errores": 0
+  }
+ },
+ "ws_traza": [
+  {
+   "j": "ana",
+   "t": -41101,
+   "tema": "realtime:room:* (enviado)",
+   "ev": "phx_join"
+  },
+  {
+   "j": "ana",
+   "t": -40948,
+   "tema": "realtime:room:*",
+   "ev": "phx_reply",
+   "st": "ok"
+  },
+  {
+   "j": "ana",
+   "t": -39535,
+   "tema": "realtime:room:*",
+   "ev": "broadcast",
+   "tipo": "player_joined"
+  },
+  {
+   "j": "beto",
+   "t": -39197,
+   "tema": "realtime:room:* (enviado)",
+   "ev": "phx_join"
+  },
+  {
+   "j": "beto",
+   "t": -39022,
+   "tema": "realtime:room:*",
+   "ev": "phx_reply",
+   "st": "ok"
+  },
+  {
+   "j": "ana",
+   "t": -37907,
+   "tema": "realtime:room:*",
+   "ev": "broadcast",
+   "tipo": "chat"
+  },
+  {
+   "j": "beto",
+   "t": -37906,
+   "tema": "realtime:room:*",
+   "ev": "broadcast",
+   "tipo": "chat"
+  },
+  {
+   "j": "ana",
+   "t": -28305,
+   "tema": "realtime:room:*",
+   "ev": "broadcast",
+   "tipo": "chat"
+  },
+  {
+   "j": "beto",
+   "t": -28296,
+   "tema": "realtime:room:*",
+   "ev": "broadcast",
+   "tipo": "chat"
+  },
+  {
+   "j": "ana",
+   "t": -21360,
+   "tema": "realtime:room:*",
+   "ev": "broadcast",
+   "tipo": "chat"
+  },
+  {
+   "j": "beto",
+   "t": -21360,
+   "tema": "realtime:room:*",
+   "ev": "broadcast",
+   "tipo": "chat"
+  },
+  {
+   "j": "ana",
+   "t": -19621,
+   "tema": "realtime:room:*",
+   "ev": "broadcast",
+   "tipo": "chat"
+  },
+  {
+   "j": "beto",
+   "t": -19614,
+   "tema": "realtime:room:*",
+   "ev": "broadcast",
+   "tipo": "chat"
+  },
+  {
+   "j": "beto",
+   "t": -11249,
+   "tema": "realtime:room:*",
+   "ev": "broadcast",
+   "tipo": "chat"
+  },
+  {
+   "j": "ana",
+   "t": -11238,
+   "tema": "realtime:room:*",
+   "ev": "broadcast",
+   "tipo": "chat"
+  },
+  {
+   "j": "ana",
+   "t": -1231,
+   "tema": "realtime:room:*",
+   "ev": "broadcast",
+   "tipo": "player_ready"
+  },
+  {
+   "j": "beto",
+   "t": -1228,
+   "tema": "realtime:room:*",
+   "ev": "broadcast",
+   "tipo": "player_ready"
+  },
+  {
+   "j": "ana",
+   "t": -898,
+   "tema": "realtime:room:*",
+   "ev": "broadcast",
+   "tipo": "player_ready"
+  },
+  {
+   "j": "ana",
+   "t": -898,
+   "tema": "realtime:room:*",
+   "ev": "broadcast",
+   "tipo": "battle_started"
+  },
+  {
+   "j": "beto",
+   "t": -885,
+   "tema": "realtime:room:*",
+   "ev": "broadcast",
+   "tipo": "player_ready"
+  },
+  {
+   "j": "beto",
+   "t": -884,
+   "tema": "realtime:room:*",
+   "ev": "broadcast",
+   "tipo": "battle_started"
+  }
+ ],
+ "t0_juego": 1798421549758,
+ "red_chat": [
+  {
+   "j": "ana",
+   "m": "GET",
+   "t": -41073,
+   "ms": 1146,
+   "st": 200
+  },
+  {
+   "j": "ana",
+   "m": "GET",
+   "t": -39829,
+   "ms": 624,
+   "st": 200
+  },
+  {
+   "j": "ana",
+   "m": "GET",
+   "t": -39203,
+   "ms": 300,
+   "st": 200
+  },
+  {
+   "j": "beto",
+   "m": "GET",
+   "t": -39144,
+   "ms": 571,
+   "st": 200
+  },
+  {
+   "j": "beto",
+   "m": "GET",
+   "t": -38485,
+   "ms": 402,
+   "st": 200
+  },
+  {
+   "j": "ana",
+   "m": "POST",
+   "t": -38585,
+   "ms": 679,
+   "st": 201
+  },
+  {
+   "j": "ana",
+   "m": "GET",
+   "t": -31952,
+   "ms": 672,
+   "st": 200
+  },
+  {
+   "j": "beto",
+   "m": "GET",
+   "t": -30016,
+   "ms": 385,
+   "st": 200
+  },
+  {
+   "j": "beto",
+   "m": "POST",
+   "t": -29248,
+   "ms": 952,
+   "st": 201
+  },
+  {
+   "j": "ana",
+   "m": "GET",
+   "t": -22942,
+   "ms": 372,
+   "st": 200
+  },
+  {
+   "j": "ana",
+   "m": "POST",
+   "t": -21989,
+   "ms": 634,
+   "st": 201
+  },
+  {
+   "j": "beto",
+   "m": "GET",
+   "t": -21015,
+   "ms": 331,
+   "st": 200
+  },
+  {
+   "j": "beto",
+   "m": "POST",
+   "t": -20158,
+   "ms": 553,
+   "st": 201
+  },
+  {
+   "j": "ana",
+   "m": "GET",
+   "t": -13937,
+   "ms": 885,
+   "st": 200
+  },
+  {
+   "j": "beto",
+   "m": "GET",
+   "t": -12002,
+   "ms": 610,
+   "st": 200
+  },
+  {
+   "j": "ana",
+   "m": "POST",
+   "t": -12296,
+   "ms": 1048,
+   "st": 201
+  },
+  {
+   "j": "ana",
+   "m": "GET",
+   "t": -4919,
+   "ms": 373,
+   "st": 200
+  },
+  {
+   "j": "beto",
+   "m": "GET",
+   "t": -2994,
+   "ms": 554,
+   "st": 200
+  },
+  {
+   "j": "ana",
+   "m": "GET",
+   "t": -1229,
+   "ms": 331,
+   "st": 200
+  },
+  {
+   "j": "beto",
+   "m": "GET",
+   "t": -1224,
+   "ms": 355,
+   "st": 200
+  },
+  {
+   "j": "ana",
+   "m": "GET",
+   "t": -820,
+   "ms": 312,
+   "st": 200
+  },
+  {
+   "j": "beto",
+   "m": "GET",
+   "t": -868,
+   "ms": 530,
+   "st": 200
+  }
+ ],
+ "red_estado": [
+  {
+   "j": "beto",
+   "t": -884,
+   "ms": 340
+  },
+  {
+   "j": "ana",
+   "t": -683,
+   "ms": 199
+  },
+  {
+   "j": "beto",
+   "t": -513,
+   "ms": 512
+  }
+ ],
+ "turnos_dom": {
+  "ana": [],
+  "beto": []
+ },
+ "websockets": 6,
+ "websocket_tramas_recibidas": {
+  "ana": 23,
+  "beto": 22
+ },
+ "peticiones_total": 59,
+ "peticiones_por_s": 59,
+ "resultado": {
+  "ana": null,
+  "beto": null
+ },
+ "final_texto": {
+  "ana": null,
+  "beto": null
+ },
+ "errores_js": [],
+ "usuarios_qp_restantes": 0
+}

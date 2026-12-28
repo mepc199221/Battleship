@@ -109,7 +109,7 @@ test.describe('Ayuda de voz', () => {
       ];
       Object.defineProperty(window.speechSynthesis, 'getVoices', { value: () => voces, configurable: true });
     });
-    await start_battle_by_clicks(page);
+    await start_battle_by_clicks(page, 'country-brazil', '/?test_mode=true&sin_persistencia=1'); // la prueba recarga y empieza otra batalla
     await expect(page.getByTestId('voice-help-battle')).toContainText('Fuego en B4');
     await expect(page.getByTestId('voice-lang-select')).toHaveCount(0);
     const opciones = await page.getByTestId('voice-hq-select').locator('option').allTextContents();
@@ -123,7 +123,7 @@ test.describe('Ayuda de voz', () => {
     await page.getByTestId('voice-hq-select').selectOption('v-mx');
     expect(await page.evaluate(() => localStorage.getItem('battleship.voz_hq'))).toBe('v-mx');
     await page.reload();
-    await start_battle_by_clicks(page);
+    await start_battle_by_clicks(page, 'country-brazil', '/?test_mode=true&sin_persistencia=1');
     await expect(page.getByTestId('voice-hq-select')).toHaveValue('v-mx');
   });
 });

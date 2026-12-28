@@ -17,12 +17,14 @@ import { GeneralCard } from './components/GeneralAvatar';
 import PendingOrder, { type pending_order } from './components/PendingOrder';
 import { use_voice_control, VOICE_LANG } from './hooks/use_voice_control';
 import { use_battle_game } from './hooks/use_battle_game';
+import { use_proteger_partida } from './hooks/use_proteger_partida';
+import { borrar_partida_en_curso, guardar_partida_en_curso, leer_partida_en_curso, persistencia_activa, type partida_guardada } from './services/partida_en_curso';
 import { use_music } from './hooks/use_music';
 import { is_ship_sunk, can_place_ship, coord_key, coord_to_label, create_empty_board, is_in_bounds, place_ship, remove_ship, ship_cells_for } from './engine/board';
 import { create_fixed_player_fleet, create_random_fleet, fleet_specs } from './engine/fleet';
 import { create_rng, random_seed } from './engine/rng';
 import type { board, coord, orientation, ship_id } from './engine/types';
-import { level_labels, type country_info } from './services/countries';
+import { find_country_by_name_en, level_labels, type country_info } from './services/countries';
 import { parse_voice_command, type voice_command } from './services/voice_command_parser';
 import { carryover_reward } from './engine/power_ups';
 import { load_arsenal, save_arsenal } from './services/arsenal_store';
@@ -61,10 +63,30 @@ function initial_fleet(): board {
   return is_test_mode() ? create_fixed_player_fleet() : create_empty_board();
 }
 
+/**
+ * Partida guardada en esta pestaña (anti-recarga). Se ignora si se abre un enlace de sala online
+ * o si el país guardado ya no existe en el catálogo.
+ */
+function leer_restaurada(): partida_guardada | null {
+  if (is_online_enabled() && parse_online_route(window.location.pathname)) return null;
+  const guardada = leer_partida_en_curso();
+  if (guardada?.modo === 'cpu' && !find_country_by_name_en(guardada.pais)) {
+    borrar_partida_en_curso();
+    return null;
+  }
+  return guardada;
+}
+
 export default function App() {
-  const [screen, set_screen] = useState<screen>('map');
-  const [selected, set_selected] = useState<country_info | null>(null);
-  const [player_fleet, set_player_fleet] = useState<board>(initial_fleet);
+  const [restaurada] = useState(leer_restaurada);
+  const cpu_restaurada = restaurada?.modo === 'cpu' ? restaurada : null;
+  const [screen, set_screen] = useState<screen>(cpu_restaurada?.pantalla ?? 'map');
+  const [selected, set_selected] = useState<country_info | null>(() => (cpu_restaurada ? find_country_by_name_en(cpu_restaurada.pais) ?? null : null));
+  const [player_fleet, set_player_fleet] = useState<board>(() => cpu_restaurada?.flota ?? initial_fleet());
+  // La restauración de los modos hijo solo vale para el primer montaje (no al volver desde Inicio o cambiar de modo).
+  const [pendiente, set_pendiente] = useState<partida_guardada | null>(restaurada?.modo === 'versus' || restaurada?.modo === 'historia' ? restaurada : null);
+  // Lo que cada modo hijo (versus, historia) quiere conservar al recargar.
+  const [snap_hijo, set_snap_hijo] = useState<partida_guardada | null>(restaurada?.modo === 'versus' || restaurada?.modo === 'historia' ? restaurada : null);
   const lang = VOICE_LANG;
   const [feedback, set_feedback] = useState('');
   const [tts_enabled, set_tts_enabled] = useState(is_narrative_enabled);
@@ -73,14 +95,14 @@ export default function App() {
   const [memoria_origen, set_memoria_origen] = useState<origen_memoria | null>(null);
   const [memoria_estado, set_memoria_estado] = useState('');
   const [bitacora_abierta, set_bitacora_abierta] = useState(false);
-  const [direction, set_direction] = useState<orientation>('horizontal');
+  const [direction, set_direction] = useState<orientation>(cpu_restaurada?.direccion ?? 'horizontal');
   const [confirm_enabled, set_confirm_enabled] = useState(is_voice_confirm_default_on);
   const online_enabled = is_online_enabled();
   const [online_route] = useState(() => (online_enabled ? parse_online_route(window.location.pathname) : null));
-  const [mode, set_mode] = useState<game_mode>(online_route ? 'online' : 'cpu');
+  const [mode, set_mode] = useState<game_mode>(online_route ? 'online' : restaurada?.modo ?? 'cpu');
   // Acceso o ranking global pedidos desde el modo historia: al salir del modo online se vuelve a historia.
   const [online_intent, set_online_intent] = useState<{ login: boolean; tab?: 'global'; home?: boolean } | null>(null);
-  const [show_home, set_show_home] = useState(() => is_home_enabled() && !online_route);
+  const [show_home, set_show_home] = useState(() => is_home_enabled() && !online_route && !restaurada);
   const [recompensa, set_recompensa] = useState('');
   const arsenal_guardado_ref = useRef<number | null>(null);
   const [pending, set_pending] = useState<pending_state | null>(null);
@@ -91,9 +113,34 @@ export default function App() {
   const partida_guardada_ref = useRef<number | null>(null);
   const memoria_activa = is_memory_enabled();
 
-  const battle = use_battle_game();
+  const battle = use_battle_game(cpu_restaurada?.juego ? { game: cpu_restaurada.juego, last_shots: cpu_restaurada.ultimos ?? { player: null, enemy: null } } : null);
   const { game } = battle;
   const music = use_music(screen === 'battle' && game?.phase === 'battle' && sound_enabled);
+
+  // Anti-recarga: la partida contra la computadora en batalla pide confirmación antes de recargar o cerrar.
+  // En la portada (Inicio) el usuario ya salió a propósito: ni guarda ni persistencia.
+  use_proteger_partida(screen === 'battle' && game?.phase === 'battle' && !show_home);
+
+  useEffect(() => {
+    if (show_home || mode !== restaurada?.modo) set_pendiente(null);
+  }, [show_home, mode, restaurada]);
+
+  // Persistencia: tras cada cambio relevante se guarda lo necesario para volver exactamente aquí al recargar.
+  // Termina la partida, o el usuario sale a propósito (Inicio, otro modo, tutorial) -> se borra.
+  const last_shots = battle.last_shots;
+  useEffect(() => {
+    if (!persistencia_activa() || mode === 'online') return;
+    let snap: partida_guardada | null = null;
+    if (!show_home && !practica && !tour_open) {
+      if (mode === 'cpu' && selected) {
+        if (screen === 'battle' && game?.phase === 'battle') snap = { modo: 'cpu', pais: selected.name_en, pantalla: 'battle', flota: player_fleet, direccion: direction, juego: game, ultimos: last_shots };
+        else if (screen === 'placement') snap = { modo: 'cpu', pais: selected.name_en, pantalla: 'placement', flota: player_fleet, direccion: direction };
+        else if (screen === 'map') snap = { modo: 'cpu', pais: selected.name_en, pantalla: 'map' };
+      } else if ((mode === 'versus' || mode === 'historia') && snap_hijo?.modo === mode) snap = snap_hijo;
+    }
+    if (snap) guardar_partida_en_curso(snap);
+    else borrar_partida_en_curso();
+  }, [mode, selected, screen, game, last_shots, player_fleet, direction, show_home, practica, tour_open, snap_hijo]);
 
   // Carga la memoria (memoria.json vía /api/memoria, o el navegador) al abrir el juego.
   useEffect(() => {
@@ -424,6 +471,7 @@ export default function App() {
           online_enabled
             ? () => {
                 set_mode('online');
+                borrar_partida_en_curso();
                 if (screen !== 'map') {
                   battle.reset();
                   set_screen('map');
@@ -578,6 +626,8 @@ export default function App() {
         <main data-testid="screen-historia-modo">
           <Suspense fallback={<p role="status" data-testid="historia-carga" className="p-4 text-center text-sm text-radar-400">Cargando el modo historia…</p>}>
             <HistoriaApp
+              restaurada={pendiente?.modo === 'historia' ? pendiente : null}
+              on_persistir={set_snap_hijo}
               on_exit={() => {
                 set_mode('cpu');
                 set_show_home(true);
@@ -605,7 +655,7 @@ export default function App() {
 
       {screen === 'map' && mode === 'versus' && (
         <main data-testid="screen-versus">
-          <VersusGame on_exit={() => set_mode('cpu')} />
+          <VersusGame on_exit={() => set_mode('cpu')} restaurada={pendiente?.modo === 'versus' ? pendiente.juego : null} on_persistir={set_snap_hijo} />
         </main>
       )}
 

@@ -126,3 +126,87 @@ body {
     animation: halo 1.4s ease-out infinite;
   }
 }
+
+/* Modo historia en pantalla completa (real o «pseudo» con CSS). El contenedor es el mismo en ambos casos. */
+.hist-raiz-completa {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  height: 100vh;
+  height: 100dvh;
+  overflow: auto;
+  padding: max(0.25rem, env(safe-area-inset-top)) max(0.25rem, env(safe-area-inset-right)) max(0.25rem, env(safe-area-inset-bottom)) max(0.25rem, env(safe-area-inset-left));
+  background-color: #04120a;
+}
+.hist-raiz-completa > [data-testid='screen-historia-ruta'] {
+  height: 100%;
+}
+html.historia-completa-activa,
+html.historia-completa-activa body {
+  overflow: hidden;
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  /* Horizontal bajo (teléfono): HUD en una sola franja y controles encima de la escena, en los bordes laterales. */
+  .hist-juego[data-completa='true'] .hist-panel {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .hist-juego[data-completa='true'] .hist-panel > :first-child {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .hist-juego[data-completa='true'] .hist-voz {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    flex-wrap: nowrap;
+    max-width: 38%;
+  }
+  .hist-juego[data-completa='true'] .hist-voz .btn {
+    min-height: 2.5rem;
+  }
+  .hist-juego[data-completa='true'] .hist-escenario .hist-controles {
+    position: absolute;
+    inset: 0.4rem;
+    z-index: 5;
+    display: grid;
+    grid-template-columns: 5.25rem 1fr 5.25rem;
+    grid-template-rows: 1fr auto auto;
+    gap: 0.4rem;
+    pointer-events: none;
+  }
+  .hist-juego[data-completa='true'] .hist-controles > button {
+    pointer-events: auto;
+    min-height: 3rem;
+    padding-inline: 0.25rem;
+    background-color: rgba(4, 18, 10, 0.72);
+    font-size: 0.8rem;
+  }
+  .hist-juego[data-completa='true'] .hist-b-pausa {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .hist-juego[data-completa='true'] .hist-b-izq {
+    grid-column: 1;
+    grid-row: 3;
+    min-height: 3.75rem;
+  }
+  .hist-juego[data-completa='true'] .hist-b-radio {
+    grid-column: 3;
+    grid-row: 2;
+  }
+  .hist-juego[data-completa='true'] .hist-b-der {
+    grid-column: 3;
+    grid-row: 3;
+    min-height: 3.75rem;
+  }
+}
+.hist-juego[data-completa='true'] .hist-solo-normal {
+  display: none;
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .hist-raiz-completa .hist-aviso {
+    display: none;
+  }
+}

@@ -11,7 +11,7 @@ function grabar(semilla: number, nivel: 1 | 2 | 3, opciones: { error?: number; c
     sim.paso();
     n++;
   }
-  return { entrada: { semilla, nivel, disparos: sim.registro_disparos, carriles: sim.registro_carriles }, sim };
+  return { entrada: { semilla, nivel, disparos: sim.registro_disparos, carriles: sim.registro_carriles, usos: sim.registro_usos }, sim };
 }
 
 test.describe('motor historia', () => {
@@ -29,10 +29,10 @@ test.describe('motor historia', () => {
   });
 
   test('vida × nivel redondeada hacia arriba', () => {
-    expect([1, 2, 3].map((n) => vida_para('roca', n as 1 | 2 | 3))).toEqual([4, 6, 8]);
-    expect([1, 2, 3].map((n) => vida_para('barco', n as 1 | 2 | 3))).toEqual([3, 5, 6]);
+    expect([1, 2, 3].map((n) => vida_para('roca', n as 1 | 2 | 3))).toEqual([4, 6, 9]); // nivel 3: +5 % extra (recompensas, 10.7)
+    expect([1, 2, 3].map((n) => vida_para('barco', n as 1 | 2 | 3))).toEqual([3, 5, 7]);
     expect([1, 2, 3].map((n) => vida_para('misil', n as 1 | 2 | 3))).toEqual([1, 2, 2]);
-    expect([1, 2, 3].map((n) => vida_para('jefe', n as 1 | 2 | 3))).toEqual([20, 30, 40]);
+    expect([1, 2, 3].map((n) => vida_para('jefe', n as 1 | 2 | 3))).toEqual([20, 30, 42]);
   });
 
   test('determinismo: misma entrada, mismo resultado, y rápido', () => {

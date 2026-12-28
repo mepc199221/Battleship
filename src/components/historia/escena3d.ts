@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { pantalla_barco, proyectar, type evento_sim, type Simulacion, type objeto_sim, type tipo_objeto } from '../../engine/historia';
+import { pantalla_barco, proyectar, proyectar_caja, type evento_sim, type Simulacion, type objeto_sim, type tipo_objeto, type tipo_caja } from '../../engine/historia';
 import { build_ship_model, dispose_object } from '../../services/ship_models';
-import type { disparo_dibujado, estadisticas_vista, fugas_vista, opciones_vista, vista_historia } from './vista';
+import { dibujar_icono_caja } from './cajas';
+import type { disparo_dibujado, estadisticas_vista, fugas_vista, opciones_vista, rafaga_dibujada, vista_historia } from './vista';
 
 const fov = 50;
 const altura_camara = 4;
@@ -42,6 +43,13 @@ export class Escena3D implements vista_historia {
   private rastro_destino = new THREE.Vector3();
   private proyectiles: { mesh: THREE.Mesh; a: THREE.Vector3; b: THREE.Vector3; t: number; dur: number }[] = [];
   private impactos: { en: number; f: () => void }[] = [];
+  /** Cajas de recompensa visibles (cubo con el símbolo en sus caras) y recursos compartidos de todas ellas. */
+  private cajas = new Map<number, THREE.Mesh>();
+  private geo_caja = new THREE.BoxGeometry(1.4, 1.4, 1.4);
+  private mat_caja: Record<tipo_caja, THREE.MeshBasicMaterial>;
+  /** Los 4 misiles de la ráfaga del Radio: salen escalonados del cañón (t < 0 = aún no salió). */
+  private misiles_radio: { mesh: THREE.Mesh; a: THREE.Vector3; b: THREE.Vector3; t: number; dur: number }[] = [];
+  private ultima_rafaga_dibujada: rafaga_dibujada | null = null;
   private x_barco_vis = 0;
   private ultimo: disparo_dibujado | null = null;
   private sacudida = 0;
@@ -156,6 +164,31 @@ export class Escena3D implements vista_historia {
       this.scene.add(mesh);
       this.proyectiles.push({ mesh, a: new THREE.Vector3(), b: new THREE.Vector3(), t: 0, dur: 0 });
     }
+
+    // Ráfaga del Radio: 4 misiles cian (distintos de la bala amarilla del cañón).
+    const mat_misil_radio = new THREE.MeshBasicMaterial({ color: 0x67e8f9 });
+    this.compartidos.push(mat_misil_radio);
+    for (let i = 0; i < 4; i++) {
+      const mesh = new THREE.Mesh(geo_rastro, mat_misil_radio);
+      mesh.visible = false;
+      this.scene.add(mesh);
+      this.misiles_radio.push({ mesh, a: new THREE.Vector3(), b: new THREE.Vector3(), t: 1, dur: 0.3 });
+    }
+
+    // Cajas de recompensa: una textura por tipo (símbolo dibujado, sin depender de fuentes de emoji).
+    const textura = (tipo: tipo_caja): THREE.MeshBasicMaterial => {
+      const lienzo = document.createElement('canvas');
+      lienzo.width = lienzo.height = 128;
+      const ctx = lienzo.getContext('2d');
+      if (ctx) dibujar_icono_caja(ctx, tipo, 0, 0, 128);
+      const tex = new THREE.CanvasTexture(lienzo);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const mat = new THREE.MeshBasicMaterial({ map: tex });
+      this.compartidos.push(tex, mat);
+      return mat;
+    };
+    this.mat_caja = { reparacion: textura('reparacion'), radio: textura('radio') };
+    this.compartidos.push(this.geo_caja);
 
     this.observador = new ResizeObserver(() => this.redimensionar());
     this.observador.observe(contenedor);
@@ -344,6 +377,28 @@ export class Escena3D implements vista_historia {
         e.relleno.material = this.mat_barra[r > 0.6 ? 0 : r > 0.3 ? 1 : 2];
       }
     }
+    // Cajas: flotan y giran; geometría y materiales son compartidos (solo se quitan de la escena).
+    const cajas_vistas = new Set<number>();
+    for (const c of sim.cajas) {
+      cajas_vistas.add(c.id);
+      let m = this.cajas.get(c.id);
+      if (!m) {
+        m = new THREE.Mesh(this.geo_caja, this.mat_caja[c.tipo]);
+        this.scene.add(m);
+        this.cajas.set(c.id, m);
+      }
+      const p = proyectar_caja(c);
+      const s = (this.ancho_mundo(p.x, p.y, p.rx) / 2) * 0.92;
+      this.en_mar(p.x, p.y, 0, m.position);
+      m.scale.setScalar(s);
+      m.position.y = s * 0.9 + (reducido ? 0 : Math.sin(this.reloj * 2.2 + c.id) * 0.1 * s);
+      m.rotation.y = reducido ? Math.PI / 8 : this.reloj * 1.1 + c.id;
+    }
+    for (const [id, m] of this.cajas) {
+      if (cajas_vistas.has(id)) continue;
+      this.scene.remove(m);
+      this.cajas.delete(id);
+    }
     for (const [id, e] of this.entradas) {
       if (vistos.has(id)) continue;
       this.scene.remove(e.raiz, e.barra);
@@ -387,6 +442,14 @@ export class Escena3D implements vista_historia {
       this.rastro.visible = this.rastro_vida > 0;
       // El rayo sigue al barco: su origen es el cañón actual, no el del instante del disparo.
       if (this.rastro.visible) this.colocar_rastro(this.canon(this.x_barco_vis, new THREE.Vector3()), this.rastro_destino);
+    }
+    for (const m of this.misiles_radio) {
+      if (m.t >= m.dur) continue;
+      m.t += dt;
+      m.mesh.visible = m.t >= 0 && m.t < m.dur;
+      if (!m.mesh.visible) continue;
+      m.mesh.position.copy(m.a).lerp(m.b, Math.min(1, m.t / m.dur));
+      m.mesh.lookAt(m.b);
     }
     for (const b of this.proyectiles) {
       if (b.t >= b.dur) continue;
@@ -471,6 +534,32 @@ export class Escena3D implements vista_historia {
         this.ultimo = { origen: this.pantalla_de(a), destino: this.pantalla_de(b) };
         const { x, y, acierto } = e;
         this.impactos.push({ en: retraso, f: () => (acierto ? this.lanzar(x, y, 0.6, 5, 4, 0.12, 0.35) : this.lanzar(x, y, 0, 6, 4, 0.1, 0.5)) });
+      } else if (e.tipo === 'radio') {
+        // Ráfaga: un misil por impacto, escalonados 0,08 s; el impacto (y los derribos de este paso) llegan con ellos.
+        const a = this.canon(x_barco, new THREE.Vector3());
+        const lado = Math.max(0.03, this.ancho_mundo(pantalla_barco(x_barco).x, pantalla_barco(x_barco).y, 0.05) * 0.07);
+        const misiles: disparo_dibujado[] = [];
+        e.impactos.forEach((im, i) => {
+          const b = this.en_mar(im.x, im.y, 0.6, new THREE.Vector3());
+          const m = this.misiles_radio[i % this.misiles_radio.length];
+          const espera = i * 0.08;
+          m.a.copy(a);
+          m.b.copy(b);
+          m.t = -espera;
+          m.dur = 0.28;
+          m.mesh.scale.set(lado, lado, lado * 5);
+          m.mesh.position.copy(a);
+          m.mesh.visible = false;
+          misiles.push({ origen: this.pantalla_de(a), destino: this.pantalla_de(b) });
+          this.impactos.push({ en: espera + 0.28, f: () => this.lanzar(im.x, im.y, 0.6, 8, 5, 0.16, 0.45) });
+        });
+        this.ultima_rafaga_dibujada = { misiles };
+        const pb = pantalla_barco(x_barco);
+        this.lanzar(pb.x, pb.y - 0.05, 1.2, 6, 3, 0.1, 0.25); // fogonazo de la salva
+        retraso = 0.28 + 0.08 * 3; // los derribos de la ráfaga se ven al llegar el último misil
+      } else if (e.tipo === 'recogida') {
+        const { x, y } = e;
+        this.lanzar(x, y, 0.8, 18, 5, 0.14, 0.6);
       } else if (e.tipo === 'derribo') {
         const { x, y, objeto } = e;
         this.impactos.push({ en: retraso, f: () => this.lanzar(x, y, 0.6, objeto === 'jefe' ? 28 : 14, 6, objeto === 'jefe' ? 0.5 : 0.28, 0.8) });
@@ -479,6 +568,10 @@ export class Escena3D implements vista_historia {
         this.sacudida = 0.5;
       }
     }
+  }
+
+  ultima_rafaga(): rafaga_dibujada | null {
+    return this.ultima_rafaga_dibujada;
   }
 
   sobre_objeto(x: number, y: number): boolean {

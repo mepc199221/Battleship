@@ -1,5 +1,6 @@
-import { pantalla_barco, proyectar, type evento_sim, type Simulacion, type tipo_objeto } from '../../engine/historia';
-import type { disparo_dibujado, opciones_vista, vista_historia } from './vista';
+import { pantalla_barco, proyectar, proyectar_caja, type evento_sim, type Simulacion, type tipo_objeto } from '../../engine/historia';
+import { dibujar_icono_caja } from './cajas';
+import type { disparo_dibujado, opciones_vista, rafaga_dibujada, vista_historia } from './vista';
 
 const colores: Record<tipo_objeto, string> = { roca: '#78716c', barco: '#94a3b8', misil: '#ef4444', jefe: '#b91c1c' };
 
@@ -11,8 +12,13 @@ export class Escena2D implements vista_historia {
   private destellos: { x: number; y: number; t: number; color: string }[] = [];
   private ultimo: Simulacion | null = null;
   /** Proyectiles en vuelo: salen del cañón (que sigue al barco) y llegan al punto de impacto. */
-  private trazos: { x: number; y: number; edad: number; dur: number; acierto: boolean }[] = [];
+  private trazos: { x: number; y: number; edad: number; dur: number; acierto: boolean; radio?: boolean }[] = [];
   private ultimo_trazo: disparo_dibujado | null = null;
+  private ultima_rafaga_dibujada: rafaga_dibujada | null = null;
+  /** Anillos de recogida de una caja y fogonazo de la ráfaga (segundos restantes). */
+  private recogidas: { x: number; y: number; t: number }[] = [];
+  private fogonazo = 0;
+  private reloj = 0;
 
   constructor(private contenedor: HTMLElement, _opciones: opciones_vista) {
     const ctx = this.canvas.getContext('2d');
@@ -56,6 +62,14 @@ export class Escena2D implements vista_historia {
       ctx.fillStyle = r > 0.6 ? '#22c55e' : r > 0.3 ? '#fbbf24' : '#ef4444';
       ctx.fillRect(p.x * w - bw / 2, p.y * h - p.ry * h - 8, bw * r, 5);
     }
+    this.reloj += dt;
+    // Cajas de recompensa: no se disparan; se recogen yendo a su carril. Cuadrado con símbolo (no solo color).
+    for (const caja of [...sim.cajas].sort((a, b) => b.z - a.z)) {
+      const p = proyectar_caja(caja);
+      const lado = p.rx * w * 2.2;
+      const flota = Math.sin(this.reloj * 3 + caja.id) * lado * 0.06;
+      dibujar_icono_caja(ctx, caja.tipo, p.x * w - lado / 2, p.y * h - lado / 2 + flota, lado);
+    }
     const b = pantalla_barco(sim.x_barco);
     ctx.fillStyle = '#64748b';
     ctx.beginPath();
@@ -63,21 +77,22 @@ export class Escena2D implements vista_historia {
     ctx.fill();
     this.trazos = this.trazos.filter((z) => {
       z.edad += dt;
+      if (z.edad < 0) return true; // misil de la ráfaga que aún no salió
       const o = this.canon(sim.x_barco);
       const f = Math.min(1, z.edad / z.dur);
       const hx = o.x + (z.x - o.x) * f;
       const hy = o.y + (z.y - o.y) * f;
-      ctx.strokeStyle = '#fde68a';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = z.radio ? '#67e8f9' : '#fde68a';
+      ctx.lineWidth = z.radio ? 3 : 2;
       ctx.beginPath();
       ctx.moveTo(o.x * w, o.y * h);
       ctx.lineTo(hx * w, hy * h);
       ctx.stroke();
-      ctx.fillStyle = '#fff4c2';
+      ctx.fillStyle = z.radio ? '#ecfeff' : '#fff4c2';
       ctx.beginPath();
-      ctx.arc(hx * w, hy * h, 4, 0, Math.PI * 2);
+      ctx.arc(hx * w, hy * h, z.radio ? 6 : 4, 0, Math.PI * 2);
       ctx.fill();
-      if (z.edad >= z.dur) this.destellos.push({ x: z.x, y: z.y, t: 0.25, color: z.acierto ? '#fbbf24' : '#bfdbfe' }); // impacto al llegar
+      if (z.edad >= z.dur) this.destellos.push({ x: z.x, y: z.y, t: z.radio ? 0.45 : 0.25, color: z.radio ? '#22d3ee' : z.acierto ? '#fbbf24' : '#bfdbfe' }); // impacto al llegar
       return z.edad < z.dur;
     });
     this.destellos = this.destellos.filter((d) => (d.t -= dt) > 0);
@@ -87,6 +102,21 @@ export class Escena2D implements vista_historia {
       ctx.beginPath();
       ctx.arc(d.x * w, d.y * h, 14, 0, Math.PI * 2);
       ctx.fill();
+    }
+    this.recogidas = this.recogidas.filter((r) => (r.t -= dt) > 0);
+    for (const r of this.recogidas) {
+      ctx.strokeStyle = '#bbf7d0';
+      ctx.globalAlpha = Math.min(1, r.t * 2);
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(r.x * w, r.y * h, (0.6 - r.t) * 0.15 * w + 8, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    if (this.fogonazo > 0) {
+      this.fogonazo -= dt;
+      ctx.globalAlpha = Math.max(0, this.fogonazo) * 0.9;
+      ctx.fillStyle = '#a5f3fc';
+      ctx.fillRect(0, 0, w, h);
     }
     ctx.globalAlpha = 1;
   }
@@ -102,12 +132,23 @@ export class Escena2D implements vista_historia {
       if (e.tipo === 'disparo') {
         this.trazos.push({ x: e.x, y: e.y, edad: 0, dur: 0.14, acierto: e.acierto });
         this.ultimo_trazo = { origen: this.canon(x_barco), destino: { x: e.x, y: e.y } };
-      } else if (e.tipo === 'derribo' || e.tipo === 'choque') this.destellos.push({ x: e.x, y: e.y, t: 0.5, color: '#f97316' });
+      } else if (e.tipo === 'radio') {
+        // Ráfaga: un misil por impacto, escalonados 0,08 s; los derribos del mismo paso se dibujan al llegar.
+        const o = this.canon(x_barco);
+        e.impactos.forEach((im, i) => this.trazos.push({ x: im.x, y: im.y, edad: -i * 0.08, dur: 0.3, acierto: true, radio: true }));
+        this.ultima_rafaga_dibujada = { misiles: e.impactos.map((im) => ({ origen: o, destino: { x: im.x, y: im.y } })) };
+        this.fogonazo = 0.25;
+      } else if (e.tipo === 'recogida') this.recogidas.push({ x: e.x, y: e.y, t: 0.6 });
+      else if (e.tipo === 'derribo' || e.tipo === 'choque') this.destellos.push({ x: e.x, y: e.y, t: 0.5, color: '#f97316' });
     }
   }
 
   ultimo_disparo(): disparo_dibujado | null {
     return this.ultimo_trazo;
+  }
+
+  ultima_rafaga(): rafaga_dibujada | null {
+    return this.ultima_rafaga_dibujada;
   }
 
   sobre_objeto(x: number, y: number): boolean {

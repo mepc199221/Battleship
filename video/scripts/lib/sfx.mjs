@@ -143,10 +143,19 @@ export function fanfarria() {
   return normalizar(limitar(o, 0.9), 0.9);
 }
 
+/** Mensaje de chat que llega: dos notas cortas ascendentes (burbuja). */
+export function mensaje() {
+  const o = buf(0.32);
+  sumar(o, aplicar_env(osc(0.16, nota('E5')), (t) => env(t, 0.09, 0.004)), 0, 0.6);
+  sumar(o, aplicar_env(osc(0.2, nota('B5')), (t) => env(t, 0.12, 0.004)), 0.09, 0.55);
+  return normalizar(eco(o, 0.12, 0.2, 0.25), 0.6);
+}
+
 /** Catálogo con el volumen relativo de cada efecto en la mezcla. */
 export function catalogo() {
   return {
     clic: { b: clic(), v: 0.5 },
+    mensaje: { b: mensaje(), v: 0.5 },
     radio: { b: radio(), v: 0.42 },
     ping: { b: ping(), v: 0.38 },
     whoosh: { b: whoosh(), v: 0.5 },

@@ -27,8 +27,8 @@ async function preparar(page: Page, { con_sesion = false, fin_ms = 0, conquistad
 }
 
 async function zarpar(page: Page, pais = 'Afghanistan', extra = '') {
-  await page.goto(`/?test_mode=true${extra}`);
-  await page.getByTestId('mode-historia').click();
+  await page.goto(`/?test_mode=true&inicio=on${extra}`);
+  await page.getByTestId('home-start-historia').click();
   await page.getByTestId('historia-select-pais').selectOption(pais);
   await page.getByTestId('historia-zarpar').click();
   await expect(page.getByTestId('historia-escena')).toBeVisible();
@@ -161,8 +161,8 @@ test.describe('6.12 pulido visual', () => {
 
   test('un país conquistado pequeño (Fiyi) tiene marca visible y leyenda en el mapa', async ({ page }) => {
     await preparar(page, { con_sesion: true, conquistados: ['Fiji'] });
-    await page.goto('/?test_mode=true');
-    await page.getByTestId('mode-historia').click();
+    await page.goto('/?test_mode=true&inicio=on');
+    await page.getByTestId('home-start-historia').click();
     await expect(page.getByTestId('map-leyenda-conquistado')).toContainText('conquistado');
     const marca = page.locator('[data-testid^="mapa-marca-"]');
     await expect(marca).toHaveCount(1);

@@ -60,7 +60,18 @@ export default function HomePage({ on_start_cpu, on_start_versus, on_start_onlin
             Elija un país enemigo, despliegue su flota y ataque con un clic, con el dedo o <b>con su voz en español</b>. El enemigo tiene su propio general y una IA que aprende de cada partida.
           </p>
 
-          <div className="mt-6 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
+          {on_start_historia && (
+            <div data-testid="home-historia-card" className="mx-auto mt-6 max-w-md rounded border-2 border-amber-400 bg-amber-400/10 p-3 text-center">
+              <button type="button" data-testid="home-start-historia" className="btn btn-primary min-h-12 w-full px-6 py-3 text-lg" onClick={on_start_historia}>
+                🧭 Modo historia · conquista los mares
+              </button>
+              <p data-testid="home-historia-registro" className="mt-2 text-xs text-amber-300">
+                Regístrate para guardar tu progreso. Compite en el ranking global.
+              </p>
+            </div>
+          )}
+
+          <div className="mt-4 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
             {in_progress && (
               <button type="button" data-testid="home-continue" className="btn border-amber-400 px-6 py-3 text-amber-400" onClick={on_continue}>
                 ▶ Continuar partida
@@ -74,11 +85,6 @@ export default function HomePage({ on_start_cpu, on_start_versus, on_start_onlin
             <button type="button" data-testid="home-start-cpu" className={`btn px-6 py-3 ${on_start_online ? '' : 'btn-primary'}`} onClick={on_start_cpu}>
               🤖 Jugar contra la computadora
             </button>
-            {on_start_historia && (
-              <button type="button" data-testid="home-start-historia" className="btn px-6 py-3" onClick={on_start_historia}>
-                🧭 Modo historia
-              </button>
-            )}
             <button type="button" data-testid="home-start-versus" className="btn px-6 py-3" onClick={on_start_versus}>
               ⚔ Versus · 2 a 4 jugadores
             </button>

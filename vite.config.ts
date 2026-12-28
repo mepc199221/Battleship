@@ -6,6 +6,14 @@ import { sentryVitePlugin } from '@sentry/vite-plugin';
 import { memoria_plugin } from './scripts/memoria_plugin';
 import { resolver_entorno } from './src/services/entorno_app';
 
+function ancestros_con_dependencias(): string[] {
+  const salida: string[] = [];
+  for (let dir = path.dirname(process.cwd()); dir !== path.dirname(dir); dir = path.dirname(dir)) {
+    if (fs.existsSync(path.join(dir, 'node_modules', '@fontsource'))) salida.push(dir);
+  }
+  return salida;
+}
+
 // Datos de despliegue: solo existen en el build de Vercel.
 const commit = process.env.VERCEL_GIT_COMMIT_SHA ?? '';
 const entorno = resolver_entorno({
@@ -68,6 +76,7 @@ export default defineConfig({
     ...(entorno === 'local' ? {} : { 'import.meta.env.VITE_APP_ENV': JSON.stringify(entorno) }),
   },
   build: { sourcemap: subir_source_maps ? 'hidden' : false },
-  server: { port: 5173 },
+  // En un worktree las dependencias pueden venir del repo principal (carpeta ascendente): se permite servirlas (fuentes) para evitar 403.
+  server: { port: 5173, fs: { allow: [process.cwd(), ...ancestros_con_dependencias()] } },
   preview: { port: 4173 },
 });

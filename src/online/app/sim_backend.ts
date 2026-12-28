@@ -192,6 +192,16 @@ export function create_sim_backend(options: sim_options = {}): sim_backend {
     };
   }
 
+  /** Ranking global del modo historia (simulado): unos veteranos fijos y yo con 0 puntos hasta que haya progreso real. */
+  function ranking_global() {
+    const base = [
+      { nickname: 'almirante', puntos_totales: 4200, estrellas_totales: 21, conquistados: 9 },
+      { nickname: 'lucia', puntos_totales: 900, estrellas_totales: 4, conquistados: 2 },
+    ];
+    const entries = base.map((e, i) => ({ rank: i + 1, ...e, is_me: false }));
+    return { entries, me: null, total_jugadores: entries.length };
+  }
+
   function history(user: sim_user, cursor: string | null) {
     const mine = matches.filter((m) => m.winner === user.id || m.loser === user.id).sort((a, b) => b.finished_at - a.finished_at);
     const start = cursor ? Number(cursor) : 0;
@@ -294,6 +304,7 @@ export function create_sim_backend(options: sim_options = {}): sim_backend {
 
     // Ranking e historial
     if (route === 'GET /api/ranking') return ranking(user);
+    if (route === 'GET /api/historia/ranking') return ranking_global();
     if (route === 'GET /api/matches') return history(user, params.get('cursor'));
     if (route === 'GET /api/matches/export') return export_match(user, params.get('id'));
 

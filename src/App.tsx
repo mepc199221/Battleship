@@ -77,6 +77,8 @@ export default function App() {
   const online_enabled = is_online_enabled();
   const [online_route] = useState(() => (online_enabled ? parse_online_route(window.location.pathname) : null));
   const [mode, set_mode] = useState<game_mode>(online_route ? 'online' : 'cpu');
+  // Acceso o ranking global pedidos desde el modo historia: al salir del modo online se vuelve a historia.
+  const [online_intent, set_online_intent] = useState<{ login: boolean; tab?: 'global' } | null>(null);
   const [show_home, set_show_home] = useState(() => is_home_enabled() && !online_route);
   const [recompensa, set_recompensa] = useState('');
   const arsenal_guardado_ref = useRef<number | null>(null);
@@ -529,7 +531,23 @@ export default function App() {
       {screen === 'map' && mode === 'online' && online_enabled && (
         <main data-testid="screen-online">
           <Suspense fallback={<p data-testid="online-loading" role="status" className="p-4 text-center text-sm text-radar-400">Cargando el modo online…</p>}>
-            <OnlineApp on_exit={() => set_mode('cpu')} initial_route={online_route} />
+            <OnlineApp
+              key={online_intent ? (online_intent.login ? 'login' : 'ranking-global') : 'online'}
+              on_exit={() => {
+                set_mode(online_intent ? 'historia' : 'cpu');
+                set_online_intent(null);
+              }}
+              initial_route={online_intent ? null : online_route}
+              initial_ranking_tab={online_intent?.tab}
+              on_signed_in={
+                online_intent?.login
+                  ? () => {
+                      set_online_intent(null);
+                      set_mode('historia');
+                    }
+                  : undefined
+              }
+            />
           </Suspense>
         </main>
       )}
@@ -537,7 +555,28 @@ export default function App() {
       {screen === 'map' && mode === 'historia' && (
         <main data-testid="screen-historia-modo">
           <Suspense fallback={<p role="status" data-testid="historia-carga" className="p-4 text-center text-sm text-radar-400">Cargando el modo historia…</p>}>
-            <HistoriaApp on_exit={() => set_mode('cpu')} />
+            <HistoriaApp
+              on_exit={() => {
+                set_mode('cpu');
+                set_show_home(true);
+              }}
+              on_login={
+                online_enabled
+                  ? () => {
+                      set_online_intent({ login: true });
+                      set_mode('online');
+                    }
+                  : undefined
+              }
+              on_ver_ranking={
+                online_enabled
+                  ? () => {
+                      set_online_intent({ login: false, tab: 'global' });
+                      set_mode('online');
+                    }
+                  : undefined
+              }
+            />
           </Suspense>
         </main>
       )}

@@ -35,17 +35,20 @@ try {
 
   // Sesión online real por la interfaz.
   await page.goto(BASE + '/');
-  await page.getByTestId('home-start-cpu').click({ timeout: 20000 });
-  await page.getByTestId('mode-online').click({ timeout: 20000 });
+  await page.getByTestId('home-login').click({ timeout: 20000 });
   await page.getByTestId('auth-usuario').fill(usuario);
   await page.getByTestId('auth-clave').fill(clave);
   await page.getByTestId('auth-submit').click();
+  await page.getByTestId('home-start-online').click({ timeout: 20000 }); // tras iniciar sesión se vuelve a la portada
   await page.getByTestId('online-menu').waitFor({ timeout: 20000 });
   check('inicio de sesión online', true);
 
   const abrir_historia = async () => {
     await page.goto(BASE + '/');
-    await page.getByTestId('home-start-historia').click({ timeout: 10000 });
+    // Con «conservar la partida al recargar» el modo historia puede reabrirse solo (sin pasar por la portada).
+    const portada = page.getByTestId('home-start-historia'), historia = page.getByTestId('screen-historia');
+    await portada.or(historia).first().waitFor({ timeout: 15000 });
+    if (!(await historia.isVisible().catch(() => false))) await portada.click({ timeout: 10000 });
     await page.getByTestId('screen-historia').waitFor({ timeout: 10000 });
   };
   const elegir = async (pais_en) => {
@@ -165,7 +168,7 @@ try {
   check('duración registrada en servidor plausible en las victorias (≥ 50 % de la ruta: abatir al jefe antes del final es válido; el servidor la valida contra el tiempo simulado)', runs.filter((r) => r.status === 'completada').every((r) => r.duration_ms >= 0.5 * { 1: 60000, 2: 75000, 3: 90000 }[r.level]), JSON.stringify(runs.map((r) => r.duration_ms)));
   check('sin errores de consola ni violaciones de CSP', errores.length === 0, errores.slice(0, 3).join(' | '));
 } catch (e) {
-  check('ejecución sin excepción', false, String(e.message).slice(0, 400));
+  check('ejecución sin excepción', false, String(e.message).slice(0, 300) + ' @ ' + (String(e.stack).match(/ui_historia_flujo\.mjs:\d+/g) ?? []).join(','));
 } finally {
   await browser.close();
   const st = await borrar_usuario(uid);

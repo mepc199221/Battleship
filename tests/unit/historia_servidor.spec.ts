@@ -61,6 +61,7 @@ function montar(simulado: Partial<ResultadoRuta> | (() => ResultadoRuta) = {}) {
       return { progreso: nuevo };
     },
     async progreso(u) { return [...progreso].filter(([k]) => k.startsWith(u)).map(([, v]) => v); },
+    async ranking() { return { entries: [], me: null, total_jugadores: 0 }; },
   };
   const base: ResultadoRuta = { completada: true, derrota: false, puntos: 900, casco: 4, disparos: 100, aciertos: 80, duracion_ms: 60_000, estrellas: 2 };
   const h = crear_handlers_historia({

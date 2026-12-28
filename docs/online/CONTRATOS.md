@@ -97,6 +97,12 @@ Diferencias con lo que asumió `src/online/README.md` (rama `online/ui-amigos-ra
 | `GET /api/matches?cursor=` | | `{ matches: [{ id (= room_id), opponent_id, opponent_nickname, result 'win'\|'loss', shots, hits, accuracy, finished_at (ISO) }], next_cursor }` (20 por página; `invalid_cursor` 400) |
 | `GET /api/matches/export?id=` | `id` = id de la sala | `{ filename, markdown }` (nota de bitácora; flota rival incluida porque la partida ya terminó). `not_in_match` 403 para ajenos, partidas sin terminar o ids mal formados (indistinguibles) |
 
+### Ranking global (modo historia) frente a «Entre amigos»
+
+- `GET /api/ranking` = **Entre amigos** (victorias online, solo amigos aceptados; incluye `user_id` de ellos). `GET /api/historia/ranking` = **ranking global del juego** (puntos totales de campaña de todos los jugadores con >= 1 país conquistado). Función `api/historia/[accion].ts` (sin función nueva).
+- Respuesta global: `{ entries: [{ rank, nickname, puntos_totales, estrellas_totales, conquistados, is_me }] (top 20), me: { rank, puntos_totales, estrellas_totales, conquistados } | null, total_jugadores }`. Sin `user_id` ni correo. 401 `unauthenticated` sin token.
+- Migración `0011_ranking_historia.sql`: función `historia_ranking(uuid, int)` solo `service_role`. Orden: puntos desc, conquistados desc, conquista más reciente asc, nickname.
+
 - El texto del chat se guarda y se devuelve tal cual (solo texto plano, sin HTML interpretado); el escapado es responsabilidad del render (React). Silenciar es solo local (cliente). El cuerpo de `/api/rooms/chat` se elimina de los eventos de Sentry (`scrub_chat_event`, conectado a `beforeSend`).
 - Alineación del frontend (rama `online/ui-alineacion`): el cliente consume exactamente estas formas (sin tolerar `items`/`own_shots`); el simulado (`sim_backend.ts`) devuelve las mismas, con `user_id` en el ranking y `matches[]` con `opponent_id`/`accuracy`. `POST /api/profile/general` no existe: el general se deriva del usuario. El `beforeSend` del cliente (`sentry_privacidad.ts`) oculta también claves, tokens de Turnstile, correos `@jugadores.interno` y cuerpos de chat.
 - Diferencias con lo que asumió el frontend: `retry_after_s` va dentro de `error`; `matches[]` y `rows[]` añaden `opponent_id` y `accuracy`; el evento `chat` lleva `message` con `id` y `created_at` en ISO; la exportación pide el id de sala.

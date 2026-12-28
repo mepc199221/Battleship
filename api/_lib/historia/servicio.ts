@@ -52,7 +52,31 @@ export interface almacen_historia {
   /** Atómico. `null` si ya no estaba en curso. */
   registrar_fin(c: cierre_run): Promise<{ progreso: fila_progreso | null } | null>;
   progreso(user_id: string): Promise<fila_progreso[]>;
+  /** Ranking global agregado (una consulta): top `limite` + mi posición + total de jugadores con conquistas. */
+  ranking(user_id: string, limite: number): Promise<ranking_crudo>;
 }
+
+export interface entrada_ranking {
+  rank: number;
+  nickname: string;
+  puntos_totales: number;
+  estrellas_totales: number;
+  conquistados: number;
+  is_me: boolean;
+}
+export interface mi_posicion {
+  rank: number;
+  puntos_totales: number;
+  estrellas_totales: number;
+  conquistados: number;
+}
+export interface ranking_crudo {
+  entries: entrada_ranking[];
+  me: mi_posicion | null;
+  total_jugadores: number;
+}
+
+export const tamano_ranking = 20;
 
 export interface dependencias_historia {
   almacen: almacen_historia;
@@ -192,6 +216,22 @@ export function crear_handlers_historia(deps: dependencias_historia) {
         };
       },
     }),
+
+    /** GET /api/historia/ranking → { entries, me, total_jugadores }. Ranking GLOBAL (≠ «Entre amigos»). Solo campos públicos. */
+    ranking: crear_handler({
+      metodos: ['GET'],
+      async ejecutar(ctx) {
+        const r = await deps.almacen.ranking(ctx.user_id, tamano_ranking);
+        // Lista blanca explícita: aunque el almacén devolviera más campos (p. ej. user_id), no salen de aquí.
+        return {
+          entries: r.entries.slice(0, tamano_ranking).map((e) => ({
+            rank: e.rank, nickname: e.nickname, puntos_totales: e.puntos_totales,
+            estrellas_totales: e.estrellas_totales, conquistados: e.conquistados, is_me: e.is_me === true,
+          })),
+          me: r.me ? { rank: r.me.rank, puntos_totales: r.me.puntos_totales, estrellas_totales: r.me.estrellas_totales, conquistados: r.me.conquistados } : null,
+          total_jugadores: r.total_jugadores,
+        };
+      },
+    }),
   };
 }
-

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { board, orientation } from '../engine/types';
 import { create_empty_board, coord_to_label } from '../engine/board';
 import { create_fixed_player_fleet, fleet_specs } from '../engine/fleet';
@@ -23,6 +23,8 @@ import FleetPlacement from './FleetPlacement';
 import TacticalBoard from './TacticalBoard';
 import BattleLog from './BattleLog';
 import GeneralAvatar from './GeneralAvatar';
+import { use_proteger_partida } from '../hooks/use_proteger_partida';
+import type { partida_guardada } from '../services/partida_en_curso';
 
 type stage = 'setup' | 'placement' | 'battle';
 
@@ -52,19 +54,36 @@ function PassDevice({ name, message, detail, on_ready }: { name: string; message
   );
 }
 
-export default function VersusGame({ on_exit }: { on_exit: () => void }) {
-  const [stage, set_stage] = useState<stage>('setup');
-  const [count, set_count] = useState(2);
-  const [names, set_names] = useState<string[]>(['', '', '', '']);
+export interface versus_game_props {
+  on_exit: () => void;
+  /** Batalla recuperada tras recargar la página (vuelve por la pantalla «Pase el dispositivo»). */
+  restaurada?: versus_state | null;
+  /** Avisa a la app de lo que hay que conservar al recargar (`null` = nada). */
+  on_persistir?: (partida: partida_guardada | null) => void;
+}
+
+export default function VersusGame({ on_exit, restaurada = null, on_persistir }: versus_game_props) {
+  const [stage, set_stage] = useState<stage>(restaurada ? 'battle' : 'setup');
+  const [count, set_count] = useState(restaurada ? restaurada.players.length : 2);
+  const [names, set_names] = useState<string[]>(() => ['', '', '', ''].map((_, i) => restaurada?.players[i]?.name ?? ''));
   const [boards, set_boards] = useState<board[]>([]);
   const [placing, set_placing] = useState(0);
   const [placing_ready, set_placing_ready] = useState(false);
   const [direction, set_direction] = useState<orientation>('horizontal');
-  const [game, set_game] = useState<versus_state | null>(null);
+  const [game, set_game] = useState<versus_state | null>(restaurada);
   const [acknowledged, set_acknowledged] = useState(-1);
   const [target_id, set_target_id] = useState<number | null>(null);
   const [error, set_error] = useState('');
   const [draft, set_draft] = useState<board>(initial_board);
+
+  // Anti-recarga: el despliegue (varias flotas en secreto) no se guarda, pero sí se avisa antes de perderlo.
+  use_proteger_partida(stage === 'placement' || (stage === 'battle' && game?.phase === 'battle'));
+
+  const persistible = stage === 'battle' && game !== null && game.phase === 'battle' ? game : null;
+  useEffect(() => {
+    on_persistir?.(persistible ? { modo: 'versus', juego: persistible } : null);
+  }, [persistible, on_persistir]);
+  useEffect(() => () => on_persistir?.(null), [on_persistir]);
 
   const final_names = useMemo(() => sanitize_names(names.slice(0, count)), [names, count]);
 

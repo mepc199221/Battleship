@@ -11,6 +11,7 @@ import type { room_client } from './room_client';
 import type { room_events_source } from './room_events';
 import { build_ally_board, outcome_for, shots_by } from './room_view';
 import { use_online_match } from './use_online_match';
+import { use_proteger_partida } from '../../hooks/use_proteger_partida';
 import type { end_reason } from './types';
 
 export interface online_room_props {
@@ -78,6 +79,8 @@ export default function OnlineRoom({ code, client, chat, events, on_leave, on_en
   const match = use_online_match({ code, client, events, heartbeat_ms, retry_ms });
   const { state, phase } = match;
   const [confirm_leave, set_confirm_leave] = useState(false);
+  // La sala sobrevive a recargar (URL /sala/<código> + estado en el servidor); aun así se avisa antes de salir en plena batalla.
+  use_proteger_partida(state?.status === 'battle');
 
   // Revancha aceptada por ambos: el servidor crea la sala nueva y ambos entran.
   const rematch_code = state?.rematch_code ?? null;

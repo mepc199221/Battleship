@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { calcular_estrellas, dt_s, pantalla_barco, precision_de, proyectar, proyectar_caja, radio_enfriamiento_ms, Simulacion, type evento_sim, type ResultadoRuta } from '../../engine/historia';
+import { calcular_estrellas, dt_s, pantalla_barco, precision_de, proyectar, proyectar_caja, radio_enfriamiento_ms, reparacion_enfriamiento_ms, Simulacion, type equipo_ruta, type evento_sim, type ResultadoRuta } from '../../engine/historia';
 import { bot_jugar } from '../../engine/historia/bot';
 import { play_boom, play_cannon, play_missile_launch, play_powerup } from '../../services/sound_engine';
 import { supports_webgl } from '../../services/ship_models';
 import { use_voice_control, VOICE_LANG } from '../../hooks/use_voice_control';
 import type { evento_carril, evento_disparo, evento_uso } from '../../online/historia/api';
 import { analizar_orden, ayuda_ordenes, elegir_objetivo, nombre_objetivo } from './ordenes_voz';
+import { items as textos_items } from '../../online/artefactos/textos';
 import HudHistoria, { type instantanea_hud } from './HudHistoria';
 import { Escena2D } from './escena2d';
 import { Escena3D } from './escena3d';
@@ -56,12 +57,14 @@ export interface fin_ruta {
   resultado: ResultadoRuta;
   disparos: evento_disparo[];
   carriles: evento_carril[];
-  /** Usos del Radio (instantes de la ruta). */
+  /** Usos de Radio y Reparación (instantes de la ruta). */
   usos: evento_uso[];
 }
 
 interface props {
   pais: string;
+  /** Consumibles comprados que se llevan (solo si el servidor confirmó el inicio con ese equipo). */
+  equipo?: equipo_ruta;
   semilla: number;
   nivel: 1 | 2 | 3;
   /** Solo pruebas (fuera de producción): la ruta corre más deprisa. */
@@ -107,10 +110,15 @@ function aviso_de(e: evento_sim): string | null {
 
 function instantanea(sim: Simulacion, aviso: aviso_ruta | null = null): instantanea_hud {
   const jefe = sim.jefe;
-  const ultimo_uso = sim.registro_usos.length > 0 ? sim.registro_usos[sim.registro_usos.length - 1].t : null;
+  const usos_radio = sim.registro_usos.filter((u) => u.item !== 'reparacion');
+  const usos_rep = sim.registro_usos.filter((u) => u.item === 'reparacion');
+  const ultimo_uso = usos_radio.length > 0 ? usos_radio[usos_radio.length - 1].t : null;
+  const ultima_rep = usos_rep.length > 0 ? usos_rep[usos_rep.length - 1].t : null;
   return {
     bodega: sim.bodega,
     enfria_ms: ultimo_uso === null ? 0 : Math.max(0, radio_enfriamiento_ms - (sim.t_ms - ultimo_uso)),
+    reparaciones: sim.reparaciones,
+    enfria_rep_ms: ultima_rep === null ? 0 : Math.max(0, reparacion_enfriamiento_ms - (sim.t_ms - ultima_rep)),
     mensaje: aviso && sim.t_ms < aviso.hasta_ms ? aviso.texto : null,
     t_ms: Math.min(sim.t_ms, sim.ruta.duracion_ms),
     casco: sim.casco,
@@ -121,11 +129,11 @@ function instantanea(sim: Simulacion, aviso: aviso_ruta | null = null): instanta
   };
 }
 
-export default function HistoriaJuego({ pais, semilla, nivel, velocidad = 1, on_fin, pc }: props) {
+export default function HistoriaJuego({ pais, equipo, semilla, nivel, velocidad = 1, on_fin, pc }: props) {
   const completa = pc?.completa ?? false;
   const contenedor = useRef<HTMLDivElement>(null);
   const controles = useRef<HTMLDivElement>(null);
-  const [sim_inicial] = useState(() => new Simulacion(semilla, nivel));
+  const [sim_inicial] = useState(() => new Simulacion(semilla, nivel, equipo));
   const sim_ref = useRef<Simulacion>(sim_inicial);
   const vista_ref = useRef<vista_historia | null>(null);
   const puntero = useRef({ x: 0.5, y: 0.6 });
@@ -211,6 +219,18 @@ export default function HistoriaJuego({ pais, semilla, nivel, velocidad = 1, on_
     set_hud(instantanea(sim, aviso_ref.current)); // el HUD refleja ya la bodega y el enfriamiento
     return 'ok';
   }, [anotar]);
+
+  /** Usa una Reparación equipada (+2 de casco, tope 5, enfriamiento 3 s). */
+  const usar_reparacion = useCallback((): 'ok' | 'pausa' | 'terminada' | 'sin_reparacion' | 'enfriando' => {
+    const sim = sim_ref.current;
+    if (sim.terminada) return 'terminada';
+    if (pausa.current) return 'pausa';
+    if (sim.reparaciones <= 0) return 'sin_reparacion';
+    if (!sim.usar_reparacion()) return 'enfriando';
+    play_powerup();
+    set_hud(instantanea(sim, aviso_ref.current));
+    return 'ok';
+  }, []);
 
   anotar_ref.current = anotar;
 
@@ -401,18 +421,21 @@ export default function HistoriaJuego({ pais, semilla, nivel, velocidad = 1, on_
       } else if (k === 'arrowleft' || k === 'a') mover(-1);
       else if (k === 'arrowright' || k === 'd') mover(1);
       else if (k === 'r' && !e.ctrlKey && !e.metaKey && !e.altKey) usar_radio();
+      else if (k === 'e' && !e.ctrlKey && !e.metaKey && !e.altKey) usar_reparacion();
       else if (k === 'escape' || k === 'p') poner_pausa(!pausa.current);
     };
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
-  }, [disparar_con_teclado, mover, poner_pausa, usar_radio]);
+  }, [disparar_con_teclado, mover, poner_pausa, usar_radio, usar_reparacion]);
 
   /** Mantener pulsado Enter/Espacio sobre un botón no repite el clic sin control. */
   const sin_repeticion = (e: React.KeyboardEvent) => {
     if (e.repeat) e.preventDefault();
   };
 
-  const hay_cajas = sim_ref.current.ruta.cajas.length > 0;
+  const hay_cajas = sim_ref.current.ruta.cajas.length > 0 || (equipo?.radio ?? 0) > 0;
+  const hay_reparacion = (equipo?.reparacion ?? 0) > 0;
+  const listo_rep = hud.reparaciones > 0 && hud.enfria_rep_ms <= 0 && !pausado;
   const listo_radio = hud.bodega > 0 && hud.enfria_ms <= 0 && !pausado;
   const fraccion_enfriamiento = Math.min(1, hud.enfria_ms / radio_enfriamiento_ms);
   const etiqueta_radio =
@@ -432,7 +455,7 @@ export default function HistoriaJuego({ pais, semilla, nivel, velocidad = 1, on_
       <div className={`panel hist-panel ${completa ? 'p-1.5' : 'p-2'}`}>
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
-            <HudHistoria datos={hud} ruta={sim_ref.current.ruta} pais={pais} compacto={completa} />
+            <HudHistoria datos={hud} ruta={sim_ref.current.ruta} pais={pais} compacto={completa} mostrar_bodega={(equipo?.radio ?? 0) > 0} />
           </div>
           {pc && <BotonPantallaCompleta pc={pc} />}
         </div>
@@ -590,6 +613,35 @@ export default function HistoriaJuego({ pais, semilla, nivel, velocidad = 1, on_
             </span>
           </button>
         )}
+        {hay_reparacion && (
+          <button
+            type="button"
+            data-testid="historia-reparacion"
+            data-listo={listo_rep ? 'true' : 'false'}
+            data-unidades={hud.reparaciones}
+            aria-label={
+              hud.reparaciones <= 0
+                ? 'Reparación: no quedan unidades'
+                : hud.enfria_rep_ms > 0
+                  ? `Reparación en enfriamiento: faltan ${(hud.enfria_rep_ms / 1000).toFixed(1).replace('.', ',')} segundos. Quedan ${hud.reparaciones}`
+                  : `Usar Reparación: recupera 2 de casco. Quedan ${hud.reparaciones}`
+            }
+            aria-keyshortcuts="E"
+            title="Reparación (tecla E): recupera 2 de casco"
+            disabled={hud.reparaciones <= 0 || pausado}
+            className={`btn relative min-h-14 flex-1 touch-manipulation select-none px-2 ${listo_rep ? 'border-amber-300 text-amber-200 ring-2 ring-amber-400' : ''}`}
+            onClick={() => usar_reparacion()}
+            onKeyDown={sin_repeticion}
+            onContextMenu={(e) => e.preventDefault()}
+          >
+            <span className="flex flex-col items-center leading-tight">
+              <span>❤ {textos_items.reparacion.nombre} ×{hud.reparaciones}</span>
+              <span className="text-[0.65rem] normal-case tracking-normal">
+                {hud.reparaciones <= 0 ? 'agotada' : hud.enfria_rep_ms > 0 ? `enfría ${(hud.enfria_rep_ms / 1000).toFixed(1).replace('.', ',')} s` : 'E · lista'}
+              </span>
+            </span>
+          </button>
+        )}
         <button
           type="button"
           data-testid="historia-pausa"
@@ -616,7 +668,7 @@ export default function HistoriaJuego({ pais, semilla, nivel, velocidad = 1, on_
       </div>
       {ayuda ? (
         <p data-testid="historia-ayuda" className={`text-xs text-radar-400 ${completa ? 'hist-solo-normal' : ''}`}>
-          <b className="text-radar-200">Desliza · ← → · Voz</b> para mover el barco; toque o Espacio para disparar{hay_cajas ? '; R lanza el Radio (recoja su caja en el carril)' : ''}. Esc: pausa.
+          <b className="text-radar-200">Desliza · ← → · Voz</b> para mover el barco; toque o Espacio para disparar{hay_cajas ? '; R lanza el Radio (recoja su caja en el carril)' : ''}{hay_reparacion ? '; E usa la Reparación' : ''}. Esc: pausa.
         </p>
       ) : (
         <p className={`text-xs text-radar-400 ${completa ? 'hist-solo-normal' : ''}`}>Esc: pausa{hay_cajas ? ' · R: Radio' : ''}.</p>

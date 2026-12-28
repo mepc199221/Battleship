@@ -78,6 +78,15 @@ El APK necesita **JDK 21** y el **Android SDK** (`ANDROID_HOME`). Los iconos sal
 - La memoria de la IA se guarda en el almacenamiento local de cada instalación; el archivo `memoria.json` y el hook de la bitácora solo existen con `npm run dev`.
 - Verificado en esta máquina (Windows): compilación web, instalador `.exe` de Windows. **No probado aquí**: `.dmg` (requiere macOS), AppImage, APK (no hay Android SDK local; se compila en GitHub Actions) ni la instalación PWA en iOS.
 
+## Idiomas (español / inglés)
+
+- Español por defecto; inglés con el selector `ES | EN` de la portada (y del menú de modo), visible sin sesión. La elección se guarda solo en el navegador (`battleship.idioma`); no depende de la sesión ni se envía a la API ni a Sentry.
+- Resolución: prefijo de ruta (`/es/`, `/en/`; solo vale para esa visita y no se guarda) > idioma guardado > idioma del navegador > español. En Electron, Capacitor y `base './'` no hay prefijos.
+- Textos: `src/i18n/textos/es.ts` y `en.ts` (claves `<area>.<pantalla>.<elemento>`, marcadores `{param}`, plurales `_one/_other`), cargados con `import()` perezoso. **Todo texto nuevo entra con clave.** `npm run i18n:check` revisa la paridad; `?idioma=pseudo` (solo desarrollo) pseudo-localiza.
+- Recursos públicos: usar `url_publica('demo/x.mp4')` (BASE_URL), nunca `./`. `vercel.json` tiene rewrites explícitos para `/es`, `/en` y sus salas.
+- Actualización PWA por prefijo: `MSYS_NO_PATHCONV=1 node scripts/verificar_actualizacion_pwa.mjs [/ /es/ /en/]`.
+- Fase actual: portada, menú de modo, aviso de actualización e instalación. El resto de pantallas sigue en español (fase 2); la voz solo entiende español.
+
 ## Comandos
 
 ```bash
@@ -227,6 +236,16 @@ Durante la batalla suena música de fondo y se puede cambiar entre **3 canciones
 **Efectos:** estampido y silbido del misil al disparar (el enemigo suena más lejano y sordo), chapoteo en agua, explosión en impacto, alarma cuando te alcanzan; en pantalla, destello y explosión en el impacto, onda en el agua y sacudida del tablero al hundir un barco.
 
 **Pruebas:** en `?test_mode=true` la música no arranca sola (`&musica=on` la activa). `tests/unit/music_tracks.spec.ts` valida las pistas y `tests/e2e/06_musica_efectos.spec.ts` cubre el reproductor, el cambio de canción, la persistencia y los efectos.
+
+## Conservar la partida al recargar
+
+Si se recarga la página por error, la partida no se pierde:
+
+- **Guarda anti-recarga** (`src/hooks/use_proteger_partida.ts`): mientras hay una partida en curso (batalla contra la computadora, versus, ruta del modo historia o sala online en batalla) el navegador pregunta antes de recargar o cerrar. Se quita al terminar o al salir a propósito.
+- **Persistencia** (`src/services/partida_en_curso.ts`, clave `localStorage` `battleship.partida_en_curso`): contra la computadora se guarda país, pantalla (mapa con país elegido, despliegue o batalla), flota, tableros, turno, disparos, ráfagas, registro y semilla del enemigo; al abrir la app se restaura exactamente ahí, sin portada, y si el enemigo iba a disparar su turno se reanuda. En versus solo se guarda la batalla (vuelve por «Pase el dispositivo»; el despliegue secreto no se guarda). En el modo historia no se puede reanudar una ruta a medias: se vuelve al selector con el mismo país y el aviso «La ruta se reinició al recargar».
+- Solo estado de juego (nada de ids, correos ni datos de cuenta). Versión 1, caduca a las 12 h; lo corrupto, caducado o de otra versión se ignora y se borra.
+- Se borra al terminar la partida o al salir a propósito (**Inicio**, tutorial, cambio de modo o empezar otra). Las salas online ya sobreviven por su URL `/sala/<código>` y el estado en el servidor.
+- Pruebas: `?sin_persistencia=1` desactiva guardar y restaurar. En `?test_mode=true` la persistencia sigue activa (la semilla fija se respeta porque la semilla del enemigo va dentro de lo guardado).
 
 ## Memoria de la IA y bitácora de partidas
 

@@ -41,10 +41,16 @@ function play_outcome_sound(outcome: shot_outcome): void {
  * Orquesta una partida: estado (puro, del motor), turnos del enemigo con retardo,
  * y efectos secundarios (sonido y voz de radio).
  */
-export function use_battle_game() {
-  const [game, set_game] = useState<game_state | null>(null);
-  const game_ref = useRef<game_state | null>(null);
-  const [last_shots, set_last_shots] = useState<{ player: coord | null; enemy: coord | null }>({ player: null, enemy: null });
+export interface restored_battle {
+  game: game_state;
+  last_shots: { player: coord | null; enemy: coord | null };
+}
+
+/** `restored`: partida recuperada tras recargar la página; solo cuenta en el primer montaje. */
+export function use_battle_game(restored?: restored_battle | null) {
+  const [game, set_game] = useState<game_state | null>(restored?.game ?? null);
+  const game_ref = useRef<game_state | null>(restored?.game ?? null);
+  const [last_shots, set_last_shots] = useState<{ player: coord | null; enemy: coord | null }>(restored?.last_shots ?? { player: null, enemy: null });
 
   const commit = useCallback((next: game_state | null) => {
     game_ref.current = next;

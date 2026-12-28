@@ -65,7 +65,8 @@ test.describe('Banda sonora y efectos de disparo', () => {
   });
 
   test('recuerda la canción y el volumen al recargar', async ({ page }) => {
-    await start_battle_by_clicks(page);
+    // Sin persistencia de partida: la prueba quiere volver al mapa tras recargar y empezar otra batalla.
+    await start_battle_by_clicks(page, 'country-brazil', '/?test_mode=true&sin_persistencia=1');
     await page.getByTestId('music-track-radar').click();
     await page.getByTestId('music-volume').fill('0.8');
     await page.getByTestId('music-toggle').click(); // pausar

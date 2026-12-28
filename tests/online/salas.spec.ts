@@ -374,7 +374,7 @@ test.describe('salas: RLS con la sesión de cada rol', () => {
       expect(await como(e.db, { rol: 'authenticated', user_id: u }, 'select * from public.rooms')).toHaveLength(1);
       const tiros = await como<any>(e.db, { rol: 'authenticated', user_id: u }, 'select * from public.room_shots');
       expect(tiros).toHaveLength(1);
-      expect(Object.keys(tiros[0]).sort()).toEqual(['cell', 'created_at', 'id', 'n', 'result', 'room_id', 'ship_id', 'shooter_id']);
+      expect(Object.keys(tiros[0]).sort()).toEqual(['cell', 'created_at', 'deflected', 'id', 'n', 'result', 'room_id', 'ship_id', 'shooter_id']); // `deflected` es público: ambos ven el desvío
     }
     await e.db.close();
   });

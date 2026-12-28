@@ -20,6 +20,9 @@ export const error_messages = {
   invalid_cell: 'La casilla no es válida (usa A1–J10).',
   game_not_over: 'La partida aún no terminó.',
   not_friends: 'Solo puedes retar a amigos.',
+  // Salas «artefactos» (Fase 3)
+  items_not_allowed: 'Esta sala es clásica: no admite artículos.',
+  invalid_request: 'La petición no es válida.',
   // Chat
   message_empty: 'El mensaje está vacío.',
   message_too_long: 'El mensaje supera los 280 caracteres.',

@@ -19,7 +19,7 @@ import { crear_base } from './harness';
 export const secreto_jwt = randomBytes(24).toString('hex');
 const tipos: Record<string, string> = {
   p_user: 'uuid', p_run: 'uuid', p_version: 'int', p_qty: 'int', p_asiento: 'jsonb', p_asientos: 'jsonb', p_dia: 'date', p_antes: 'bigint',
-  p_limit: 'int', p_desde: 'timestamptz', p_equipo: 'jsonb', p_usados: 'jsonb', p_started: 'timestamptz', p_seed: 'bigint', p_level: 'int',
+  p_limit: 'int', p_before_ms: 'bigint', p_before_room: 'uuid', p_desde: 'timestamptz', p_equipo: 'jsonb', p_usados: 'jsonb', p_started: 'timestamptz', p_seed: 'bigint', p_level: 'int',
   p_score: 'int', p_hull: 'int', p_shots: 'int', p_hits: 'int', p_duration_ms: 'int', p_stars: 'int', p_devolver: 'boolean',
 };
 

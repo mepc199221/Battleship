@@ -29,6 +29,7 @@ export const codigos_error = {
   invalid_cell: 400,
   game_not_over: 409,
   not_friends: 403,
+  items_not_allowed: 409,
   conflict: 409,
   // Chat (online-chat-sala)
   message_empty: 400,

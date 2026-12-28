@@ -46,6 +46,16 @@ export const codigos_error = {
   run_in_progress: 409,
   country_locked: 403,
   invalid_run: 422,
+  // Artefactos (Anclas, tienda, inventario)
+  insufficient_funds: 402,
+  item_not_found: 404,
+  item_unavailable: 409,
+  max_stock_reached: 409,
+  already_owned: 409,
+  already_claimed: 409,
+  slot_mismatch: 400,
+  not_owned: 403,
+  loadout_invalid: 422,
 } as const;
 
 export type codigo_error = keyof typeof codigos_error;

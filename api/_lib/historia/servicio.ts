@@ -3,9 +3,11 @@
  * reejecuta la simulación (el cliente solo aporta sus eventos). Nunca se registra ni devuelve la semilla fuera de `inicio`.
  */
 import { estrellas_totales, paises_desbloqueados, puntos_totales, siguiente_a_desbloquear } from '../../../src/engine/historia/campana.js';
+import { randomUUID } from 'node:crypto';
+import { validar_equipo, type linea_equipo } from '../../../src/engine/artefactos/equipo.js';
 import { ApiError } from '../errores.js';
 import { crear_handler } from '../handler.js';
-import { ConflictoRunEnCurso, UsuarioInexistente, duracion_ruta_ms, type simulador } from './tipos.js';
+import { ConflictoRunEnCurso, EquipoNoPoseido, UsuarioInexistente, duracion_ruta_ms, type pago_historia, type puerto_artefactos_historia, type simulador } from './tipos.js';
 import { comprobar_duracion_real, comprobar_trampas, imposible, leer_cuerpo_fin, margen_tiempo_ms } from './validar.js';
 
 export const limite_inicios_hora = 30;
@@ -28,6 +30,8 @@ export interface run_guardada {
   /** ms Unix. */
   started_at: number;
   status: 'en_curso' | 'completada' | 'derrota' | 'invalida';
+  /** Equipo declarado al iniciar (artefactos). */
+  equipo?: linea_equipo[];
 }
 
 export interface cierre_run {
@@ -40,6 +44,12 @@ export interface cierre_run {
   hits: number;
   duration_ms: number;
   stars: number;
+  /** Consumibles usados según la reejecución del servidor (id → cantidad). */
+  usados?: Record<string, number>;
+  /** `false` cuando se rechaza por trampa: no se devuelve el equipo declarado. */
+  devolver?: boolean;
+  /** Premio ya preparado y cifrado (se aplica en la misma transacción del cierre). */
+  pago?: pago_historia;
 }
 
 export interface almacen_historia {
@@ -47,10 +57,11 @@ export interface almacen_historia {
   invalidar_en_curso(user_id: string): Promise<void>;
   /** Inicios desde `desde_ms` (más antiguo incluido, ms Unix) para el límite por hora. */
   inicios_desde(user_id: string, desde_ms: number): Promise<{ total: number; mas_antiguo: number | null }>;
-  crear_run(r: { user_id: string; country: string; level: 1 | 2 | 3; seed: number; started_at: number }): Promise<string>;
+  /** Con `equipo`, descuenta el equipo en la misma transacción (lanza `EquipoNoPoseido` si no alcanza). */
+  crear_run(r: { user_id: string; country: string; level: 1 | 2 | 3; seed: number; started_at: number; run_id?: string; equipo?: linea_equipo[]; ref_idx?: string }): Promise<string>;
   obtener_run(id: string): Promise<run_guardada | null>;
   /** Atómico. `null` si ya no estaba en curso. */
-  registrar_fin(c: cierre_run): Promise<{ progreso: fila_progreso | null } | null>;
+  registrar_fin(c: cierre_run): Promise<{ progreso: fila_progreso | null; devueltos?: Record<string, number>; conflicto?: boolean } | null>;
   progreso(user_id: string): Promise<fila_progreso[]>;
   /** Ranking global agregado (una consulta): top `limite` + mi posición + total de jugadores con conquistas. */
   ranking(user_id: string, limite: number): Promise<ranking_crudo>;
@@ -85,6 +96,8 @@ export interface dependencias_historia {
   nivel_de_pais(country: string): 1 | 2 | 3 | undefined;
   semilla(): number;
   ahora(): number;
+  /** Premio y devolución de artefactos (opcional). */
+  artefactos?: puerto_artefactos_historia;
 }
 
 export function crear_handlers_historia(deps: dependencias_historia) {
@@ -93,8 +106,11 @@ export function crear_handlers_historia(deps: dependencias_historia) {
     inicio: crear_handler({
       metodos: ['POST'],
       async ejecutar(ctx) {
-        const cuerpo = ctx.body as { country?: unknown } | null | undefined;
+        const cuerpo = ctx.body as { country?: unknown; equipo?: unknown } | null | undefined;
         const country = typeof cuerpo === 'object' && cuerpo !== null ? cuerpo.country : undefined;
+        const eq = validar_equipo(typeof cuerpo === 'object' && cuerpo !== null ? cuerpo.equipo : undefined);
+        if (!eq.ok || (eq.equipo.length > 0 && !deps.artefactos)) throw new ApiError('loadout_invalid', 'Equipo no válido.');
+        const equipo = eq.ok ? eq.equipo : [];
         if (typeof country !== 'string' || country.length === 0 || country.length > 80) throw new ApiError('invalid_request', 'País no válido.');
         const level = deps.nivel_de_pais(country);
         if (!level) throw new ApiError('invalid_request', 'País no válido.');
@@ -111,12 +127,17 @@ export function crear_handlers_historia(deps: dependencias_historia) {
         }
         await deps.almacen.invalidar_en_curso(ctx.user_id);
         const seed = deps.semilla();
-        const nueva = { user_id: ctx.user_id, country, level, seed, started_at: ahora };
+        const run_id_nuevo = equipo.length > 0 ? randomUUID() : undefined;
+        const nueva = {
+          user_id: ctx.user_id, country, level, seed, started_at: ahora,
+          ...(equipo.length > 0 && deps.artefactos && run_id_nuevo ? { equipo, run_id: run_id_nuevo, ref_idx: deps.artefactos.ref_partida(ctx.user_id, run_id_nuevo) } : {}),
+        };
         let run_id: string;
         try {
           run_id = await deps.almacen.crear_run(nueva);
         } catch (e) {
           if (e instanceof UsuarioInexistente) throw new ApiError('unauthenticated', 'Sesión no válida.');
+          if (e instanceof EquipoNoPoseido) throw new ApiError('not_owned', 'No tienes ese artículo.');
           if (!(e instanceof ConflictoRunEnCurso)) throw e;
           // Otra petición del mismo usuario creó su partida entre medias: se cierra y se reintenta una sola vez.
           await deps.almacen.invalidar_en_curso(ctx.user_id);
@@ -124,6 +145,7 @@ export function crear_handlers_historia(deps: dependencias_historia) {
             run_id = await deps.almacen.crear_run(nueva);
           } catch (e2) {
             if (e2 instanceof UsuarioInexistente) throw new ApiError('unauthenticated', 'Sesión no válida.');
+            if (e2 instanceof EquipoNoPoseido) throw new ApiError('not_owned', 'No tienes ese artículo.');
             if (e2 instanceof ConflictoRunEnCurso) throw new ApiError('run_in_progress', 'Ya hay una partida en curso.');
             throw e2;
           }
@@ -143,7 +165,7 @@ export function crear_handlers_historia(deps: dependencias_historia) {
         if (run.status !== 'en_curso') throw new ApiError('run_closed', 'La partida ya está cerrada.');
 
         const invalidar = async (): Promise<never> => {
-          await deps.almacen.registrar_fin({ run_id, user_id: ctx.user_id, status: 'invalida', score: 0, hull: 0, shots: 0, hits: 0, duration_ms: 0, stars: 0 });
+          await deps.almacen.registrar_fin({ run_id, user_id: ctx.user_id, status: 'invalida', score: 0, hull: 0, shots: 0, hits: 0, duration_ms: 0, stars: 0, devolver: false });
           throw imposible();
         };
         try {
@@ -155,7 +177,8 @@ export function crear_handlers_historia(deps: dependencias_historia) {
 
         let r;
         try {
-          r = deps.simular({ semilla: run.seed, nivel: run.level, disparos, carriles, usos });
+          const equipo_sim = equipo_de(run.equipo);
+          r = deps.simular({ semilla: run.seed, nivel: run.level, disparos, carriles, usos, ...(equipo_sim ? { equipo: equipo_sim } : {}) });
         } catch {
           return invalidar();
         }
@@ -165,7 +188,7 @@ export function crear_handlers_historia(deps: dependencias_historia) {
           r.aciertos <= r.disparos && r.duracion_ms >= 0 && r.duracion_ms <= ruta + margen_tiempo_ms && !(r.completada && r.derrota);
         if (!coherente) return invalidar();
         // Un uso del Radio que la simulación no aceptó (sin bodega o en enfriamiento) es un evento imposible: 422.
-        if (r.radios_usados !== undefined && r.radios_usados < usos.length) return invalidar();
+        if (r.radios_usados !== undefined && r.radios_usados + (r.reparaciones_usadas ?? 0) < usos.length) return invalidar();
 
         try {
           comprobar_duracion_real(deps.ahora() - run.started_at, r.duracion_ms);
@@ -175,18 +198,36 @@ export function crear_handlers_historia(deps: dependencias_historia) {
 
         const status = r.completada ? 'completada' : r.derrota ? 'derrota' : 'invalida';
         // Solo una conquista puede abrir países: se lee el progreso antes para comparar.
-        const antes = status === 'completada' ? paises_desbloqueados((await deps.almacen.progreso(ctx.user_id)).map((f) => f.country)) : [];
-        const cierre = await deps.almacen.registrar_fin({
-          run_id,
-          user_id: ctx.user_id,
-          status,
-          score: status === 'invalida' ? 0 : Math.round(r.puntos),
-          hull: Math.round(r.casco),
-          shots: r.disparos,
-          hits: r.aciertos,
-          duration_ms: Math.round(r.duracion_ms),
-          stars: status === 'completada' ? r.estrellas : 0,
-        });
+        const filas_antes = status === 'completada' ? await deps.almacen.progreso(ctx.user_id) : [];
+        const antes = status === 'completada' ? paises_desbloqueados(filas_antes.map((f) => f.country)) : [];
+        const previa = filas_antes.find((f) => f.country === run.country);
+        const usados = { radio: r.radios_usados ?? 0, reparacion: r.reparaciones_usadas ?? 0 };
+        let cierre: Awaited<ReturnType<typeof deps.almacen.registrar_fin>> = null;
+        let pago: pago_historia | undefined;
+        // El premio se calcula contra el saldo cifrado leído y se aplica con control optimista dentro del cierre: si el monedero
+        // cambió entre medias, la base responde `conflicto` (la partida sigue abierta) y se recalcula con el saldo nuevo.
+        for (let intento = 0; intento < 6; intento++) {
+          pago = deps.artefactos ? await preparar_sin_romper(deps.artefactos, ctx.user_id, { run_id, country: run.country, nivel: run.level, estrellas: status === 'completada' ? r.estrellas : 0, completada: status === 'completada', estrellas_previas: previa ? previa.stars : null }) : undefined;
+          cierre = await deps.almacen.registrar_fin({
+            run_id,
+            user_id: ctx.user_id,
+            status,
+            score: status === 'invalida' ? 0 : Math.round(r.puntos),
+            hull: Math.round(r.casco),
+            shots: r.disparos,
+            hits: r.aciertos,
+            duration_ms: Math.round(r.duracion_ms),
+            stars: status === 'completada' ? r.estrellas : 0,
+            ...((run.equipo?.length ?? 0) > 0 ? { usados } : {}),
+            ...(pago && pago.asientos.length > 0 ? { pago } : {}),
+          });
+          if (cierre?.conflicto) {
+            cierre = null;
+            if (intento === 5) throw new ApiError('conflict', 'Inténtalo de nuevo.');
+            continue;
+          }
+          break;
+        }
         if (!cierre) throw new ApiError('run_closed', 'La partida ya está cerrada.');
         const filas = await deps.almacen.progreso(ctx.user_id);
         const ahora_abiertos = paises_desbloqueados(filas.map((f) => f.country));
@@ -198,6 +239,7 @@ export function crear_handlers_historia(deps: dependencias_historia) {
           progreso: cierre.progreso,
           puntos_totales: puntos_totales(filas),
           desbloqueados_nuevos: status === 'completada' ? ahora_abiertos.filter((c) => !antes.includes(c)) : [],
+          ...(pago ? { anclas: { ganados: pago.ganados, tope_diario: pago.tope_diario, balance: pago.balance, devueltos: cierre.devueltos ?? {} } } : {}),
         };
       },
     }),
@@ -236,4 +278,22 @@ export function crear_handlers_historia(deps: dependencias_historia) {
       },
     }),
   };
+}
+
+/** Equipo declarado → entrada del motor (`undefined` si no hay). */
+function equipo_de(equipo: linea_equipo[] | undefined): { radio?: number; reparacion?: number } | undefined {
+  if (!equipo || equipo.length === 0) return undefined;
+  const r: { radio?: number; reparacion?: number } = {};
+  for (const l of equipo) if (l.item_id === 'radio' || l.item_id === 'reparacion') r[l.item_id] = l.qty;
+  return r;
+}
+
+/** Si artefactos no está configurado (sin clave de cifrado), historia sigue funcionando sin premio (nunca rompe el cierre). */
+async function preparar_sin_romper(p: puerto_artefactos_historia, user_id: string, d: Parameters<puerto_artefactos_historia['preparar']>[1]): Promise<pago_historia | undefined> {
+  try {
+    return await p.preparar(user_id, d);
+  } catch (e) {
+    if (e instanceof ApiError && e.code === 'config_error') return undefined;
+    throw e;
+  }
 }

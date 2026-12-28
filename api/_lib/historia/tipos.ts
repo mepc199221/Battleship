@@ -4,8 +4,10 @@ export interface EntradaRuta {
   nivel: 1 | 2 | 3;
   disparos: { t: number; x: number; y: number }[];
   carriles: { t: number; c: -1 | 0 | 1 }[];
-  /** Usos del Radio (opcional). */
-  usos?: { t: number }[];
+  /** Usos de consumibles (opcional; sin `item` = Radio). */
+  usos?: { t: number; item?: 'radio' | 'reparacion' }[];
+  /** Equipo comprado y declarado al iniciar la ruta (lo lee el servidor de la base). */
+  equipo?: { radio?: number; reparacion?: number };
 }
 export interface ResultadoRuta {
   completada: boolean;
@@ -19,6 +21,22 @@ export interface ResultadoRuta {
   /** Recogidas y radios usados según la simulación (el cliente nunca los aporta). */
   recogidos?: { reparacion: number; radio: number };
   radios_usados?: number;
+  reparaciones_usadas?: number;
+}
+/** Premio y devolución de artefactos (puerto implementado en `artefactos/`); opcional: sin él, historia funciona como antes. */
+export interface puerto_artefactos_historia {
+  /** Calcula y cifra el premio de la partida y el saldo resultante (siempre devuelve el saldo actual). */
+  preparar(user_id: string, d: { run_id: string; country: string; nivel: 1 | 2 | 3; estrellas: number; completada: boolean; estrellas_previas: number | null }): Promise<pago_historia>;
+  /** Índice ciego de la partida (referencia de equipo e inventario: nunca el id en claro en la base). */
+  ref_partida(user_id: string, run_id: string): string;
+}
+export interface pago_historia {
+  version: number;
+  saldo_cifrado: string;
+  asientos: unknown[];
+  ganados: number;
+  tope_diario: boolean;
+  balance: number;
 }
 export type simulador = (e: EntradaRuta) => ResultadoRuta;
 
@@ -48,5 +66,13 @@ export class UsuarioInexistente extends Error {
   constructor() {
     super('Usuario inexistente.');
     this.name = 'UsuarioInexistente';
+  }
+}
+
+/** Lo lanza el almacén cuando el equipo declarado no está en el inventario (o no cumple los límites en la base). */
+export class EquipoNoPoseido extends Error {
+  constructor() {
+    super('Equipo no disponible.');
+    this.name = 'EquipoNoPoseido';
   }
 }

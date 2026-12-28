@@ -23,6 +23,11 @@ export interface evento_carril {
   c: -1 | 0 | 1;
 }
 
+/** Uso del Radio (instante en ms de la ruta). Máximo 2 por partida (tope de la bodega más lo recogido). */
+export interface evento_uso {
+  t: number;
+}
+
 export interface fin_respuesta {
   status: 'completada' | 'derrota' | 'invalida' | string;
   score: number;
@@ -44,8 +49,9 @@ export interface pais_progreso {
 
 export const iniciar = (country: string) => api.post<inicio_respuesta>('/api/historia/inicio', { country });
 
-export const finalizar = (run_id: string, eventos: evento_disparo[], carriles: evento_carril[]) =>
-  api.post<fin_respuesta>('/api/historia/fin', { run_id, eventos, carril: carriles });
+/** `usos` (Radio) solo viaja si hubo alguno: sin él el cuerpo es el de siempre (compatible con servidores antiguos). */
+export const finalizar = (run_id: string, eventos: evento_disparo[], carriles: evento_carril[], usos: evento_uso[] = []) =>
+  api.post<fin_respuesta>('/api/historia/fin', { run_id, eventos, carril: carriles, ...(usos.length > 0 ? { usos } : {}) });
 
 export interface progreso_respuesta {
   paises: pais_progreso[];

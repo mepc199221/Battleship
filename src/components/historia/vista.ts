@@ -11,6 +11,8 @@ export interface vista_historia {
   efectos(eventos: evento_sim[], x_barco?: number): void;
   /** Solo diagnóstico: origen y destino (coordenadas normalizadas de pantalla) del último disparo dibujado. */
   ultimo_disparo?(): disparo_dibujado | null;
+  /** Solo diagnóstico: los 4 misiles de la última ráfaga del Radio (origen en el cañón, destino en cada impacto). */
+  ultima_rafaga?(): rafaga_dibujada | null;
   /** ¿Hay un objeto bajo las coordenadas normalizadas? (para el cursor de mira). */
   sobre_objeto(x: number, y: number): boolean;
   redimensionar(): void;
@@ -24,6 +26,10 @@ export interface vista_historia {
 export interface disparo_dibujado {
   origen: { x: number; y: number };
   destino: { x: number; y: number };
+}
+
+export interface rafaga_dibujada {
+  misiles: disparo_dibujado[];
 }
 
 export interface estadisticas_vista {

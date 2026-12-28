@@ -85,6 +85,12 @@ Petición: «mientras más difícil el nivel, puede tener vidas en el camino u o
 - **API:** `POST /api/historia/fin` acepta `usos?: [{t}]` junto a `eventos` y `carril`. Forma inválida (no es array, elementos sin `t` finito, más de 2) → 400 sin tocar la partida; tiempos no crecientes o fuera de [0, ruta + 25 s] → 422 `invalid_run`; un uso que la simulación no acepta (sin bodega o en enfriamiento) → 422 e `invalida`. Sin `usos`, el cliente anterior funciona igual. El cliente no envía ni puede afirmar recogidas: salen de la simulación del servidor. No hay migración.
 - **Bot / `window.__historia__.autojugar`:** `bot_jugar` ya cambia de carril para recoger la caja más cercana (cuando le faltan < 1,5 s) y usa el Radio con ≥ 3 obstáculos visibles; la interfaz solo debe llamar a `bot_jugar` como hasta ahora y enviar `sim.registro_usos`.
 
+### Cliente de recompensas y pantalla completa (10.7, 11.1)
+
+- **Cajas:** cubo con símbolo en 3D y cuadrado con símbolo en 2D (Reparación = corazón con cruz, verde; Radio = aparato con antena, ámbar). No se disparan. Aviso `aria-live` al recoger o perder una caja.
+- **Radio:** HUD `historia-bodega` (2 casillas, `data-radios`), botón `historia-radio` (`data-listo`, `data-enfriando`, barra de enfriamiento de 1,5 s, `aria-label` con el estado), tecla **R**, voz «radio / ráfaga». La ráfaga dibuja 4 misiles cian escalonados 0,08 s desde el cañón (`ultima_rafaga` como gancho de pruebas). `fin` envía `usos` solo si hubo alguno.
+- **Pantalla completa:** `HistoriaApp` es el contenedor persistente que se pasa a pantalla completa (API real o respaldo CSS); `HistoriaJuego` recibe `pc` y adapta el layout (`data-completa`). En teléfono horizontal (<= 520 px de alto) HUD en una franja y controles superpuestos en los bordes. Sin probar en dispositivo real ni en iOS (ver informe).
+
 ## Seguridad
 - Anti-trampas: resultado calculado en servidor por reejecución; límites de cadencia y de duración; semilla secreta hasta `inicio` (solo se conoce al empezar, no se puede precomputar).
 - RLS verificado con pruebas: un usuario no lee ni escribe lo de otro; `anon` no accede; el cliente no puede insertar `story_progress`.

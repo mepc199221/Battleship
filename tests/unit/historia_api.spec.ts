@@ -13,10 +13,12 @@ test('servicio historia: rutas, cuerpo y sesión', async () => {
     expect(hay_sesion()).toBe(true);
     await iniciar('Japan');
     await finalizar('r1', [{ t: 5, x: 0.5, y: 0.6 }], [{ t: 9, c: 1 }]);
+    await finalizar('r2', [], [], [{ t: 1500 }]);
     await progreso();
     expect(llamadas).toEqual([
       { m: 'POST', p: '/api/historia/inicio', b: { country: 'Japan' } },
       { m: 'POST', p: '/api/historia/fin', b: { run_id: 'r1', eventos: [{ t: 5, x: 0.5, y: 0.6 }], carril: [{ t: 9, c: 1 }] } },
+      { m: 'POST', p: '/api/historia/fin', b: { run_id: 'r2', eventos: [], carril: [], usos: [{ t: 1500 }] } },
       { m: 'GET', p: '/api/historia/progreso', b: undefined },
     ]);
   } finally {

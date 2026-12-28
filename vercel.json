@@ -11,8 +11,16 @@
     { "source": "/api/rooms", "destination": "/api/rooms/crear" },
     { "source": "/api/ranking", "destination": "/api/matches/ranking" },
     { "source": "/api/matches", "destination": "/api/matches/list" },
+    { "source": "/:lang(es|en)", "destination": "/index.html" },
+    { "source": "/:lang(es|en)/", "destination": "/index.html" },
+    { "source": "/:lang(es|en)/sala/:code", "destination": "/index.html" },
+    { "source": "/:lang(es|en)/invitar/:code", "destination": "/index.html" },
     { "source": "/sala/:code", "destination": "/index.html" },
     { "source": "/invitar/:code", "destination": "/index.html" }
+  ],
+  "redirects": [
+    { "source": "/spa", "destination": "/es", "permanent": false },
+    { "source": "/eng", "destination": "/en", "permanent": false }
   ],
   "functions": {
     "api/**/*.ts": { "maxDuration": 10 }

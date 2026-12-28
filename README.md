@@ -78,6 +78,15 @@ El APK necesita **JDK 21** y el **Android SDK** (`ANDROID_HOME`). Los iconos sal
 - La memoria de la IA se guarda en el almacenamiento local de cada instalación; el archivo `memoria.json` y el hook de la bitácora solo existen con `npm run dev`.
 - Verificado en esta máquina (Windows): compilación web, instalador `.exe` de Windows. **No probado aquí**: `.dmg` (requiere macOS), AppImage, APK (no hay Android SDK local; se compila en GitHub Actions) ni la instalación PWA en iOS.
 
+## Idiomas (español / inglés)
+
+- Español por defecto; inglés con el selector `ES | EN` de la portada (y del menú de modo), visible sin sesión. La elección se guarda solo en el navegador (`battleship.idioma`); no depende de la sesión ni se envía a la API ni a Sentry.
+- Resolución: prefijo de ruta (`/es/`, `/en/`; solo vale para esa visita y no se guarda) > idioma guardado > idioma del navegador > español. En Electron, Capacitor y `base './'` no hay prefijos.
+- Textos: `src/i18n/textos/es.ts` y `en.ts` (claves `<area>.<pantalla>.<elemento>`, marcadores `{param}`, plurales `_one/_other`), cargados con `import()` perezoso. **Todo texto nuevo entra con clave.** `npm run i18n:check` revisa la paridad; `?idioma=pseudo` (solo desarrollo) pseudo-localiza.
+- Recursos públicos: usar `url_publica('demo/x.mp4')` (BASE_URL), nunca `./`. `vercel.json` tiene rewrites explícitos para `/es`, `/en` y sus salas.
+- Actualización PWA por prefijo: `MSYS_NO_PATHCONV=1 node scripts/verificar_actualizacion_pwa.mjs [/ /es/ /en/]`.
+- Fase actual: portada, menú de modo, aviso de actualización e instalación. El resto de pantallas sigue en español (fase 2); la voz solo entiende español.
+
 ## Comandos
 
 ```bash

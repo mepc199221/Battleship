@@ -1,3 +1,5 @@
+import { url_publica } from '../services/url_publica';
+
 /** Mensajes y enlaces para compartir una sala o una invitación de amistad (WhatsApp, portapapeles, compartir del móvil). */
 
 export const mensaje_reto = (link: string): string => `⚔️ ¡Te reto a una batalla naval! Veamos quién tiene mejor estrategia.\nEntra aquí: ${link}`;
@@ -20,7 +22,7 @@ export async function native_share(texto: string, link: string): Promise<'shared
 }
 
 /** Clip vertical del reto (mismo origen, ruta relativa: respeta el CSP). */
-export const CLIP_URL = './demo/reto_vertical.mp4';
+export const CLIP_URL = url_publica('demo/reto_vertical.mp4');
 export const CLIP_NAME = 'reto_batalla_naval.mp4';
 
 /** Verdadero si el navegador puede compartir archivos con Web Share (se prueba con un archivo vacío del mismo tipo). */

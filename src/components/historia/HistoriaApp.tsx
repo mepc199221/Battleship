@@ -6,6 +6,8 @@ import { estrellas_totales, orden_campana, paises_desbloqueados, puntos_totales,
 import { api_error } from '../../online/http';
 import { finalizar, hay_sesion, iniciar, progreso, type pais_progreso } from '../../online/historia/api';
 import HistoriaJuego, { type fin_ruta } from './HistoriaJuego';
+import BotonPantallaCompleta from './BotonPantallaCompleta';
+import { use_pantalla_completa, type pantalla_completa } from './pantalla_completa';
 
 type fase = 'paises' | 'cargando' | 'jugando' | 'fin';
 
@@ -89,7 +91,21 @@ export interface historia_app_props {
   on_ver_ranking?: () => void;
 }
 
-export default function HistoriaApp({ on_exit, on_login, on_ver_ranking }: historia_app_props) {
+/**
+ * Contenedor persistente del modo historia: es el elemento que se lleva a pantalla completa (real o CSS), así que no se
+ * vuelve a montar al alternar ni al pasar de mapa a ruta: la partida en curso no se pierde.
+ */
+export default function HistoriaApp(props: historia_app_props) {
+  const raiz = useRef<HTMLDivElement>(null);
+  const pc = use_pantalla_completa(raiz);
+  return (
+    <div ref={raiz} data-testid="historia-raiz" data-modo-pantalla={pc.modo} className={pc.completa ? 'hist-raiz-completa' : undefined}>
+      <HistoriaFlujo {...props} pc={pc} />
+    </div>
+  );
+}
+
+function HistoriaFlujo({ on_exit, on_login, on_ver_ranking, pc }: historia_app_props & { pc: pantalla_completa }) {
   const [fase, set_fase] = useState<fase>('paises');
   const [elegido, set_elegido] = useState<country_info | null>(null);
   const [partida, set_partida] = useState<partida | null>(null);
@@ -181,7 +197,7 @@ export default function HistoriaApp({ on_exit, on_login, on_ver_ranking }: histo
   const guardar = useCallback(async (run_id: string, base: Omit<cierre, 'guardado' | 'fallo'>) => {
     set_cierre({ ...base, guardado: 'guardando' });
     try {
-      const r = await finalizar(run_id, base.fin.disparos, base.fin.carriles);
+      const r = await finalizar(run_id, base.fin.disparos, base.fin.carriles, base.fin.usos);
       set_cierre({ ...base, guardado: 'si', puntos: r.score, estrellas: r.stars, conquistado: r.conquistado, nuevos: r.desbloqueados_nuevos ?? [], puntos_totales: r.puntos_totales });
       if (r.progreso) set_avance((a) => ({ ...a, [r.progreso!.country]: r.progreso! }));
       set_servidor((v) => ({
@@ -257,13 +273,13 @@ export default function HistoriaApp({ on_exit, on_login, on_ver_ranking }: histo
 
   if ((fase === 'jugando' || fase === 'fin') && partida) {
     return (
-      <div data-testid="screen-historia-ruta" className="relative mx-auto w-full max-w-4xl">
+      <div data-testid="screen-historia-ruta" className={pc.completa ? 'relative flex h-full min-h-0 w-full flex-col' : 'relative mx-auto w-full max-w-4xl'}>
         {aviso && (
-          <p data-testid="historia-aviso" role="status" className="mb-2 rounded border border-amber-400/50 p-2 text-xs text-amber-400">
+          <p data-testid="historia-aviso" role="status" className="hist-aviso mb-2 rounded border border-amber-400/50 p-2 text-xs text-amber-400">
             {aviso}
           </p>
         )}
-        <HistoriaJuego key={partida.clave} pais={partida.pais.name_es} semilla={partida.semilla} nivel={partida.nivel} velocidad={velocidad} on_fin={al_terminar} />
+        <HistoriaJuego key={partida.clave} pais={partida.pais.name_es} semilla={partida.semilla} nivel={partida.nivel} velocidad={velocidad} on_fin={al_terminar} pc={pc} />
         {fase === 'fin' && cierre && (
           <div
             ref={dialogo}
@@ -302,6 +318,14 @@ export default function HistoriaApp({ on_exit, on_login, on_ver_ranking }: histo
                     <dd>{cierre.fin.resultado.casco} / 5</dd>
                     <dt className="text-radar-400">Precisión</dt>
                     <dd>{cierre.fin.resultado.disparos ? Math.round((cierre.fin.resultado.aciertos / cierre.fin.resultado.disparos) * 100) : 0}%</dd>
+                    {cierre.fin.resultado.recogidos.reparacion + cierre.fin.resultado.recogidos.radio > 0 && (
+                      <>
+                        <dt className="text-radar-400">Cajas</dt>
+                        <dd data-testid="historia-fin-cajas">
+                          ❤ {cierre.fin.resultado.recogidos.reparacion} · 📻 {cierre.fin.resultado.recogidos.radio} · Radios lanzados {cierre.fin.resultado.radios_usados}
+                        </dd>
+                      </>
+                    )}
                   </dl>
                   {cierre.nuevos && cierre.nuevos.length > 0 && (
                     <div data-testid="historia-fin-desbloqueo" role="status" className="mt-2 rounded border border-amber-400/60 p-2 text-sm text-amber-300">
@@ -463,6 +487,7 @@ export default function HistoriaApp({ on_exit, on_login, on_ver_ranking }: histo
         <button type="button" data-testid="historia-salir" className="btn min-h-11" onClick={on_exit}>
           Salir del modo historia
         </button>
+        <BotonPantallaCompleta pc={pc} className="min-h-11" />
       </section>
     </div>
   );

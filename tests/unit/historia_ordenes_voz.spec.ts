@@ -132,3 +132,9 @@ test.describe('elegir_objetivo', () => {
     expect(elegir_objetivo([o(1, 'roca', 0.5), o(2, 'roca', 0.5)], 'cercano')?.id).toBe(1);
   });
 });
+
+test('radio: «radio», «usa el radio» y «ráfaga» lanzan el Radio; «misiles» sigue siendo un objetivo', async () => {
+  const { analizar_orden } = await import('../../src/components/historia/ordenes_voz');
+  for (const f of ['radio', 'Usa el radio', 'lanza la ráfaga', '¡Radio!']) expect(analizar_orden(f)).toEqual({ tipo: 'radio' });
+  expect(analizar_orden('dispara al misil')).toEqual({ tipo: 'disparar', objetivo: 'misil' });
+});

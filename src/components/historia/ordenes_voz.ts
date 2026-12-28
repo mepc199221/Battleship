@@ -6,6 +6,7 @@ export type objetivo_voz = 'cercano' | tipo_objeto;
 export type orden_voz =
   | { tipo: 'carril'; carril: carril }
   | { tipo: 'disparar'; objetivo: objetivo_voz }
+  | { tipo: 'radio' }
   | { tipo: 'pausa' }
   | { tipo: 'continuar' }
   | { tipo: 'desconocida'; texto: string };
@@ -30,6 +31,8 @@ const palabras_barco = new Set(['barco', 'barcos', 'buque', 'buques', 'nave', 'n
 const palabras_roca = new Set(['roca', 'rocas', 'piedra', 'piedras', 'penasco', 'penascos', 'escollo', 'escollos', 'arrecife']);
 const palabras_jefe = new Set(['jefe', 'portaaviones', 'acorazado']);
 const palabras_cercano = new Set(['cercano', 'cercana', 'proximo', 'proxima', 'cerca', 'inmediato']);
+/** «Radio», «usa el radio», «ráfaga»: lanza la ráfaga de 4 misiles de la bodega. */
+const palabras_radio = new Set(['radio', 'radios', 'rafaga', 'rafagas']);
 const izquierda = new Set(['izquierda', 'izquierdo', 'izq', 'babor']);
 const derecha = new Set(['derecha', 'derecho', 'der', 'estribor']);
 const centro = new Set(['centro', 'medio', 'central', 'centrar', 'centra', 'centrate', 'centre']);
@@ -48,6 +51,8 @@ export function analizar_orden(texto: string): orden_voz {
   if (tokens.includes('alto') && tokens.includes('fuego')) return { tipo: 'pausa' };
   if (tiene(tokens, palabras_pausa)) return { tipo: 'pausa' };
   if (tiene(tokens, palabras_continuar)) return { tipo: 'continuar' };
+
+  if (tiene(tokens, palabras_radio)) return { tipo: 'radio' };
 
   if (tiene(tokens, verbos_fuego)) {
     // «Dispara al barco / a la roca / al misil»: el tipo manda; si se piden varios, no se adivina.
@@ -110,5 +115,6 @@ export const ayuda_ordenes: { frase: string; efecto: string }[] = [
   { frase: '«centro», «al medio»', efecto: 'Carril central' },
   { frase: '«dispara», «fuego», «ataca»', efecto: 'Dispara al objeto más cercano' },
   { frase: '«dispara al misil / al barco / a la roca»', efecto: 'Dispara al más cercano de ese tipo' },
+  { frase: '«radio», «usa el radio», «ráfaga»', efecto: 'Lanza la ráfaga de 4 misiles (si hay Radio en la bodega)' },
   { frase: '«pausa» · «continuar»', efecto: 'Pausa o reanuda la ruta' },
 ];

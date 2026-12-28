@@ -181,6 +181,8 @@ El menú **Modo de juego** (arriba, en la fase del mapa) permite elegir computad
 
 ### Modo historia y ranking
 
+- **Recompensas y pantalla completa:** en los niveles 2 y 3 aparecen cajas en los carriles: **Reparación** (corazón, +1 de casco) y **Radio** (aparato con antena, se guarda en la bodega, máx. 2). El Radio se lanza con el botón, la tecla **R** o la voz («radio») y dispara una ráfaga de 4 misiles (enfriamiento de 1,5 s). El botón **Pantalla completa** del modo historia usa la Fullscreen API (o un respaldo CSS en iPhone); en el teléfono intenta bloquear la orientación horizontal y avisa «Gira el teléfono» si está en vertical.
+
 - **Entrada:** el único acceso es la tarjeta destacada de la portada («Regístrate para guardar tu progreso»); ya no está en el menú de modos.
 - **Guardar el progreso exige cuenta:** sin sesión se puede jugar, pero el progreso vive solo en memoria. El selector y el diálogo final lo avisan («Tu resultado NO se guardó») con el botón «Iniciar sesión / Registrarse», que lleva al acceso online y, al terminar o cancelar, vuelve al modo historia. Si el despliegue no tiene el modo online activo solo se muestra el aviso.
 - **Dos rankings diferentes** (pantalla «Ranking», dos pestañas): **Entre amigos** (verde; victorias en partidas online contra tus amigos) y **Global** (ámbar; puntos del modo historia de todos los jugadores registrados: Puesto · Jugador · Puntos · Estrellas · Países; tu fila resaltada y tu puesto aunque estés fuera del top 20; requiere sesión). «Ver ranking» del modo online abre «Entre amigos»; «Ver ranking global» del modo historia abre «Global».

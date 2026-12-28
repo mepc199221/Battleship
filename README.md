@@ -319,6 +319,9 @@ Variables de entorno: copia `.env.example` a `.env` (nunca se versiona). Las mig
 - **Locales:** `npx playwright test` (incluye un servidor simulado del modo online, sin red).
 - **Reales contra QA:** guiones en `scripts/qa_real/` — usuarios de prueba `qa_*`, partidas de 2 y 4 jugadores con un oráculo que valida cada disparo, dos navegadores visibles (`ui_dos_navegadores.mjs`, `ui_continuar.mjs`), fase de seguridad (tokens falsos, acceso cruzado, Realtime, fuerza bruta) y `analisis_db.mjs`, que compara la base de datos con lo jugado (disparos, tableros, ganador, resultados, chat y cierre por cron). Requieren las credenciales de QA en `.env` y no se ejecutan en CI.
 
+### Recargas de Anclas (Fase 4, apagadas por defecto)
+Pestaña «Recargar» de Artefactos: paquetes con precio fijo en el servidor, pago con tarjeta o Google Pay (Stripe) o PayPal en la página de la pasarela, y opcionalmente en bolívares (pago móvil o transferencia con tasa y cotización bloqueada, confirmación por el dueño). Solo se acreditan Anclas por aviso firmado de la pasarela o conciliación; el saldo y los pedidos van cifrados por usuario. Se activa con `RECARGAS=on` y claves en Vercel: pasos en `docs/artefactos/RECARGAS_ACTIVACION.md`, diseño en `docs/artefactos/RECARGAS.md`, borradores legales (requieren abogado) en `docs/legal/`.
+
 ## Stack tecnológico
 
 Versiones instaladas (leídas de `package.json`/`node_modules` y de las herramientas del equipo el 2026-12-27). Cada versión se fija con `package-lock.json`.

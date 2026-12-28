@@ -1,10 +1,14 @@
 /** Enrutado mínimo por `window.location` (sin dependencias): `/sala/<código>` e `/invitar/<código>`, con prefijo de idioma opcional (`/en/sala/<código>`). */
 import { parse_invite_path } from '../friends/friends_api';
 import { prefijo_de_ruta, quitar_prefijo } from '../../i18n/idiomas';
+import { leer_retorno_recarga } from '../artefactos/recargas_api';
 
-export type online_route = { kind: 'room'; code: string } | { kind: 'invite'; code: string };
+export type online_route = { kind: 'room'; code: string } | { kind: 'invite'; code: string } | { kind: 'recarga'; ref: string };
 
-export function parse_online_route(ruta: string): online_route | null {
+/** `search` (opcional): el retorno del checkout llega como `/?recarga=<referencia opaca>` (sin ningún dato de pago). */
+export function parse_online_route(ruta: string, search = ''): online_route | null {
+  const ref = leer_retorno_recarga(search);
+  if (ref) return { kind: 'recarga', ref };
   const pathname = quitar_prefijo(ruta); // `/en/sala/ABC123` y `/sala/ABC123` son la misma ruta
   const room = /^\/sala\/([A-Za-z0-9]{4,10})\/?$/.exec(pathname);
   if (room) return { kind: 'room', code: room[1].toUpperCase() };
@@ -17,6 +21,7 @@ export function parse_online_route(ruta: string): online_route | null {
 
 export function route_path(route: online_route | null): string {
   if (!route) return '/';
+  if (route.kind === 'recarga') return '/';
   return route.kind === 'room' ? `/sala/${route.code}` : `/invitar/${encodeURIComponent(route.code)}`;
 }
 

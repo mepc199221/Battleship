@@ -54,3 +54,6 @@ Cosméticos: `pint_carbon` 150, `pint_coral` 150, `camu_niebla` 600, `camu_arrec
 
 ## Bonificación diaria
 Día UTC del servidor. Racha 1..7: 25, 25, 30, 30, 40, 40, 75 y el ciclo se repite; si se salta un día, la racha vuelve a 1. No cuenta para el tope de 400/día.
+
+## Recargas (Fase 4)
+Rutas `recarga_*` bajo `/api/artefactos/`, códigos de error nuevos, límites y decisiones de deuda en `docs/artefactos/RECARGAS.md`. Motivos nuevos del libro: `recarga`, `recarga_reembolso`, `recarga_contracargo`. Con `RECARGAS` apagado todas las rutas de cliente responden `503 recargas_no_disponibles`.

@@ -6,17 +6,21 @@ import CompraDialog from './CompraDialog';
 import HistorialTab from './HistorialTab';
 import InventarioTab from './InventarioTab';
 import ItemCard from './ItemCard';
-import { categorias, modos, moneda, nombre_item, rarezas, t } from './textos';
-import type { comprar_respuesta, equipamiento, item_tienda, kind_item, modo_item, rareza, saldo_respuesta } from './types';
+import RecargarTab from './RecargarTab';
+import { get_recarga_paquetes } from './recargas_api';
+import { categorias, modos, moneda, nombre_item, rarezas, t, t_recarga } from './textos';
+import type { comprar_respuesta, equipamiento, item_tienda, kind_item, modo_item, rareza, recarga_paquetes_respuesta, saldo_respuesta } from './types';
 import { api_error } from '../http';
 
-type pestana = 'tienda' | 'inventario' | 'historial';
-const pestanas: pestana[] = ['tienda', 'inventario', 'historial'];
+type pestana = 'tienda' | 'inventario' | 'historial' | 'recargar';
+const pestanas_base: pestana[] = ['tienda', 'inventario', 'historial'];
 
 export interface artefactos_page_props {
   on_back: () => void;
   /** Se llama cuando cambia el saldo (el menú online lo muestra). */
   on_balance?: (balance: number) => void;
+  /** Referencia opaca de retorno del checkout (`?recarga=`): abre «Recargar» en el estado de ese pedido. */
+  recarga_ref?: string | null;
 }
 
 const vacio: equipamiento = { casco: null, estela: null, hundimiento: null };
@@ -25,8 +29,10 @@ const vacio: equipamiento = { casco: null, estela: null, hundimiento: null };
  * Pestaña «Artefactos»: saldo en Anclas, tienda, inventario con equipar, bonificación diaria e historial.
  * Solo consume `/api/artefactos/*` (simulado o real); sin sesión no se monta.
  */
-export default function ArtefactosPage({ on_back, on_balance }: artefactos_page_props) {
+export default function ArtefactosPage({ on_back, on_balance, recarga_ref }: artefactos_page_props) {
   const [pestana, set_pestana] = useState<pestana>('tienda');
+  // Recargas: solo aparece la pestaña si el servidor las ofrece (apagadas o sin claves = oculta, sin errores).
+  const [recarga_info, set_recarga_info] = useState<recarga_paquetes_respuesta | null>(null);
   const [catalogo, set_catalogo] = useState<item_tienda[]>([]);
   const [saldo, set_saldo] = useState<saldo_respuesta | null>(null);
   const [equipment, set_equipment] = useState<equipamiento>(vacio);
@@ -62,6 +68,22 @@ export default function ArtefactosPage({ on_back, on_balance }: artefactos_page_
   useEffect(() => {
     void cargar();
   }, [cargar]);
+
+  useEffect(() => {
+    let vivo = true;
+    get_recarga_paquetes()
+      .then((r) => vivo && Array.isArray(r?.paquetes) && r.paquetes.length > 0 && Array.isArray(r.metodos) && r.metodos.length > 0 && set_recarga_info(r))
+      .catch(() => undefined);
+    return () => {
+      vivo = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (recarga_ref && recarga_info) set_pestana('recargar');
+  }, [recarga_ref, recarga_info]);
+
+  const pestanas = useMemo<pestana[]>(() => (recarga_info ? [...pestanas_base, 'recargar'] : pestanas_base), [recarga_info]);
 
   const balance = saldo?.balance ?? null;
   useEffect(() => {
@@ -199,7 +221,7 @@ export default function ArtefactosPage({ on_back, on_balance }: artefactos_page_
                 className={`btn min-h-11 flex-1 px-2 ${pestana === p ? 'border-amber-400 text-amber-300 underline underline-offset-4' : ''}`}
                 onClick={() => set_pestana(p)}
               >
-                {t.pagina[p]}
+                {p === 'recargar' ? t_recarga.pestana : t.pagina[p]}
               </button>
             ))}
           </div>
@@ -269,6 +291,7 @@ export default function ArtefactosPage({ on_back, on_balance }: artefactos_page_
               />
             )}
             {pestana === 'historial' && <HistorialTab key={saldo.balance} />}
+            {pestana === 'recargar' && recarga_info && <RecargarTab info={recarga_info} saldo={balance} ref_inicial={recarga_ref} on_credited={() => void cargar(true)} />}
           </div>
         </>
       )}

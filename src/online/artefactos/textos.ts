@@ -174,3 +174,101 @@ export const t = {
     uso_reparacion: 'Reparación',
   },
 };
+
+// ── Recargas (Fase 4) ─────────────────────────────────────────────────────────────────────────────────────────────────────
+Object.assign(motivos, {
+  recarga: 'Recarga de Anclas',
+  recarga_reembolso: 'Reembolso de una recarga',
+  recarga_contracargo: 'Contracargo de una recarga',
+});
+
+export const paquetes_nombre: Record<string, string> = { marinero: 'Marinero', contramaestre: 'Contramaestre', capitan: 'Capitán', almirante: 'Almirante' };
+export const nombre_paquete = (id: string): string => paquetes_nombre[id] ?? 'Paquete';
+
+/** Errores de recargas por código (el servidor jamás devuelve datos sensibles en el mensaje). */
+export const errores_recarga: Record<string, string> = {
+  ...errores,
+  terms_required: 'Debes aceptar los términos de compra para recargar.',
+  account_too_new: 'Tu cuenta es muy reciente: podrás recargar pasadas 24 horas desde que la creaste.',
+  deuda_pendiente: 'Tu cuenta tiene un saldo pendiente por un reembolso o contracargo. Las Anclas que ganes lo irán cubriendo; mientras tanto no puedes recargar ni comprar.',
+  recargas_bloqueadas: 'Las recargas de tu cuenta están en revisión. Escríbenos si crees que es un error.',
+  rate_limited: 'Alcanzaste el límite de recargas por ahora.',
+  pasarela_error: 'La pasarela de pago no respondió. No se cobró nada: inténtalo de nuevo en un momento.',
+  tasa_no_disponible: 'El pago en bolívares no está disponible ahora mismo (sin tasa de cambio vigente). Prueba con USD o inténtalo más tarde.',
+  recargas_no_disponibles: 'Las recargas no están disponibles por ahora.',
+  referencia_duplicada: 'Esa referencia ya fue usada en otro pedido. Revisa el número que te dio tu banco.',
+  cotizacion_vencida: 'La cotización venció hace demasiado tiempo. Crea un pedido nuevo.',
+  estado_invalido: 'Este pedido ya no admite esa acción.',
+  not_found: 'No encontramos ese pedido.',
+  invalid_request: 'Revisa los datos: la referencia (4 a 24 letras o números) y la fecha del pago.',
+  sin_conexion: 'Sin conexión con el servidor. Revisa tu red y reintenta: no se cobrará dos veces.',
+};
+
+export const estados_recarga: Record<string, { titulo: string; detalle: string }> = {
+  pendiente: { titulo: 'Esperando el pago', detalle: 'Cuando la pasarela confirme el pago, tus Anclas se acreditarán solas. Puedes cerrar esta pantalla.' },
+  por_verificar: { titulo: 'Por verificar', detalle: 'Recibimos tu referencia. Cuando confirmemos el pago en nuestro banco, tus Anclas se acreditarán. Puede tardar unas horas.' },
+  pagado: { titulo: 'Recarga acreditada', detalle: 'Tus Anclas ya están en tu saldo.' },
+  fallido: { titulo: 'El pago no se completó', detalle: 'No se cobró nada. Puedes intentarlo de nuevo.' },
+  reembolsado: { titulo: 'Reembolsada', detalle: 'El pago fue reembolsado y las Anclas de esta recarga se descontaron.' },
+  contracargo: { titulo: 'Contracargo', detalle: 'El pago fue disputado y las Anclas de esta recarga se descontaron.' },
+  expirado: { titulo: 'Pedido vencido', detalle: 'El pedido venció sin confirmarse. Si ya pagaste, escríbenos con el código del pedido; si no, crea uno nuevo.' },
+  rechazado: { titulo: 'Pago no confirmado', detalle: 'No pudimos confirmar tu pago en nuestro banco. Revisa la referencia o crea un pedido nuevo.' },
+};
+
+export const metodos_texto: Record<string, { grupo: 'USD' | 'VES'; nombre: string; boton: string }> = {
+  stripe: { grupo: 'USD', nombre: 'Tarjeta o Google Pay', boton: 'Pagar con tarjeta o Google Pay' },
+  paypal: { grupo: 'USD', nombre: 'PayPal', boton: 'Pagar con PayPal' },
+  pago_movil: { grupo: 'VES', nombre: 'Pago móvil', boton: 'Crear pedido por pago móvil' },
+  transferencia: { grupo: 'VES', nombre: 'Transferencia bancaria', boton: 'Crear pedido por transferencia' },
+};
+
+export const t_recarga = {
+  pestana: 'Recargar',
+  titulo: 'Recargar Anclas',
+  intro: 'Las Anclas no tienen valor monetario, no se pueden transferir ni canjear por dinero. Los precios incluyen impuestos y no hay cajas sorpresa.',
+  moneda: 'Moneda',
+  usd: 'Dólares (USD)',
+  ves: 'Bolívares (VES)',
+  metodo: 'Forma de pago',
+  paquetes: 'Elige un paquete',
+  anclas: (n: number) => `${n} Anclas`,
+  bonus: (p: number) => `+${p} % extra`,
+  sin_bonus: 'Sin extra',
+  resumen: 'Resumen',
+  resumen_linea: (nombre: string, anclas: number) => `${nombre}: ${anclas} Anclas`,
+  total: 'Total a pagar',
+  tasa: (tasa: string, hora: string) => `Tasa: 1 US$ = Bs. ${tasa.replace('.', ',')} · cotizada a las ${hora}`,
+  tasa_aviso: 'Al crear el pedido se fija el monto en bolívares y vale unos minutos.',
+  terminos_check: 'Soy mayor de edad o tengo permiso de mi madre, padre o tutor, y acepto los Términos de compra y la Política de reembolsos.',
+  ver_legal: 'Leer términos, reembolsos y privacidad (borrador)',
+  cargando_legal: 'Cargando…',
+  legal_titulos: { terminos: 'Términos de compra', reembolsos: 'Política de reembolsos', privacidad: 'Privacidad de pagos' },
+  pagar_ocupado: 'Creando pedido…',
+  redirigiendo: 'Te llevamos a la página de pago segura…',
+  solo_pasarela: 'Pagas en la página de tu pasarela: nunca escribes datos de tarjeta aquí.',
+  ref_pedido: (c: string) => `Pedido ${c}`,
+  vigencia: 'Tiempo restante',
+  vencida: 'La cotización venció.',
+  vencida_reclamo: 'La cotización venció. Si ya pagaste, envía igualmente tu referencia: se revisará como reclamo.',
+  crear_otro: 'Crear otro pedido',
+  datos_cobro: 'Paga exactamente este monto a',
+  monto_ves: 'Monto a pagar',
+  equivale: (usd: string) => `Equivale a ${usd}`,
+  codigo: 'Código de tu pedido',
+  codigo_ayuda: 'Anótalo en el concepto del pago si tu banco lo permite.',
+  campos: { banco: 'Banco', telefono: 'Teléfono', documento: 'Cédula o RIF', cuenta: 'Cuenta', titular: 'Titular' } as Record<string, string>,
+  form_titulo: 'Ya pagué: envía tu referencia',
+  referencia: 'Número de referencia del banco',
+  fecha: 'Fecha del pago',
+  enviar_ref: 'Enviar referencia',
+  enviando: 'Enviando…',
+  reclamo_aviso: 'Tu pago se revisará como reclamo porque la cotización ya había vencido.',
+  actualizando: 'Actualizando el estado…',
+  acreditado: (n: number) => `Recarga acreditada: +${texto_anclas(n)}.`,
+  verificar_estado: 'Actualizar estado',
+  nueva_recarga: 'Hacer otra recarga',
+  historial: 'Mis recargas',
+  historial_vacio: 'Aún no has hecho recargas.',
+  historial_linea: (nombre: string, anclas: number, estado: string) => `${nombre} · ${anclas} Anclas · ${estado}`,
+  deuda: 'Tu cuenta tiene un saldo pendiente. Mientras sea negativo no puedes recargar ni comprar; las Anclas que ganes lo cubren.',
+};

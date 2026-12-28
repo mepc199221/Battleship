@@ -15,7 +15,7 @@ import { jwt_subject, get_online_runtime } from './runtime';
 import { push_route, type online_route } from './online_routes';
 import type { sim_challenge } from './sim_backend';
 
-type view = { name: 'menu' } | { name: 'friends' } | { name: 'rooms'; code: string | null; nonce: number } | { name: 'ranking'; tab?: ranking_tab } | { name: 'history' } | { name: 'record' } | { name: 'profile' } | { name: 'artifacts' } | { name: 'invite'; code: string };
+type view = { name: 'menu' } | { name: 'friends' } | { name: 'rooms'; code: string | null; nonce: number } | { name: 'ranking'; tab?: ranking_tab } | { name: 'history' } | { name: 'record' } | { name: 'profile' } | { name: 'artifacts'; recarga?: string } | { name: 'invite'; code: string };
 
 export interface online_app_props {
   /** Sale del modo online (vuelve al juego local). */
@@ -41,6 +41,7 @@ export default function OnlineApp(props: online_app_props) {
 function initial_view(route: online_route | null | undefined, tab?: ranking_tab): view {
   if (route?.kind === 'room') return { name: 'rooms', code: route.code, nonce: 0 };
   if (route?.kind === 'invite') return { name: 'invite', code: route.code };
+  if (route?.kind === 'recarga') return { name: 'artifacts', recarga: route.ref };
   if (tab) return { name: 'ranking', tab };
   return { name: 'menu' };
 }
@@ -273,7 +274,7 @@ function Signed({ view, set_view, leave }: { view: view; set_view: (v: view) => 
       body = <MatchHistoryPage on_back={back} />;
       break;
     case 'artifacts':
-      body = <ArtefactosPage on_back={back} on_balance={set_balance} />;
+      body = <ArtefactosPage on_back={back} on_balance={set_balance} recarga_ref={view.recarga} />;
       break;
     case 'profile':
       body = <ProfilePage on_close={back} />;

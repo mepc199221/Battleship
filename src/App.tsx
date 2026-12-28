@@ -68,7 +68,7 @@ function initial_fleet(): board {
  * o si el país guardado ya no existe en el catálogo.
  */
 function leer_restaurada(): partida_guardada | null {
-  if (is_online_enabled() && parse_online_route(window.location.pathname)) return null;
+  if (is_online_enabled() && parse_online_route(window.location.pathname, window.location.search)) return null;
   const guardada = leer_partida_en_curso();
   if (guardada?.modo === 'cpu' && !find_country_by_name_en(guardada.pais)) {
     borrar_partida_en_curso();
@@ -98,7 +98,7 @@ export default function App() {
   const [direction, set_direction] = useState<orientation>(cpu_restaurada?.direccion ?? 'horizontal');
   const [confirm_enabled, set_confirm_enabled] = useState(is_voice_confirm_default_on);
   const online_enabled = is_online_enabled();
-  const [online_route] = useState(() => (online_enabled ? parse_online_route(window.location.pathname) : null));
+  const [online_route] = useState(() => (online_enabled ? parse_online_route(window.location.pathname, window.location.search) : null));
   const [mode, set_mode] = useState<game_mode>(online_route ? 'online' : restaurada?.modo ?? 'cpu');
   // Acceso o ranking global pedidos desde el modo historia: al salir del modo online se vuelve a historia.
   const [online_intent, set_online_intent] = useState<{ login: boolean; tab?: 'global'; home?: boolean } | null>(null);

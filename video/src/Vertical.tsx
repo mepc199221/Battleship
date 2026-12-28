@@ -21,9 +21,9 @@ export interface PlanV {
 
 // Zona segura de WhatsApp: 150 px arriba y 250 px abajo sin texto importante.
 const PANEL = { x: 0, y: 340, w: 1080, h: 1150 };
-const SUB_BOTTOM = 270;
+export const SUB_BOTTOM = 270;
 
-function useFuentes() {
+export function useFuentes() {
   const [espera] = useState(() => delayRender('fuentes'));
   useEffect(() => {
     new FontFace('Share Tech Mono', `url(${staticFile('generado/share-tech-mono.woff2')})`)
@@ -77,7 +77,7 @@ const Gancho = ({ plan }: { plan: PlanV }) => {
   );
 };
 
-const CierreV = ({ url }: { url: string }) => {
+export const CierreV = ({ url, lineas = ['Te reto a una', 'batalla naval'] }: { url: string; lineas?: [string, string] }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const t = frame / fps;
@@ -109,9 +109,9 @@ const CierreV = ({ url }: { url: string }) => {
           prueba
         </div>
         <div style={{ marginTop: 40, fontFamily: FUENTE_DISPLAY, fontStretch: 'condensed', fontWeight: 700, fontSize: 84, textAlign: 'center', lineHeight: 1.05, color: C.ambar, textShadow: `0 0 22px ${C.ambar}77`, opacity: reto, transform: `translateY(${(1 - reto) * 50}px)`, maxWidth: 940 }}>
-          Te reto a una
+          {lineas[0]}
           <br />
-          batalla naval
+          {lineas[1]}
         </div>
         <div style={{ marginTop: 50, padding: '20px 70px', borderRadius: 16, border: `4px solid ${C.radar}`, background: C.verde, color: C.fondo, fontFamily: FUENTE_DISPLAY, fontStretch: 'condensed', fontWeight: 900, fontSize: 70, letterSpacing: '0.08em', textTransform: 'uppercase', boxShadow: `0 0 ${28 + 20 * Math.sin(t * 7)}px rgba(34,197,94,0.7)`, transform: `scale(${Math.max(0, bot) * (1 + 0.05 * Math.sin(t * 7))})` }}>Jugar ahora</div>
         <div style={{ marginTop: 34, fontFamily: FUENTE_MONO, fontSize: 43, color: C.radar_claro, opacity: dir, textShadow: `0 0 14px ${C.radar}66` }}>{url}</div>
@@ -209,7 +209,7 @@ const Rotulo = ({ seg, t }: { seg: PlanV['segmentos'][number]; t: number }) => {
   );
 };
 
-const Subtitulo = ({ texto, ini, fin, t }: { texto: string; ini: number; fin: number; t: number }) => {
+export const Subtitulo = ({ texto, ini, fin, t }: { texto: string; ini: number; fin: number; t: number }) => {
   const a = interpolate(t, [ini, ini + 0.12, fin - 0.1, fin], [0, 1, 1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
   return (
     <div style={{ position: 'absolute', left: 50, right: 50, bottom: SUB_BOTTOM, display: 'flex', justifyContent: 'center', opacity: a, transform: `translateY(${(1 - a) * 16}px)` }}>

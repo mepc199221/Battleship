@@ -6,7 +6,7 @@ import SelectorIdioma from '../i18n/SelectorIdioma';
 import type { clave_sin_params } from '../i18n/traducir';
 import { url_publica } from '../services/url_publica';
 import DemoVideo from './DemoVideo';
-import RetoClip from './RetoClip';
+import ClipsCarrusel from './ClipsCarrusel';
 import pkg from '../../package.json';
 
 interface home_page_props {
@@ -136,7 +136,7 @@ export default function HomePage({ on_start_cpu, on_start_versus, on_start_onlin
           {t('home.demo.texto')}</p>
       </section>
 
-      <RetoClip />
+      <ClipsCarrusel />
 
       <section aria-labelledby="home-generales">
         <h2 id="home-generales" className="font-display mb-3 text-center text-2xl tracking-wide text-radar-300">

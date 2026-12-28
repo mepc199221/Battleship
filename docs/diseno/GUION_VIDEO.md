@@ -51,3 +51,25 @@ Remotion es gratuito para personas y organizaciones de hasta 3 personas; las emp
 Regenerar (Windows): metraje crudo en la raíz (`node scripts/grabar_demo.mjs --crudo`), `video/.venv` con edge-tts, ffmpeg, y en `video/`: `npm run render:vertical` (`CRF_VERTICAL=26` por defecto; súbalo si el mp4 supera 4 MB; `VOZ_LATAM=...` cambia la voz; `-- --sin-audio` reutiliza el audio). Guion y tiempos: `video/scripts/plan_vertical.mjs`; audio: `generar_vertical.mjs`; composición: `video/src/Vertical.tsx`.
 
 En la app: bloque «Reta a tus amigos» en la portada (`RetoClip.tsx`) y botón «🎬 Compartir clip» en `ShareLink.tsx` (sala de espera y lobby): con Web Share de archivos (`navigator.canShare({files})`) comparte el MP4 y el mensaje del reto; si no, descarga el MP4 con `<a download>` y explica cómo adjuntarlo en WhatsApp.
+
+
+## Clip 2: modo historia
+
+`public/demo/historia_vertical.mp4` (1080x1920, H.264 High + AAC, +faststart, ~27,7 s, ~3,3 MB), `historia_vertical.webm` (VP9 + Opus, ~2,5 MB) y `historia_vertical.jpg` (póster). Es el «segundo episodio» de `reto_vertical`: mismo fondo de radar, verde/ámbar, Bahnschrift condensada para rótulos y **Share Tech Mono** para el chat y la URL. Formato de **conversación de chat** (cabecera «Capitán Rival», burbujas que llegan con «escribiendo…», hora y doble marca; nombre ficticio, sin cuentas reales ni marca de terceros) arriba y **metraje real del juego** debajo (panel de 1080x860 con recortes a la resolución real del dispositivo, 390x844 CSS a factor 2). Zona segura: nada importante en los 150 px superiores ni en los 250 inferiores.
+
+| Tiempo | Imagen | Chat | Voz (es-MX-JorgeNeural) |
+|---|---|---|---|
+| 0-2,9 s | «EPISODIO 2 · MODO HISTORIA» | Rival: «¿Te atreves a conquistar los mares? 🧭» | «¿Te atreves a conquistar los mares?» |
+| 2,9-7,1 s | 1 · Elige tu país: mapa con candados, clic en Japón (Élite, 🔒 bloqueado) y luego Afganistán (Recluta) | Yo: «Voy por Afganistán ⚓ ¿Cuántos puntos haces tú?» | «Elige un país. Algunos, bloqueados.» |
+| 7,1-10,5 s | 2 · Derriba obstáculos: rocas y barco | Rival: «Cuidado con rocas y barcos 😅» | «Navega, dispara y derriba rocas y barcos.» |
+| 10,5-13,8 s | 3 · Cambia de carril + misil | Yo: «Esquivo con un deslizar 👆» | «Cambia de carril y esquiva misiles.» |
+| 13,8-16 s | 4 · ¡Vence al jefe! (barra de vida) | Rival: «¡Ahí viene el jefe final! 👹» | «Y al final, el jefe.» |
+| 16-19,1 s | 5 · ¡Victoria!: panel con 3 estrellas, 1000 puntos y país desbloqueado | Yo: «¡Conquistado! 1000 pts ⭐⭐⭐» | «¡Conquistado! Mil puntos.» |
+| 19,1-23 s | 5 · Conquista el mundo: mapa con Afganistán conquistado y Armenia abierta | Rival: «Cada país abre más 🌍 ¿Me superas?» | «Cada victoria abre más. ¿Me superas?» |
+| 23-27,7 s | «Ven y prueba» · «Te reto a conquistar los mares» · Jugar ahora · `battleship-online-roan.vercel.app` | — | «Ven y prueba el modo historia. ¡Te reto!» |
+
+Metraje: `scripts/grabar_historia.mjs` levanta (o usa) el servidor de desarrollo con las variables de Supabase/Sentry vacías, abre el modo historia SIN sesión (nada se guarda) y captura con el «screencast» de Chromium a 780x1688 (`--force-device-scale-factor=2`; `recordVideo` de Playwright no escala hacia arriba y deja 390x844 sobre gris). Dos tomas: (a) mapa y navegación manual a velocidad normal (disparos al objeto más cercano, cambios de carril con los botones); (b) `?historia_rapida=1` + `window.__historia__.autojugar(true)` hasta el panel de victoria y vuelta al mapa. Los ganchos de prueba no existen en producción. WebGL por software (SwiftShader): se captura a ritmo real (~40 cuadros/s medidos) y el montaje acelera/ralentiza cada tramo (x0,66-x1,5). Marcas de tiempo (`marcas_historia.json`) → `plan_historia.mjs` elige las ventanas.
+
+Audio: música suave de la marcha del proyecto (nivel bajo) y efectos sintetizados (cañón, impacto, explosión, mensaje de chat, ping, fanfarria) con «ducking» bajo la voz; la voz va en una pista aparte y se mezcla con la receta del video principal: `[1:a]volume=0.75[m];[2:a]volume=1.15[v];[m][v]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.7:level=disabled`. Medido: −16,7 LUFS, pico −3,9 dBFS (mp4), sin recortes. Advertencia de edge-tts: la misma de arriba (servicio no oficial; vale para una demo personal).
+
+Regenerar: `node scripts/grabar_historia.mjs` (raíz; `PW_PORT=5321`), después `cd video && npm run render:historia` (`--sin-audio` reutiliza plan y audio; `--solo-mezcla` solo rehace la mezcla; `CRF_HISTORIA`, `NIVEL_HISTORIA`, `VOZ_LATAM`). Guion y tiempos: `video/scripts/plan_historia.mjs`; audio: `generar_historia.mjs`; composición: `video/src/Historia.tsx`. QC: `node scripts/qc_videos.mjs`.

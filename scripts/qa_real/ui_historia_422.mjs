@@ -47,8 +47,7 @@ try {
   await page.getByTestId('auth-submit').click();
   await page.getByTestId('online-menu').waitFor({ timeout: 20000 });
   await page.goto(BASE + '/');
-  await page.getByTestId('home-start-cpu').click({ timeout: 20000 });
-  await page.getByTestId('mode-historia').click({ timeout: 10000 });
+  await page.getByTestId('home-start-historia').click({ timeout: 10000 });
   await page.getByTestId('screen-historia').waitFor();
   const ruta = async (pais, auto) => {
     await page.getByTestId('historia-select-pais').selectOption(pais);

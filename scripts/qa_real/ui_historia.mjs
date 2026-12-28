@@ -25,8 +25,7 @@ try {
   await page.getByTestId('online-menu').waitFor({ timeout: 20000 });
   check('inicio de sesión online', true);
   await page.goto(BASE + '/');
-  await page.getByTestId('home-start-cpu').click({ timeout: 20000 });
-  await page.getByTestId('mode-historia').click({ timeout: 10000 });
+  await page.getByTestId('home-start-historia').click({ timeout: 10000 });
   await page.getByTestId('screen-historia').waitFor({ timeout: 10000 });
   await page.getByTestId('historia-select-pais').selectOption('Afghanistan');
   await page.getByTestId('historia-zarpar').click();
@@ -47,8 +46,7 @@ try {
   await page.screenshot({ path: 'capturas/historia_fin.png' }).catch(() => {});
   await page.getByTestId('historia-volver').click();
   await page.reload();
-  await page.getByTestId('home-start-cpu').click({ timeout: 20000 });
-  await page.getByTestId('mode-historia').click({ timeout: 10000 }).catch(() => {});
+  await page.getByTestId('home-start-historia').click({ timeout: 10000 }).catch(() => {});
   check('sin errores de consola ni violaciones de CSP', errores.length === 0, errores.slice(0, 3).join(' | '));
 } catch (e) {
   check('ejecución sin excepción', false, String(e.message).slice(0, 300));

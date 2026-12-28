@@ -39,8 +39,8 @@ async function preparar(page: Page, { con_sesion = false, api = {} as opciones_a
 }
 
 async function zarpar(page: Page, pais = 'Afghanistan', extra = '') {
-  await page.goto(url(extra));
-  await page.getByTestId('mode-historia').click();
+  await page.goto(url('&inicio=on' + extra));
+  await page.getByTestId('home-start-historia').click();
   await expect(page.getByTestId('screen-historia')).toBeVisible();
   await page.getByTestId('historia-select-pais').selectOption(pais);
   await page.getByTestId('historia-zarpar').click();
@@ -71,8 +71,8 @@ async function terminar_ruta(page: Page) {
 test.describe('modo historia · teclado y foco (5.2)', () => {
   test('selector: orden de tabulación, selección con teclado y foco visible', async ({ page }) => {
     const v = await preparar(page);
-    await page.goto(url());
-    await page.getByTestId('mode-historia').click();
+    await page.goto(url('&inicio=on'));
+    await page.getByTestId('home-start-historia').click();
     const select = page.getByTestId('historia-select-pais');
     await select.focus();
     expect(await foco_visible(page)).toBe(true);
@@ -95,8 +95,8 @@ test.describe('modo historia · teclado y foco (5.2)', () => {
 
   test('jugar con teclado: Espacio dispara, flechas y A/D mueven, P/Esc pausan; la página no se desplaza', async ({ page }) => {
     const v = await preparar(page);
-    await page.goto(url());
-    await page.getByTestId('mode-historia').click();
+    await page.goto(url('&inicio=on'));
+    await page.getByTestId('home-start-historia').click();
     await page.getByTestId('historia-select-pais').focus();
     await page.keyboard.type('Afga');
     await page.keyboard.press('Tab');
@@ -229,11 +229,11 @@ test.describe('modo historia · movimiento reducido, sonido y pantallas pequeña
       }
     };
     const nodos = () => page.evaluate(() => (window as unknown as { __audio: { n: number } }).__audio.n);
-    await page.goto(url());
+    await page.goto(url('&inicio=on'));
+    await page.getByTestId('home-start-historia').click();
     await expect(page.getByTestId('sound-toggle')).toContainText('ON');
     await page.getByTestId('sound-toggle').click();
     await expect(page.getByTestId('sound-toggle')).toContainText('OFF');
-    await page.getByTestId('mode-historia').click();
     await page.getByTestId('historia-select-pais').selectOption('Afghanistan');
     await page.getByTestId('historia-zarpar').click();
     await hay_objetos(page);
@@ -251,8 +251,8 @@ test.describe('modo historia · movimiento reducido, sonido y pantallas pequeña
     test(`móvil ${ancho} px: selector, ruta y pantalla final sin desborde horizontal`, async ({ page }) => {
       await page.setViewportSize({ width: ancho, height: 800 });
       const v = await preparar(page);
-      await page.goto(url('&historia_rapida=1'));
-      await page.getByTestId('mode-historia').click();
+      await page.goto(url('&inicio=on&historia_rapida=1'));
+      await page.getByTestId('home-start-historia').click();
       await page.getByTestId('historia-select-pais').selectOption('Afghanistan');
       expect(await desborde(page)).toBeLessThanOrEqual(0);
       await page.getByTestId('historia-zarpar').click();

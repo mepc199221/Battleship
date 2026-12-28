@@ -9,8 +9,8 @@ const iniciales = ['Afghanistan', 'Albania', 'Angola'];
 const json = (status: number, cuerpo: unknown) => ({ status, contentType: 'application/json', body: JSON.stringify(cuerpo) });
 
 async function abrir_historia(page: Page, extra = '') {
-  await page.goto(`/?test_mode=true${extra}`);
-  await page.getByTestId('mode-historia').click();
+  await page.goto(`/?test_mode=true&inicio=on${extra}`);
+  await page.getByTestId('home-start-historia').click();
   await expect(page.getByTestId('screen-historia')).toBeVisible();
 }
 const opcion = (page: Page, pais: string) => page.getByTestId('historia-select-pais').locator(`option[value="${pais}"]`);

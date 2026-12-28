@@ -81,4 +81,6 @@ Hecho con la CLI (`supabase link` + `db push --remote`) y la API de gestión, si
 
 Realtime (configurado por API): `private_only=true` y `presence_enabled=true`. Límites reales del plan actual: 200 usuarios concurrentes, 20 eventos de presencia por segundo y 100 canales por cliente (con un canal por amigo, conviene limitar la lista a ~50 amigos).
 
+Eventos de sala por Realtime: el cliente necesita `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` en el build (ya usadas por presencia/retos) y la migración `0008_realtime_canales.sql` aplicada; no hay más configuración (la CSP ya permite `wss://*.supabase.co`). Cada partida abre 1 canal por jugador (se suma a los de presencia: respeta el límite de 100 canales por cliente). Si Realtime falla, el sondeo sigue funcionando.
+
 Pendiente en el panel: Turnstile (CAPTCHA) en Authentication → Attack Protection cuando exista la cuenta de Cloudflare, y las variables en Vercel.

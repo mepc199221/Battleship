@@ -121,6 +121,7 @@ function Signed({ view, set_view, leave }: { view: view; set_view: (v: view) => 
     () => runtime.make_presence({ access_token: token, user_id: jwt_subject(token) }, load_directory),
     [runtime, token, load_directory],
   );
+  const room_events = useMemo(() => runtime.make_events({ access_token: token, user_id: jwt_subject(token) }), [runtime, token]);
   const tracker = useMemo(() => create_presence_tracker(presence), [presence]);
   useEffect(() => {
     tracker.start();
@@ -201,7 +202,7 @@ function Signed({ view, set_view, leave }: { view: view; set_view: (v: view) => 
           key={view.nonce}
           client={client}
           chat={chat}
-          events={runtime.events}
+          events={room_events}
           initial_code={view.code}
           on_navigate={(code) => {
             push_route(code ? { kind: 'room', code } : null);

@@ -135,7 +135,7 @@ test.describe('6.12 pulido visual', () => {
     for (const vp of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
       await page.setViewportSize(vp);
       await preparar(page);
-      await zarpar(page, 'Afghanistan', '&historia_rapida=1');
+      await zarpar(page, 'Afghanistan', '&historia_rapida=1&sin_persistencia=1');
       await terminar(page);
       const alfa = await page.getByTestId('historia-fin').evaluate((e) => getComputedStyle(e).backgroundColor);
       expect(alfa).not.toMatch(/rgba\(.*,\s*0?\.\d+\)/); // sin transparencia

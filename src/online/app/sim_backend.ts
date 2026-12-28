@@ -11,6 +11,7 @@
  */
 import { api_error, get_access_token, type http_method, type http_transport } from '../http';
 import { normalize_usuario, validate_clave, validate_usuario } from '../auth/validation';
+import { crear_mock_artefactos_api, type mock_artefactos_api } from '../artefactos/mock_artefactos_api';
 import { create_mock_friends_api, type mock_friend_row, type mock_friends_api } from '../friends/mock_friends_api';
 import type { presence_status } from '../friends/types';
 import { create_mock_rooms_server, type mock_options, type mock_rooms_server, type mock_user } from '../rooms/mock_rooms_api';
@@ -55,6 +56,8 @@ export interface sim_backend {
   /** Crea una cuenta sin pasar por el registro (atajo de desarrollo y pruebas). */
   seed_user(usuario: string, clave: string): string;
   user_id_of(usuario: string): string | null;
+  /** Monedero y artefactos simulados de una persona (solo desarrollo y pruebas: p. ej. `acreditar` Anclas). */
+  artefactos_de(usuario: string): mock_artefactos_api | null;
 }
 
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -105,6 +108,17 @@ export function create_sim_backend(options: sim_options = {}): sim_backend {
   }
 
   const as_room_user = (u: sim_user): mock_user => ({ id: u.id, nickname: u.usuario });
+
+  // Artefactos simulados por persona (saldo de arranque solo para probar la tienda en desarrollo).
+  const artefactos_by_user = new Map<string, mock_artefactos_api>();
+  function artefactos_for(user: sim_user): mock_artefactos_api {
+    let api = artefactos_by_user.get(user.id);
+    if (!api) {
+      api = crear_mock_artefactos_api({ saldo_inicial: 300, ahora: now });
+      artefactos_by_user.set(user.id, api);
+    }
+    return api;
+  }
 
   function friends_for(user: sim_user): mock_friends_api {
     let api = friends_by_user.get(user.id);
@@ -266,11 +280,15 @@ export function create_sim_backend(options: sim_options = {}): sim_backend {
       accounts.splice(accounts.findIndex((a) => a.user_id === user.id), 1);
       for (let i = friend_rows.length - 1; i >= 0; i -= 1) if (friend_rows[i].requester === user.id || friend_rows[i].addressee === user.id) friend_rows.splice(i, 1);
       friends_by_user.delete(user.id);
+      artefactos_by_user.delete(user.id);
       return { ok: true };
     }
 
     // Amistades (rutas del contrato)
     if (path === '/api/friends' || path.startsWith('/api/friends/')) return friends_for(user).request(method, full_path, body);
+
+    // Artefactos (tienda, inventario, saldo y bonificación simulados)
+    if (path.startsWith('/api/artefactos/')) return artefactos_for(user).request(method, full_path, body);
 
     // Retos
     if (route === 'POST /api/rooms/challenge') {
@@ -342,6 +360,10 @@ export function create_sim_backend(options: sim_options = {}): sim_backend {
     rooms,
     seed_user(usuario, clave) {
       return add_user(normalize_usuario(usuario), clave).id;
+    },
+    artefactos_de(usuario) {
+      const u = users.find((x) => x.usuario === normalize_usuario(usuario));
+      return u ? artefactos_for(u) : null;
     },
     user_id_of: (usuario) => users.find((u) => u.usuario === normalize_usuario(usuario))?.id ?? null,
   };

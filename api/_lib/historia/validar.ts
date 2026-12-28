@@ -5,8 +5,8 @@ import { prorroga_jefe_s } from '../../../src/engine/historia/tipos.js';
 import { duracion_max_abierta_ms, duracion_ruta_ms } from './tipos.js';
 
 export const max_eventos = 600;
-/** Máximo de usos del Radio por partida (el nivel 3 reparte 2 radios; ninguna ruta legítima necesita más). */
-export const max_usos = 2;
+/** Máximo de usos de consumibles por partida (≤ 4 equipados + 2 radios recogibles del nivel 3; ninguna ruta legítima necesita más). */
+export const max_usos = 6;
 export const max_cuerpo_bytes = 64 * 1024;
 /** Tiempo extra tras el final de la ruta: el jefe puede caer hasta la prórroga del motor (25 s), no solo 5 s. */
 export const margen_tiempo_ms = prorroga_jefe_s * 1000;
@@ -26,7 +26,7 @@ export const imposible = () => new ApiError('invalid_run', 'La partida no es vá
 const es_objeto = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** Forma del cuerpo (400 sin tocar la partida): tipos, tamaños y números finitos. */
-export function leer_cuerpo_fin(cuerpo: unknown): { run_id: string; disparos: EntradaRuta['disparos']; carriles: EntradaRuta['carriles']; usos: { t: number }[] } {
+export function leer_cuerpo_fin(cuerpo: unknown): { run_id: string; disparos: EntradaRuta['disparos']; carriles: EntradaRuta['carriles']; usos: { t: number; item?: 'radio' | 'reparacion' }[] } {
   if (!es_objeto(cuerpo)) throw mala('Cuerpo no válido.');
   if (!es_uuid(cuerpo.run_id)) throw mala('Partida no válida.');
   let tamano = 0;
@@ -52,7 +52,9 @@ export function leer_cuerpo_fin(cuerpo: unknown): { run_id: string; disparos: En
   });
   const usos = usos_crudos.map((e) => {
     if (!es_objeto(e) || !Number.isFinite(e.t)) throw mala('Evento no válido.');
-    return { t: e.t as number };
+    if (e.item !== undefined && e.item !== 'radio' && e.item !== 'reparacion') throw mala('Evento no válido.');
+    // Sin `item` = Radio (clientes anteriores): el uso se conserva tal cual para que el motor reciba lo mismo que antes.
+    return e.item === undefined ? { t: e.t as number } : { t: e.t as number, item: e.item as 'radio' | 'reparacion' };
   });
   return { run_id: cuerpo.run_id, disparos, carriles, usos };
 }

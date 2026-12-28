@@ -14,11 +14,25 @@ test.describe('Portada: título, acceso online y video narrado', () => {
     await expect(page.getByTestId('home-start-online')).toHaveCount(0);
   });
 
-  test('con el modo online activo la portada ofrece «Jugar online» y abre el modo online', async ({ page }) => {
+  test('con el modo online activo y SIN sesión la portada pide «Iniciar sesión / Registrarte» y oculta los modos de juego', async ({ page }) => {
     await page.goto('/?test_mode=true&inicio=on&online=on');
+    await expect(page.getByTestId('home-login')).toBeVisible();
+    await expect(page.getByTestId('home-start-online')).toHaveCount(0);
+    await expect(page.getByTestId('home-start-cpu')).toHaveCount(0);
+    await expect(page.getByTestId('home-start-versus')).toHaveCount(0);
+    await expect(page.getByTestId('home-start-historia')).toBeVisible(); // la historia se puede probar sin cuenta
+    await page.getByTestId('home-login').click();
+    await expect(page.getByTestId('home-page')).toHaveCount(0);
+  });
+
+  test('con el modo online activo y CON sesión la portada ofrece «Jugar online» y abre el modo online', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('ba_online_session', JSON.stringify({ access_token: 'a', refresh_token: 'b', usuario: 'u' })));
+    await page.goto('/?test_mode=true&inicio=on&online=on');
+    await expect(page.getByTestId('home-login')).toHaveCount(0);
     const boton = page.getByTestId('home-start-online');
     await expect(boton).toBeVisible();
     await expect(boton).toContainText('Jugar online');
+    await expect(page.getByTestId('home-start-cpu')).toBeVisible();
     await boton.click();
     await expect(page.getByTestId('home-page')).toHaveCount(0);
     await expect(page.getByText('Modo online').first()).toBeVisible();

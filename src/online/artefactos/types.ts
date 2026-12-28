@@ -1,0 +1,135 @@
+/**
+ * Contrato del cliente con `/api/artefactos/*` (Fase 1). Documento: docs/artefactos/CONTRATO.md. ESTABLE: no cambiar sin avisar.
+ * Solo ids, categorías y cantidades: nombres, descripciones y la moneda («Anclas» ⚓) son claves de traducción del cliente
+ * (`artefactos.item.<id>.nombre`, `moneda.nombre`, `moneda.simbolo`).
+ */
+import type { kind_item, modo_item, ranura, rareza } from '../../engine/artefactos/catalogo';
+
+export type { kind_item, modo_item, ranura, rareza };
+
+export interface item_tienda {
+  id: string;
+  kind: kind_item;
+  rarity: rareza;
+  /** Precio unitario en Anclas. */
+  price: number;
+  modes: modo_item[];
+  permanent: boolean;
+  max_stock: number;
+  /** Ranuras que ocupa al equiparlo (solo cosméticos; vacío si no). */
+  slots: ranura[];
+  /** Unidades que posee el usuario. */
+  owned: number;
+  /** Equipado en alguna ranura (cosméticos). */
+  equipped: boolean;
+  /** Se puede comprar ahora (activo y sin superar `max_stock`/ya poseído si es permanente). No mira el saldo. */
+  available: boolean;
+}
+export interface catalogo_respuesta {
+  items: item_tienda[];
+}
+
+export type equipamiento = Record<ranura, string | null>;
+export interface inventario_respuesta {
+  items: { item_id: string; qty: number }[];
+  equipment: equipamiento;
+}
+
+export interface saldo_respuesta {
+  /** Anclas disponibles. */
+  balance: number;
+  /** Anclas ganadas hoy (día UTC) contra el tope; la bonificación no cuenta. */
+  earned_today: number;
+  daily_cap: number;
+  streak: number;
+  /** ¿Se puede reclamar hoy la bonificación diaria? */
+  can_claim: boolean;
+}
+
+export interface comprar_peticion {
+  item_id: string;
+  /** Entero 1..99 (los permanentes, 1). */
+  qty: number;
+  /** UUID generado por el cliente por intento de compra: reintentar con la misma clave no cobra dos veces. */
+  idem_key: string;
+}
+export interface comprar_respuesta {
+  ok: true;
+  item_id: string;
+  qty: number;
+  /** Total cobrado. */
+  total: number;
+  /** Saldo tras la compra. */
+  balance: number;
+  /** Unidades que posee ahora. */
+  owned: number;
+  /** `true` si la `idem_key` ya existía: no se cobró de nuevo. */
+  replay: boolean;
+}
+
+export interface equipar_peticion {
+  slot: ranura;
+  /** `null` desequipa. */
+  item_id: string | null;
+}
+export interface equipar_respuesta {
+  equipment: equipamiento;
+}
+
+export interface bonificacion_respuesta {
+  amount: number;
+  streak: number;
+  balance: number;
+}
+
+export type origen_movimiento = 'ganada' | 'compra' | 'regalo' | 'reembolso' | 'ajuste' | 'gasto';
+export interface movimiento {
+  /** Positivo = ingreso; negativo = gasto. */
+  delta: number;
+  origen: origen_movimiento;
+  /** Motivo (clave de traducción `artefactos.motivo.<reason>`): `historia_conquista`, `historia_estrella`, `historia_repeticion`, `bonificacion_diaria`, `gasto_articulo`. */
+  reason: string;
+  created_at: string;
+  balance_after: number;
+}
+export interface historial_respuesta {
+  movements: movimiento[];
+  /** Pasar en `?cursor=` para la página siguiente; `null` si no hay más. */
+  next_cursor: string | null;
+}
+
+/** Equipo de una ruta de historia (se declara en `POST /api/historia/inicio`, campo opcional `equipo`). */
+export interface linea_equipo_api {
+  item_id: 'reparacion' | 'radio';
+  /** 1..2; total ≤ 4 unidades. */
+  qty: number;
+}
+/** Uso de un consumible durante la ruta (`POST /api/historia/fin`, campo opcional `usos`; sin `item` = radio). */
+export interface uso_api {
+  t: number;
+  item?: 'radio' | 'reparacion';
+}
+/** Añadido a la respuesta de `POST /api/historia/fin` cuando hay sesión con monedero. */
+export interface anclas_fin {
+  /** Anclas acreditadas por esta partida. */
+  ganados: number;
+  /** `true` si el tope diario recortó el premio. */
+  tope_diario: boolean;
+  balance: number;
+  /** Unidades devueltas por no usarlas (id → cantidad). */
+  devueltos: Record<string, number>;
+}
+
+/** Códigos de error nuevos (formato `{ error: { code, message } }`) y su estado HTTP. */
+export const errores_artefactos = {
+  insufficient_funds: 402,
+  item_not_found: 404,
+  item_unavailable: 409,
+  max_stock_reached: 409,
+  already_owned: 409,
+  already_claimed: 409,
+  slot_mismatch: 400,
+  not_owned: 403,
+  loadout_invalid: 422,
+} as const;
+export type codigo_error_artefactos = keyof typeof errores_artefactos;

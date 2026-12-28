@@ -8,6 +8,8 @@ import {
   radio_dano,
   radio_enfriamiento_ms,
   radio_misiles,
+  reparacion_casco,
+  reparacion_enfriamiento_ms,
   type caja_ruta,
   type tipo_caja,
   dt_s,
@@ -18,6 +20,7 @@ import {
   vida_para,
   type aparicion,
   type carril,
+  type equipo_ruta,
   type nivel_ruta,
   type ResultadoRuta,
   type ruta,
@@ -120,6 +123,9 @@ export class Simulacion {
   bodega = 0;
   recogidos = { reparacion: 0, radio: 0 };
   radios_usados = 0;
+  /** Reparaciones equipadas aún sin usar y usadas. */
+  reparaciones = 0;
+  reparaciones_usadas = 0;
   completada = false;
   derrota = false;
   duracion_ms = 0;
@@ -128,7 +134,8 @@ export class Simulacion {
   /** Eventos aceptados (lo que se envía al servidor). */
   registro_disparos: { t: number; x: number; y: number }[] = [];
   registro_carriles: { t: number; c: carril }[] = [];
-  registro_usos: { t: number }[] = [];
+  registro_usos: { t: number; item?: 'reparacion' }[] = [];
+  private ultimo_rep_ms = -Infinity;
   private ultimo_uso_ms = -Infinity;
   private siguiente_caja = 0;
   private ultimo_disparo_ms = -Infinity;
@@ -136,8 +143,13 @@ export class Simulacion {
   private jefe_creado = false;
   private id_extra: number;
 
-  constructor(semilla: number, nivel: nivel_ruta) {
+  constructor(semilla: number, nivel: nivel_ruta, equipo?: equipo_ruta) {
     this.nivel = nivel;
+    // Equipo comprado: el Radio entra en la bodega al inicio (tope 2 junto a los recogibles); la Reparación queda en reserva.
+    if (equipo) {
+      this.bodega = Math.min(bodega_max, Math.max(0, Math.floor(equipo.radio ?? 0)));
+      this.reparaciones = Math.max(0, Math.floor(equipo.reparacion ?? 0));
+    }
     this.ruta = generar_ruta(semilla, nivel);
     this.id_extra = this.ruta.apariciones.length + 2;
   }
@@ -162,6 +174,21 @@ export class Simulacion {
   /** ¿Se puede usar el Radio ahora? (hay uno en la bodega, enfriamiento cumplido y la ruta sigue). */
   get puede_radio(): boolean {
     return !this.terminada && this.bodega > 0 && this.t_ms - this.ultimo_uso_ms >= radio_enfriamiento_ms;
+  }
+
+  get puede_reparar(): boolean {
+    return !this.terminada && this.reparaciones > 0 && this.t_ms - this.ultimo_rep_ms >= reparacion_enfriamiento_ms;
+  }
+
+  /** Usa una Reparación equipada: +2 de casco con tope 5. Sin existencias o en enfriamiento no hace nada (devuelve false). */
+  usar_reparacion(): boolean {
+    if (!this.puede_reparar) return false;
+    this.reparaciones--;
+    this.reparaciones_usadas++;
+    this.ultimo_rep_ms = this.t_ms;
+    this.registro_usos.push({ t: this.t_ms, item: 'reparacion' });
+    this.casco = Math.min(casco_max, this.casco + reparacion_casco);
+    return true;
   }
 
   /**
@@ -348,6 +375,7 @@ export class Simulacion {
       estrellas: calcular_estrellas(completada, this.casco, this.disparos, this.aciertos),
       recogidos: { ...this.recogidos },
       radios_usados: this.radios_usados,
+      reparaciones_usadas: this.reparaciones_usadas,
     };
   }
 }

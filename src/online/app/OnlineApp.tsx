@@ -8,13 +8,14 @@ import { get_access_token } from '../http';
 import { create_chat_client } from '../chat';
 import { FriendsPage, InvitePage, create_presence_tracker, friend_error_message, get_friends, pending_invite } from '../friends';
 import type { presence_source } from '../friends';
+import { ArtefactosPage, get_saldo, moneda, textos_artefactos } from '../artefactos';
 import { MatchHistoryPage, MyRecord, RankingPage, type ranking_tab } from '../ranking';
 import { RoomsScreen, create_room_client, error_message as room_error_message } from '../rooms';
 import { jwt_subject, get_online_runtime } from './runtime';
 import { push_route, type online_route } from './online_routes';
 import type { sim_challenge } from './sim_backend';
 
-type view = { name: 'menu' } | { name: 'friends' } | { name: 'rooms'; code: string | null; nonce: number } | { name: 'ranking'; tab?: ranking_tab } | { name: 'history' } | { name: 'record' } | { name: 'profile' } | { name: 'invite'; code: string };
+type view = { name: 'menu' } | { name: 'friends' } | { name: 'rooms'; code: string | null; nonce: number } | { name: 'ranking'; tab?: ranking_tab } | { name: 'history' } | { name: 'record' } | { name: 'profile' } | { name: 'artifacts' } | { name: 'invite'; code: string };
 
 export interface online_app_props {
   /** Sale del modo online (vuelve al juego local). */
@@ -108,6 +109,7 @@ function Signed({ view, set_view, leave }: { view: view; set_view: (v: view) => 
   const [notice, set_notice] = useState<string | null>(null);
   const [challenging, set_challenging] = useState(false);
   const [in_room, set_in_room] = useState(false);
+  const [balance, set_balance] = useState<number | null>(null);
   const me = session.usuario ?? 'usted';
 
   const client = useMemo(
@@ -148,6 +150,16 @@ function Signed({ view, set_view, leave }: { view: view; set_view: (v: view) => 
     };
   }, [tracker]);
   useEffect(() => tracker.set_in_game(view.name === 'rooms' && in_room), [tracker, view.name, in_room]);
+
+  // Saldo de Anclas en el menú (solo del propio usuario); si la tienda no está disponible, el botón sigue sin saldo.
+  useEffect(() => {
+    if (view.name !== 'menu') return;
+    let vivo = true;
+    get_saldo().then((s) => vivo && set_balance(s.balance)).catch(() => undefined);
+    return () => {
+      vivo = false;
+    };
+  }, [view.name]);
 
   useEffect(() => {
     void load_directory();
@@ -260,6 +272,9 @@ function Signed({ view, set_view, leave }: { view: view; set_view: (v: view) => 
     case 'history':
       body = <MatchHistoryPage on_back={back} />;
       break;
+    case 'artifacts':
+      body = <ArtefactosPage on_back={back} on_balance={set_balance} />;
+      break;
     case 'profile':
       body = <ProfilePage on_close={back} />;
       break;
@@ -287,6 +302,15 @@ function Signed({ view, set_view, leave }: { view: view; set_view: (v: view) => 
             </button>
             <button type="button" data-testid="online-menu-history" className="btn py-3" onClick={() => set_view({ name: 'history' })}>
               📜 Historial
+            </button>
+            <button type="button" data-testid="online-menu-artifacts" className="btn py-3 sm:col-span-2" onClick={() => set_view({ name: 'artifacts' })}>
+              {moneda.simbolo} {textos_artefactos.menu.boton}
+              {balance !== null && (
+                <span data-testid="online-menu-balance" className="ml-2 rounded border border-amber-400 px-1.5 text-xs text-amber-400">
+                  {balance} {moneda.simbolo}
+                  <span className="sr-only"> {balance === 1 ? moneda.uno : moneda.otros}</span>
+                </span>
+              )}
             </button>
             <button type="button" data-testid="online-menu-profile" className="btn py-3 sm:col-span-2" onClick={() => set_view({ name: 'profile' })}>
               🎖 Mi perfil

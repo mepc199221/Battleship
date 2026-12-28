@@ -2,9 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import WorldMap from '../WorldMap';
 import { attackable_countries, find_country_by_name_en, level_labels, type country_info } from '../../services/countries';
 import { random_seed } from '../../engine/rng';
+import type { equipo_ruta } from '../../engine/historia';
 import { estrellas_totales, orden_campana, paises_desbloqueados, puntos_totales, siguiente_a_desbloquear } from '../../engine/historia/campana';
 import { api_error } from '../../online/http';
 import { finalizar, hay_sesion, iniciar, progreso, type pais_progreso } from '../../online/historia/api';
+import EquipoSelector from '../../online/artefactos/EquipoSelector';
+import { t as textos_art, moneda, items as items_art } from '../../online/artefactos/textos';
+import type { anclas_fin, linea_equipo_api } from '../../online/artefactos/types';
 import HistoriaJuego, { type fin_ruta } from './HistoriaJuego';
 import BotonPantallaCompleta from './BotonPantallaCompleta';
 import { use_pantalla_completa, type pantalla_completa } from './pantalla_completa';
@@ -19,6 +23,8 @@ interface partida {
   semilla: number;
   nivel: 1 | 2 | 3;
   clave: number;
+  /** Consumibles llevados (solo si el servidor aceptó el equipo al iniciar). */
+  equipo?: equipo_ruta;
 }
 
 /** Por qué no se guardó una ruta y si tiene sentido reintentar el guardado (422 y 409: no). */
@@ -49,6 +55,8 @@ interface cierre {
   /** Países que esta conquista acaba de abrir (campaña). */
   nuevos?: string[];
   puntos_totales?: number;
+  /** Premio en Anclas de esta ruta (si el servidor lo informó). */
+  anclas?: anclas_fin;
 }
 
 /** Datos de campaña que manda el servidor (si no los manda, se calculan aquí con campana.ts). */
@@ -119,6 +127,7 @@ function HistoriaFlujo({ on_exit, on_login, on_ver_ranking, restaurada = null, o
   const [avance, set_avance] = useState<Record<string, pais_progreso>>(() => (hay_sesion() ? {} : progreso_local));
   const [servidor, set_servidor] = useState<campana_servidor>({});
   const [aviso_mapa, set_aviso_mapa] = useState(restaurada?.ruta_en_curso ? 'La ruta se reinició al recargar.' : '');
+  const [equipo, set_equipo] = useState<linea_equipo_api[]>([]);
   const abrir_todo = useMemo(desbloqueo_forzado, []);
   const [aviso, set_aviso] = useState('');
   const titulo = useRef<HTMLHeadingElement>(null);
@@ -187,15 +196,26 @@ function HistoriaFlujo({ on_exit, on_login, on_ver_ranking, restaurada = null, o
     set_fase('cargando');
     set_aviso('');
     set_aviso_mapa('');
-    let datos: Pick<partida, 'run_id' | 'semilla' | 'nivel'> = { run_id: null, semilla: random_seed(), nivel: pais.level };
+    let datos: Pick<partida, 'run_id' | 'semilla' | 'nivel' | 'equipo'> = { run_id: null, semilla: random_seed(), nivel: pais.level };
     if (hay_sesion()) {
       try {
-        const r = await iniciar(pais.name_en);
-        datos = { run_id: r.run_id, semilla: r.seed, nivel: r.level };
+        const r = await iniciar(pais.name_en, equipo);
+        datos = {
+          run_id: r.run_id,
+          semilla: r.seed,
+          nivel: r.level,
+          ...(equipo.length > 0 ? { equipo: Object.fromEntries(equipo.map((l) => [l.item_id, l.qty])) as equipo_ruta } : {}),
+        };
       } catch (e) {
         if (e instanceof api_error && e.status === 403 && e.code === 'country_locked') {
           // El servidor manda: ese país sigue cerrado (el cliente iba desfasado). Se vuelve al mapa sin jugar.
           set_aviso_mapa('Ese país aún está bloqueado: conquiste otros países para abrirlo.');
+          set_fase('paises');
+          return;
+        }
+        if (e instanceof api_error && (e.code === 'not_owned' || e.code === 'loadout_invalid')) {
+          // El equipo declarado ya no es válido (existencias distintas): se vuelve al mapa para elegirlo de nuevo.
+          set_aviso_mapa(e.code === 'not_owned' ? textos_art.equipo.sin_stock : textos_art.equipo.invalido);
           set_fase('paises');
           return;
         }
@@ -208,14 +228,14 @@ function HistoriaFlujo({ on_exit, on_login, on_ver_ranking, restaurada = null, o
     } else set_aviso('Sin sesión online: puede jugar, pero el progreso no se guarda.');
     set_partida({ pais, ...datos, clave: Date.now() });
     set_fase('jugando');
-  }, []);
+  }, [equipo]);
 
   /** Envía la ruta al servidor; actualiza la pantalla final con el resultado o con el motivo del fallo. */
   const guardar = useCallback(async (run_id: string, base: Omit<cierre, 'guardado' | 'fallo'>) => {
     set_cierre({ ...base, guardado: 'guardando' });
     try {
       const r = await finalizar(run_id, base.fin.disparos, base.fin.carriles, base.fin.usos);
-      set_cierre({ ...base, guardado: 'si', puntos: r.score, estrellas: r.stars, conquistado: r.conquistado, nuevos: r.desbloqueados_nuevos ?? [], puntos_totales: r.puntos_totales });
+      set_cierre({ ...base, guardado: 'si', puntos: r.score, estrellas: r.stars, conquistado: r.conquistado, nuevos: r.desbloqueados_nuevos ?? [], puntos_totales: r.puntos_totales, anclas: r.anclas });
       if (r.progreso) set_avance((a) => ({ ...a, [r.progreso!.country]: r.progreso! }));
       set_servidor((v) => ({
         ...v,
@@ -296,7 +316,7 @@ function HistoriaFlujo({ on_exit, on_login, on_ver_ranking, restaurada = null, o
             {aviso}
           </p>
         )}
-        <HistoriaJuego key={partida.clave} pais={partida.pais.name_es} semilla={partida.semilla} nivel={partida.nivel} velocidad={velocidad} on_fin={al_terminar} pc={pc} />
+        <HistoriaJuego key={partida.clave} pais={partida.pais.name_es} equipo={partida.equipo} semilla={partida.semilla} nivel={partida.nivel} velocidad={velocidad} on_fin={al_terminar} pc={pc} />
         {fase === 'fin' && cierre && (
           <div
             ref={dialogo}
@@ -354,6 +374,24 @@ function HistoriaFlujo({ on_exit, on_login, on_ver_ranking, restaurada = null, o
                     <p data-testid="historia-fin-total" className="mt-1 text-xs text-radar-300">
                       Puntos de historia: <b className="tabular-nums text-amber-400">{cierre.puntos_totales}</b>
                     </p>
+                  )}
+                  {cierre.anclas && (
+                    <div data-testid="historia-fin-anclas" role="status" data-ganados={cierre.anclas.ganados} className="mt-2 rounded border border-amber-400/60 p-2 text-sm text-amber-300">
+                      <p className="font-bold">
+                        <span aria-hidden>{moneda.simbolo} </span>
+                        {cierre.anclas.ganados > 0 ? textos_art.historia.ganadas(cierre.anclas.ganados) : textos_art.historia.ninguna}
+                      </p>
+                      {cierre.anclas.tope_diario && <p data-testid="historia-fin-anclas-tope" className="text-xs">{textos_art.historia.tope}</p>}
+                      <p className="text-xs">{textos_art.historia.balance(cierre.anclas.balance)}</p>
+                      {Object.keys(cierre.anclas.devueltos ?? {}).length > 0 && (
+                        <p data-testid="historia-fin-devueltos" className="text-xs">
+                          {textos_art.historia.devueltos}:{' '}
+                          {Object.entries(cierre.anclas.devueltos)
+                            .map(([id, n]) => `${items_art[id]?.nombre ?? id} ×${n}`)
+                            .join(', ')}
+                        </p>
+                      )}
+                    </div>
                   )}
                   <p
                     data-testid="historia-fin-guardado"
@@ -482,6 +520,7 @@ function HistoriaFlujo({ on_exit, on_login, on_ver_ranking, restaurada = null, o
             Al conquistar un país se abren: {siguientes.map((n) => find_country_by_name_en(n)?.name_es ?? n).join(', ')}.
           </p>
         )}
+        {hay_sesion() && <EquipoSelector value={equipo} on_change={set_equipo} />}
         {!hay_sesion() && (
           <div data-testid="historia-aviso-registro" role="note" className="rounded border-2 border-amber-400 bg-amber-400/10 p-2 text-xs text-amber-300">
             <p className="font-bold">Para guardar tu avance y tu progreso debes registrarte o iniciar sesión.</p>

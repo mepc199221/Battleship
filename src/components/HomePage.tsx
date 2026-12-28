@@ -98,7 +98,7 @@ export default function HomePage({ on_start_cpu, on_start_versus, on_start_onlin
             )}
             {pedir_login ? (
               <button type="button" data-testid="home-login" className="btn btn-primary px-6 py-3" onClick={on_login}>
-                🔑 Iniciar sesión / Registrarte
+                {t('home.login')}
               </button>
             ) : (
               <>

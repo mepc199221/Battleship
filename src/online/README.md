@@ -20,3 +20,12 @@ El contrato solo define las RPC; el cliente usa: `GET /api/friends`, `POST /api/
 
 ## Banco de pruebas
 `/src/online/friends/harness.html?view=friends|ranking|history|invite` (solo desarrollo; no entra en el build). Lo usan las E2E de `tests/e2e/online_amigos.spec.ts`.
+
+## Artefactos (pestaña «Artefactos», Fase 1)
+Código en `src/online/artefactos/`; contrato en `docs/artefactos/CONTRATO.md`. Visible solo con sesión (`online-menu-artifacts`, con el saldo); sin cuenta no se monta y el juego local no cambia. No requiere Supabase.
+- `ArtefactosPage` (`on_back`, `on_balance?`): saldo en Anclas, bonificación diaria, pestañas Tienda / Inventario / Movimientos (`role="tablist"`, flechas, Inicio y Fin), filtros (categoría, modo, rareza, «los que puedo pagar»), confirmación de compra (`CompraDialog`: una `idem_key` por intento, reutilizada si falla la red) y equipar/desequipar cosméticos. Región `aria-live` (`artefactos-anuncio`) para los resultados.
+- `EquipoSelector` («Mi equipo»): lo usa `HistoriaApp` antes de zarpar con sesión; Reparación y Radio, máx. 2 por artículo, siempre «Sin artículos». `HistoriaJuego` recibe `equipo`, muestra el botón Reparación (tecla E) y el Radio con las unidades llevadas; el diálogo final muestra las Anclas ganadas, el aviso de tope diario y lo devuelto.
+- `textos.ts`: TODOS los textos (nombres, descripciones, motivos, errores por código) en un solo objeto, y la moneda como constante única (`moneda.simbolo`/`uno`/`otros`: «⚓», «Ancla/Anclas»; inglés previsto «Anchor/Anchors»).
+- `artefactos_api.ts`: cliente de `/api/artefactos/<acción>` sobre `http.ts`; `mock_artefactos_api.ts` es el simulado (también dentro de `create_sim_backend`, con 300 Anclas de arranque solo en desarrollo).
+- Banco de pruebas: `/src/online/artefactos/harness.html?saldo=500&view=page|equipo&inv=radio:2&falla=500|401&latencia=300` (solo desarrollo). E2E: `tests/e2e/artefactos.spec.ts` y `tests/e2e/artefactos_online.spec.ts`; unitarias: `tests/unit/artefactos_cliente.spec.ts`.
+- Pendiente: vista previa 3D con `Fleet3D` (hoy icono 2D), aplicar cosméticos equipados a la flota y a la escena de historia, atajos 1/2/3, «Mi equipo» en salas `artefactos` (Fase 3).

@@ -14,11 +14,11 @@ export * from './tipos.js';
  */
 export function simular_ruta(e: EntradaRuta): ResultadoRuta {
   const nivel = e.nivel === 2 || e.nivel === 3 ? e.nivel : 1;
-  const sim = new Simulacion(e.semilla >>> 0, nivel);
-  type ev = { t: number; orden: number; uso?: boolean; carril?: number; x?: number; y?: number };
+  const sim = new Simulacion(e.semilla >>> 0, nivel, e.equipo);
+  type ev = { t: number; orden: number; uso?: boolean; item?: 'radio' | 'reparacion'; carril?: number; x?: number; y?: number };
   const eventos: ev[] = [
     ...e.carriles.map((c) => ({ t: c.t, orden: 0, carril: c.c })),
-    ...(e.usos ?? []).map((u) => ({ t: u.t, orden: 1, uso: true })),
+    ...(e.usos ?? []).map((u) => ({ t: u.t, orden: 1, uso: true, item: u.item })),
     ...e.disparos.map((d) => ({ t: d.t, orden: 2, x: d.x, y: d.y })),
   ]
     .filter((v) => Number.isFinite(v.t) && v.t >= 0)
@@ -30,7 +30,7 @@ export function simular_ruta(e: EntradaRuta): ResultadoRuta {
     while (i < eventos.length && eventos[i].t <= t) {
       const v = eventos[i++];
       if (v.carril !== undefined) sim.cambiar_carril(v.carril);
-      else if (v.uso) sim.usar_radio();
+      else if (v.uso) (v.item === 'reparacion' ? sim.usar_reparacion() : sim.usar_radio());
       else sim.disparar(v.x as number, v.y as number);
     }
     sim.paso();

@@ -10,6 +10,9 @@ export interface instantanea_hud {
   /** Radios guardados (0..2) y milisegundos de enfriamiento que faltan para poder usar otro. */
   bodega: number;
   enfria_ms: number;
+  /** Reparaciones equipadas que quedan y milisegundos de enfriamiento. */
+  reparaciones: number;
+  enfria_rep_ms: number;
   /** Último aviso de la ruta (caja recogida o perdida, ráfaga); `null` si ya pasó. */
   mensaje: string | null;
 }
@@ -17,9 +20,9 @@ export interface instantanea_hud {
 const estrellas_txt = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n);
 
 /** Timeline de la ruta (con marcas de oleadas y jefe), casco, puntos, precisión y estrellas esperadas. */
-export default function HudHistoria({ datos, ruta, pais, compacto = false }: { datos: instantanea_hud; ruta: ruta; pais: string; compacto?: boolean }) {
+export default function HudHistoria({ datos, ruta, pais, compacto = false, mostrar_bodega = false }: { datos: instantanea_hud; ruta: ruta; pais: string; compacto?: boolean; mostrar_bodega?: boolean }) {
   const progreso = Math.min(1, datos.t_ms / ruta.duracion_ms);
-  const hay_cajas = ruta.cajas.length > 0;
+  const hay_cajas = ruta.cajas.length > 0 || mostrar_bodega;
   const tiempo = (
     <span data-testid="historia-tiempo" className="tabular-nums">
       {Math.floor(datos.t_ms / 1000)} / {ruta.duracion_ms / 1000} s

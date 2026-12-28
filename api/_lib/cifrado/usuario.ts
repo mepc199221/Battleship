@@ -110,3 +110,15 @@ export function seudonimo_usuario(user_id: string, proposito: string, opciones?:
   const clave = derivar(maestra, version, `seudonimo:${proposito}`, user_id);
   return createHmac('sha256', clave).update(`${version}|${proposito}|${user_id}`).digest().subarray(0, 16).toString('base64url');
 }
+
+/**
+ * Índice ciego determinista (43 caracteres) para buscar/deduplicar sin guardar el valor en claro: HMAC-SHA-256 con una clave derivada
+ * por usuario y propósito. Siempre usa la versión MÁS BAJA de clave disponible para que no cambie al rotar (no retirar esa clave).
+ */
+export function indice_ciego_usuario(user_id: string, proposito: string, valor: string, opciones?: opciones_cifrado): string {
+  if (!entradas_validas(user_id, proposito) || typeof valor !== 'string' || valor.length === 0 || valor.length > 256) throw new cifrado_error('cifrado_invalido');
+  const { claves } = resolver(opciones);
+  const version = Math.min(...Object.keys(claves).map(Number));
+  const clave = derivar(claves[version], version, `indice:${proposito}`, user_id);
+  return createHmac('sha256', clave).update(valor).digest().toString('base64url');
+}

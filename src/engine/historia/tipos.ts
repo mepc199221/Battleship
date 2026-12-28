@@ -9,8 +9,16 @@ export interface EntradaRuta {
   nivel: 1 | 2 | 3;
   disparos: { t: number; x: number; y: number }[];
   carriles: { t: number; c: -1 | 0 | 1 }[];
-  /** Usos del Radio (opcional; por defecto ninguno). Un uso imposible (sin bodega o en enfriamiento) no hace nada. */
-  usos?: { t: number }[];
+  /** Usos de consumibles (opcional; por defecto ninguno). Sin `item` = Radio. Un uso imposible (sin existencias o en enfriamiento) no hace nada. */
+  usos?: { t: number; item?: tipo_consumible }[];
+  /** Consumibles COMPRADOS y llevados a la ruta (los declara el servidor desde la base, nunca el cliente). */
+  equipo?: equipo_ruta;
+}
+
+export type tipo_consumible = 'radio' | 'reparacion';
+export interface equipo_ruta {
+  radio?: number;
+  reparacion?: number;
 }
 
 export interface ResultadoRuta {
@@ -26,6 +34,8 @@ export interface ResultadoRuta {
   recogidos: { reparacion: number; radio: number };
   /** Usos del Radio que la simulación aceptó. */
   radios_usados: number;
+  /** Usos de Reparación (equipada) que la simulación aceptó. */
+  reparaciones_usadas: number;
 }
 
 /** Paso fijo de simulación. */
@@ -101,6 +111,9 @@ export const bodega_max = 2;
 export const radio_misiles = 4;
 export const radio_dano = 2;
 export const radio_enfriamiento_ms = 1500;
+/** Reparación (botiquín) comprada y equipada: +2 de casco (tope `casco_max`), enfriamiento propio. */
+export const reparacion_casco = 2;
+export const reparacion_enfriamiento_ms = 3000;
 
 export interface caja_ruta {
   id: number;

@@ -1,7 +1,7 @@
 // Fase del modo historia contra el entorno QA (QA_BASE_URL + bypass de Vercel + Supabase QA). NO ejecutar contra producción.
 // Requiere la migración 0010 aplicada y el motor desplegado. Usuarios desechables `qa_hist_*`, borrados al final.
 // Nota: la prueba feliz espera ~50 s reales (la ruta del nivel 1 dura 60 s y se exige el 80 %).
-import { ANON, SERVICE, SUPABASE_URL, BASE, api, borrar_usuario, check, clave_aleatoria, crear_usuario, dormir, resumen } from './lib.mjs';
+import { ANON, SERVICE, SUPABASE_URL, BASE, api, borrar_usuario, check, clave_aleatoria, crear_usuario, dormir, resumen, sql } from './lib.mjs';
 
 if (/battleship-online\.vercel\.app|mepc/i.test(BASE) && !process.env.QA_PERMITIR_PROD) {
   console.error('Rechazado: QA_BASE_URL parece producción.');
@@ -112,6 +112,32 @@ try {
   let ultimo = 0;
   for (let i = 0; i < 40 && ultimo !== 429; i++) ultimo = (await ini(beto)).status;
   check('el 429 llega antes de 40 inicios (límite 30/h)', ultimo === 429, `${ultimo}`);
+
+  console.log('\n### Ranking global (GET /api/historia/ranking, requiere la migración 0011)');
+  check('sin token: ranking 401', (await api('GET', '/api/historia/ranking')).status === 401);
+  const ra = await usuario('rka');
+  const rb = await usuario('rkb');
+  const rc = await usuario('rkc'); // sin conquistas
+  const r0 = await api('GET', '/api/historia/ranking', { token: rc.token });
+  check('ranking 200 con forma { entries, me, total_jugadores }', r0.status === 200 && Array.isArray(r0.datos?.entries) && Number.isInteger(r0.datos?.total_jugadores), JSON.stringify(r0.datos).slice(0, 160));
+  check('sin conquistas: me es null y no aparece en la lista', r0.datos?.me === null && !r0.datos.entries.some((e) => e.is_me), JSON.stringify(r0.datos?.me));
+  check('el top no pasa de 20', r0.datos?.entries.length <= 20);
+  // Siembra directa por SQL (la service role es la única que escribe): A suma 2 países (1.9e9), B uno (1.5e9).
+  await sql(`insert into public.story_progress (user_id, country, best_score, best_time_ms, stars) values
+    ('${ra.id}', 'Afghanistan', 1000000000, 1000, 3), ('${ra.id}', 'Albania', 900000000, 1000, 2), ('${rb.id}', 'Afghanistan', 1500000000, 1000, 1)`);
+  const rka = await api('GET', '/api/historia/ranking', { token: ra.token });
+  const rkb = await api('GET', '/api/historia/ranking', { token: rb.token });
+  const ea = rka.datos?.entries?.find((e) => e.is_me);
+  const eb = rkb.datos?.entries?.find((e) => e.is_me);
+  check('A aparece con 1.9e9 puntos, 5 estrellas y 2 conquistados, is_me', ea && ea.puntos_totales === 1900000000 && ea.estrellas_totales === 5 && ea.conquistados === 2, JSON.stringify(ea));
+  check('B aparece con 1.5e9 puntos y 1 conquistado', eb && eb.puntos_totales === 1500000000 && eb.conquistados === 1, JSON.stringify(eb));
+  check('A va por delante de B y `me` coincide con su fila', ea && eb && ea.rank < eb.rank && rka.datos.me?.rank === ea.rank && rkb.datos.me?.rank === eb.rank && rka.datos.me.puntos_totales === ea.puntos_totales, JSON.stringify([rka.datos?.me, rkb.datos?.me]));
+  check('los nicknames se muestran y el orden de la lista es por rank', ea?.nickname?.startsWith('qh_rka_') && rka.datos.entries.every((e, i, l) => i === 0 || l[i - 1].rank < e.rank));
+  const crudo = JSON.stringify(rka.datos);
+  check('la respuesta no contiene user_id ni ids de usuario ni correos', !/user_id|@jugadores|"id"/.test(crudo) && ![ra.id, rb.id, rc.id].some((id) => crudo.includes(id)));
+  check('solo los campos públicos por entrada', rka.datos.entries.every((e) => Object.keys(e).sort().join() === 'conquistados,estrellas_totales,is_me,nickname,puntos_totales,rank'));
+  const rpc_rk = await fetch(`${SUPABASE_URL}/rest/v1/rpc/historia_ranking`, { method: 'POST', headers: { apikey: ANON, authorization: `Bearer ${ra.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ p_user: ra.id, p_limit: 20 }) });
+  check('el cliente NO puede llamar a historia_ranking', [401, 403, 404].includes(rpc_rk.status), `${rpc_rk.status}`);
 
   console.log('\n### Borrado de cuenta');
   const antes = await servicio(`story_runs?user_id=eq.${ana.id}&select=id`);

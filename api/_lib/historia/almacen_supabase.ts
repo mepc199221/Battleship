@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { almacen_historia, fila_progreso } from './servicio.js';
+import type { almacen_historia, fila_progreso, ranking_crudo } from './servicio.js';
 import { ConflictoRunEnCurso, UsuarioInexistente } from './tipos.js';
 
 /** Almacén real: Supabase con la service role (única que puede escribir; las tablas tienen RLS de solo lectura). */
@@ -71,6 +71,11 @@ export function crear_almacen_historia(admin: () => SupabaseClient): almacen_his
         .order('country', { ascending: true });
       if (error) fallo('progreso');
       return (data ?? []) as fila_progreso[];
+    },
+    async ranking(user_id, limite) {
+      const { data, error } = await admin().rpc('historia_ranking', { p_user: user_id, p_limit: limite });
+      if (error || !data) fallo('ranking');
+      return data as ranking_crudo;
     },
   };
 }

@@ -101,6 +101,7 @@ try {
     let llego = null;
     for (let i = 0; i < 80 && llego === null; i++) { const c = (await leer(R)).chat; if (c.length > antes) llego = c[antes].t - t0; else await dormir(100); }
     chat_lat.push(llego);
+    (salida.chat_abs ??= []).push({ de, t0, llego_abs: llego === null ? null : t0 + llego });
     await dormir(400);
   }
   salida.chat_entrega_ms = chat_lat; salida.chat_entrega_resumen = resumen_lat(chat_lat.filter((x) => x !== null));
@@ -180,7 +181,7 @@ try {
   const por_ruta = {};
   for (const r of red) (por_ruta[`${r.metodo} ${r.ruta}`] ??= []).push(r.ms);
   salida.api_por_ruta = Object.fromEntries(Object.entries(por_ruta).map(([k, v]) => [k, { ...resumen_lat(v), errores: red.filter((r) => `${r.metodo} ${r.ruta}` === k && r.status >= 400).length }]));
-  salida.ws_traza = ws_traza.filter((x) => x.tema.startsWith('realtime:room')).slice(0, 400).map((x) => ({ ...x, t: x.t - t0 }));
+  salida.ws_traza = ws_traza.filter((x) => x.tema.startsWith("realtime:room")).slice(0, 400).map((x) => ({ ...x, t: x.t - t0 })); salida.t0_juego = t0; salida.red_chat = red.filter((x) => x.ruta.includes("/chat")).map((x) => ({ j: x.jugador, m: x.metodo, t: x.t - t0, ms: x.ms, st: x.status }));
   salida.red_estado = red.filter((x) => x.ruta.endsWith('/state')).map((x) => ({ j: x.jugador, t: x.t - t0, ms: x.ms })).filter((x) => x.t > -1000);
   salida.turnos_dom = { ana: A.turnos.map((x) => ({ t: Math.round(x.t - t0), v: x.v })), beto: B.turnos.map((x) => ({ t: Math.round(x.t - t0), v: x.v })) };
   salida.websockets = ws_info.length; salida.websocket_tramas_recibidas = ws_frames;

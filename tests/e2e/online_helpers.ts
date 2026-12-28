@@ -49,12 +49,12 @@ async function attach_backend(context: BrowserContext, server: mock_rooms_server
   }
 }
 
-export async function open_player(browser: Browser, server: mock_rooms_server, name: string, options: { sala?: string; viewport?: { width: number; height: number }; latency_ms?: number; poll?: number; init_script?: string } = {}): Promise<player> {
+export async function open_player(browser: Browser, server: mock_rooms_server, name: string, options: { sala?: string; viewport?: { width: number; height: number }; latency_ms?: number; poll?: number; init_script?: string; query?: string } = {}): Promise<player> {
   const context = await browser.newContext({ locale: 'es-ES', reducedMotion: 'reduce', permissions: ['clipboard-read', 'clipboard-write'], viewport: options.viewport ?? { width: 1280, height: 900 } });
   await attach_backend(context, server, options.latency_ms);
   if (options.init_script) await context.addInitScript(options.init_script);
   const page = await context.newPage();
-  await page.goto(`/online-dev.html?mode=http&user=${name}&poll=${options.poll ?? 300}&test_mode=true${options.sala ? `&sala=${options.sala}` : ''}`);
+  await page.goto(`/online-dev.html?mode=http&user=${name}&poll=${options.poll ?? 300}&test_mode=true${options.sala ? `&sala=${options.sala}` : ''}${options.query ? `&${options.query}` : ''}`);
   return { context, page, name };
 }
 

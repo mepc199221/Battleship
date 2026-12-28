@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { crear_cripto } from '../../api/_lib/artefactos/cripto';
-import { catalogo_fase1 } from '../../src/engine/artefactos/catalogo';
+import { catalogo } from '../../src/engine/artefactos/catalogo';
 import { paises_desbloqueados } from '../../src/engine/historia/campana';
 import { country_catalog } from '../../src/data/country_catalog';
 import { aplicar_migraciones, comprobar_rls_activo, como, error_de } from './harness';
@@ -28,7 +28,7 @@ test.describe('migración 0012: esquema, RLS y permisos', () => {
     expect(await comprobar_rls_activo(e.db)).toBeNull();
     const filas = (await e.db.query<{ id: string; price: number; rarity: string; kind: string; permanent: boolean; max_stock: number; modes: string[]; slots: string[] }>('select * from public.item_catalog order by sort')).rows;
     expect(filas.map((f) => ({ id: f.id, price: f.price, rarity: f.rarity, kind: f.kind, permanent: f.permanent, max_stock: f.max_stock, modes: f.modes, slots: f.slots }))).toEqual(
-      catalogo_fase1.map((i) => ({ id: i.id, price: i.price, rarity: i.rarity, kind: i.kind, permanent: i.permanent, max_stock: i.max_stock, modes: i.modes, slots: i.slots })),
+      catalogo.map((i) => ({ id: i.id, price: i.price, rarity: i.rarity, kind: i.kind, permanent: i.permanent, max_stock: i.max_stock, modes: i.modes, slots: i.slots })),
     );
   });
 
@@ -140,11 +140,11 @@ test.describe('API de artefactos', () => {
     expect(hist.movements.map((m: any) => [m.delta, m.origen, m.reason, m.balance_after])).toEqual([[-400, 'gasto', 'gasto_articulo', 600], [1000, 'regalo', 'ajuste_admin', 1000]]);
     expect(hist.next_cursor).toBeNull();
     const cat = (await e.http(e.h.catalogo, 'GET', u)).cuerpo.items;
-    expect(cat).toHaveLength(11);
+    expect(cat).toHaveLength(16); // Fase 1 (11) + Fase 2 (5)
     expect(cat.find((i: any) => i.id === 'radio')).toMatchObject({ owned: 2, available: true, price: 200 });
     expect(JSON.stringify(cat)).not.toMatch(/name|nombre|desc/i);
     const solo = (await e.http(e.h.catalogo, 'GET', u, undefined, { kind: 'consumible' })).cuerpo.items;
-    expect(solo.map((i: any) => i.id).sort()).toEqual(['radio', 'reparacion']);
+    expect(solo.map((i: any) => i.id).sort()).toEqual(['escudo', 'radio', 'reparacion']);
   });
 
   test('importes y cantidades hostiles: negativos, cero, decimales, enormes, ids inventados', async () => {
@@ -361,7 +361,7 @@ test.describe('historia con equipo, premio y devolución', () => {
     const u = await e.crear_usuario();
     expect((await inicio(u, [{ item_id: 'radio', qty: 1 }])).cuerpo.error.code).toBe('not_owned');
     expect((await e.db.query<{ n: number }>(`select count(*)::int as n from public.story_runs where user_id = $1`, [u])).rows[0].n).toBe(0);
-    for (const malo of [[{ item_id: 'radio', qty: 3 }], [{ item_id: 'escudo', qty: 1 }], [{ item_id: 'radio', qty: 1 }, { item_id: 'radio', qty: 1 }], [{ item_id: 'radio', qty: 0 }], [{ item_id: 'radio', qty: 1, precio: 0 }], 'radio', [{ item_id: 'pint_carbon', qty: 1 }], [{ item_id: 'radio', qty: 2 }, { item_id: 'reparacion', qty: 2 }, { item_id: 'x', qty: 1 }]]) {
+    for (const malo of [[{ item_id: 'radio', qty: 3 }], [{ item_id: 'escudo', qty: 2 }], [{ item_id: 'radio', qty: 1 }, { item_id: 'radio', qty: 1 }], [{ item_id: 'radio', qty: 0 }], [{ item_id: 'radio', qty: 1, precio: 0 }], 'radio', [{ item_id: 'pint_carbon', qty: 1 }], [{ item_id: 'radio', qty: 2 }, { item_id: 'reparacion', qty: 2 }, { item_id: 'x', qty: 1 }]]) {
       expect((await inicio(u, malo)).cuerpo.error.code, JSON.stringify(malo)).toBe('loadout_invalid');
     }
   });

@@ -110,7 +110,7 @@ function aviso_de(e: evento_sim): string | null {
 
 function instantanea(sim: Simulacion, aviso: aviso_ruta | null = null): instantanea_hud {
   const jefe = sim.jefe;
-  const usos_radio = sim.registro_usos.filter((u) => u.item !== 'reparacion');
+  const usos_radio = sim.registro_usos.filter((u) => u.item === undefined);
   const usos_rep = sim.registro_usos.filter((u) => u.item === 'reparacion');
   const ultimo_uso = usos_radio.length > 0 ? usos_radio[usos_radio.length - 1].t : null;
   const ultima_rep = usos_rep.length > 0 ? usos_rep[usos_rep.length - 1].t : null;

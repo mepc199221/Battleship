@@ -54,3 +54,50 @@ Cosméticos: `pint_carbon` 150, `pint_coral` 150, `camu_niebla` 600, `camu_arrec
 
 ## Bonificación diaria
 Día UTC del servidor. Racha 1..7: 25, 25, 30, 30, 40, 40, 75 y el ciclo se repite; si se salta un día, la racha vuelve a 1. No cuenta para el tope de 400/día.
+
+---
+
+# Fase 2 · Escudo y poderes elementales en historia (para la UI)
+
+Estado: **motor y servidor listos** en la rama `feature/artefactos-fase2-poderes`; migración `0013_artefactos_poderes.sql` creada y **sin aplicar** a Supabase. Números y balance: `docs/artefactos/BALANCE_FASE2.md`. Todo lo de la Fase 1 sigue igual: sin equipo nuevo, el comportamiento es idéntico.
+
+## Catálogo nuevo (ids del servidor → nombre corto del motor)
+| id de catálogo (`item_id`) | Motor (`item` en `usos`) | kind | Rareza | ⚓ | max_stock | Modos | Cursor |
+|---|---|---|---|---|---|---|---|
+| `poder_fuego` | `fuego` | poder | rara | 400 | 10 | historia | no |
+| `poder_hielo` | `hielo` | poder | rara | 400 | 10 | historia | no |
+| `poder_rayo` | `rayo` | poder | épica | 900 | 5 | historia | **sí** |
+| `poder_corrosion` | `corrosion` | poder | rara | 400 | 10 | historia | **sí** |
+| `escudo` | `escudo` | consumible | rara | 250 | 5 | historia | no |
+
+`GET /api/artefactos/catalogo` los devuelve (solo ids y cantidades; los textos son claves del cliente: ya hay nombre y descripción provisionales en `src/online/artefactos/textos.ts`). El simulado `mock_artefactos_api.ts` **no** los lista todavía (usa `catalogo_fase1`; la UI debe pasar a `catalogo` de `src/engine/artefactos/catalogo.ts`).
+
+## Equipo en `inicio` (cambios)
+`POST /api/historia/inicio { country, equipo?: [{ item_id, qty }] }` acepta además los 5 ids nuevos. Límites (`src/engine/artefactos/equipo.ts`, mismos en servidor y base): ≤ 4 unidades en total; ≤ 2 de `reparacion`/`radio`; **1** de `escudo` y de cada poder; **como máximo 2 de entre `escudo` y poderes** (`max_poderes_ruta`); ids sin repetir; sin claves extra. Errores: `422 loadout_invalid` (límites), `403 not_owned` (no posee), igual que en la Fase 1.
+El selector de la Fase 1 usa `equipables_historia` (solo Reparación y Radio, sin cambios); la UI nueva debe usar `equipables_historia_todos`, `max_por_item(id)` y `max_poderes_ruta`. Para el motor local: `id_motor('poder_fuego') === 'fuego'` y `new Simulacion(semilla, nivel, { fuego: 1, escudo: 1 })`.
+
+## Usos en `fin`
+`POST /api/historia/fin { run_id, eventos, carril, usos?: [{ t, item?, x?, y? }] }`:
+- `item` ∈ `radio` (o ausente) | `reparacion` | `escudo` | `fuego` | `hielo` | `rayo` | `corrosion`. Un nombre desconocido o `x`/`y` no numéricos → `400 invalid_request` (no toca la partida).
+- `x`,`y` (cursor normalizado, `-1..1`, la misma proyección que los disparos) **solo** en `rayo` y `corrosion`; en los demás se ignoran. Fuera de rango, o faltantes, o sin ningún objetivo en pantalla → el uso es imposible.
+- Recomendado: enviar **lo que registra `sim.registro_usos`** tal cual (el motor ya lo deja con la forma exacta). Dos usos de artículos DISTINTOS pueden compartir el mismo `t` (p. ej. Escudo y Hielo en el mismo paso); el mismo artículo no, y nunca en orden decreciente; ≤ 6 usos.
+- El servidor reejecuta con el motor: un uso sin existencias, repetido (1 por ruta), dentro de los 3 s de enfriamiento común de poderes, sin objetivo o inventado → `422 invalid_run`, la partida queda `invalida` y **no se devuelve el equipo**. Lo declarado y no usado se devuelve (completada, derrota, abandono, nuevo `inicio`); `anclas.devueltos` lo informa (id de catálogo → cantidad).
+
+## Reglas de juego que la UI debe mostrar (motor: `src/engine/historia/simulacion.ts`)
+- **Escudo:** `usar_escudo()`; al llegar un obstáculo al barco con el escudo activo se emite `escudo_absorbe` (en lugar de `choque`) y el casco no baja; tras 2 absorbidos se acaba. Estado: `sim.escudo_restante` (impactos que le quedan), `sim.impactos_absorbidos`.
+- **Fuego:** `usar_fuego()`; activo 12 s (`sim.fuego_activo`, `sim.fuego_hasta_ms`). Cada disparo que acierta enciende al objetivo (`objeto.quema_prox_ms/quema_fin_ms` definidos); evento `quemadura` por cada daño de 1.
+- **Hielo:** `usar_hielo()`; 6 s (`sim.hielo_activo`, `sim.hielo_hasta_ms`) con todo al 50 % (también el jefe); las cajas no se frenan; los misiles del jefe que ya volaban llevan `inmune_hielo`.
+- **Rayo:** `usar_rayo(x, y)`; evento `rayo` con `impactos: [{id, x, y, dano}]` en orden (principal, cadena 1, cadena 2) para dibujar el arco. No se consume si no hay objetos.
+- **Corrosión:** `usar_corrosion(x, y)`; evento `corrosion_activada` y, cada 2 s, `corrosion_dano`; el objetivo lleva `corr_restantes`.
+- **Común:** `sim.puede_usar(item)` (existencias, enfriamiento y, en rayo/corrosión, que haya objetos), `sim.reservas` (`escudo`, `fuego`, `hielo`, `rayo`, `corrosion` que quedan), `sim.enfria_poder_ms` (enfriamiento común, 3 s), `sim.usar(item, x?, y?)` (despacha a todos, devuelve `false` sin efecto si no se puede). **Los eventos de un `usar_*` se leen justo después de llamarlo** (`sim.eventos.slice(antes)`, como con el Radio): `paso()` limpia la lista.
+- Eventos nuevos de `evento_sim`: `escudo_activado`, `escudo_absorbe`, `fuego_activado`, `hielo_activado`, `rayo`, `corrosion_activada`, `quemadura`, `corrosion_dano`.
+- Los daños de efecto dan puntos al derribar pero no cuentan como disparo ni acierto. Estrellas y puntuación: mismas reglas, sin penalización.
+
+## Qué debe construir la UI (pendiente, otro agente)
+1. Textos definitivos y claves i18n es/en de los 5 artículos (hay provisionales en `textos.ts`); tienda y mock con `catalogo`.
+2. Selector de equipo con los 5 ids nuevos: 1 unidad, tope de 4 y de 2 «especiales» (mensajes de límite), usando las constantes de `equipo.ts`.
+3. HUD de historia: botones o teclas por artículo (estado, existencias, enfriamiento común de 3 s, activo restante de Fuego/Hielo, impactos del Escudo), con teclado, táctil y voz si aplica.
+4. Apuntado de Rayo y Corrosión (cursor/toque → coordenadas normalizadas; previsualizar la cadena es opcional).
+5. Efectos en `escena3d.ts`/`escena2d.ts` a partir de los eventos nuevos y de los campos `quema_*`, `corr_restantes`, `hielo_activo` (legibles, `prefers-reduced-motion`, ≥ 30 FPS); aviso (`aviso_de`) para cada evento.
+6. Enviar `registro_usos` completo en `fin` (ya incluye `item`, `x`, `y`); mostrar `anclas.devueltos` con los ids nuevos; cierre de partida con resumen de usos.
+7. E2E (tarea 2.7): usar cada poder con teclado y táctil, sin errores de consola.

@@ -1,6 +1,7 @@
 import { load_stored_session } from '../auth/auth_service';
 import { api, get_access_token, set_access_token } from '../http';
 import type { ranking_global_response } from '../ranking/types';
+import type { anclas_fin, linea_equipo_api } from '../artefactos/types';
 
 /**
  * Capa de servicio del modo historia (docs/historia/DISENO.md). El servidor elige la semilla y reejecuta la partida;
@@ -23,9 +24,10 @@ export interface evento_carril {
   c: -1 | 0 | 1;
 }
 
-/** Uso del Radio (instante en ms de la ruta). Máximo 2 por partida (tope de la bodega más lo recogido). */
+/** Uso de un consumible (instante en ms de la ruta). Sin `item` = Radio; `reparacion` solo si se llevó equipada. */
 export interface evento_uso {
   t: number;
+  item?: 'radio' | 'reparacion';
 }
 
 export interface fin_respuesta {
@@ -37,6 +39,8 @@ export interface fin_respuesta {
   /** Campaña: puntos de historia acumulados y países que esta conquista acaba de abrir. */
   puntos_totales?: number;
   desbloqueados_nuevos?: string[];
+  /** Premio en Anclas (solo si el servidor tiene monedero). */
+  anclas?: anclas_fin;
 }
 
 export interface pais_progreso {
@@ -47,9 +51,11 @@ export interface pais_progreso {
   stars: number;
 }
 
-export const iniciar = (country: string) => api.post<inicio_respuesta>('/api/historia/inicio', { country });
+/** `equipo` (consumibles que se llevan) solo viaja si hay alguno: sin él el cuerpo es el de siempre. */
+export const iniciar = (country: string, equipo: linea_equipo_api[] = []) =>
+  api.post<inicio_respuesta>('/api/historia/inicio', { country, ...(equipo.length > 0 ? { equipo } : {}) });
 
-/** `usos` (Radio) solo viaja si hubo alguno: sin él el cuerpo es el de siempre (compatible con servidores antiguos). */
+/** `usos` (Radio y Reparación) solo viaja si hubo alguno: sin él el cuerpo es el de siempre (compatible con servidores antiguos). */
 export const finalizar = (run_id: string, eventos: evento_disparo[], carriles: evento_carril[], usos: evento_uso[] = []) =>
   api.post<fin_respuesta>('/api/historia/fin', { run_id, eventos, carril: carriles, ...(usos.length > 0 ? { usos } : {}) });
 

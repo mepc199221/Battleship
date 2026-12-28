@@ -32,15 +32,15 @@ Desviaciones respecto a las tareas: 1.1 usa `saldo_cifrado`/`importe_cifrado` en
 
 ### 1.C Cliente (BS-dev-frontend-online)
 - [x] 1.15 [S] Tipos y cliente `artefactos_api.ts` con errores en español por código + `mock_artefactos_api.ts`. Aceptación: cubre todas las acciones. Prueba: unitaria con el simulado.
-- [ ] 1.16 [M] `ArtefactosPage` + `TiendaGrid` + `ItemCard` con filtros (categoría, modo, rareza, asequibles) y estados vacío/cargando/error. Aceptación: escenarios de `artifact-ui`. Prueba: E2E con API simulada.
-- [ ] 1.17 [M] Flujo de compra: confirmación, botón deshabilitado, `idem_key` por intento, `aria-live`, mensajes de error. Aceptación: respuesta perdida no cobra doble. Prueba: E2E con `page.route`.
-- [ ] 1.18 [M] `InventarioPage` y equipar/desequipar por ranura. Aceptación: persiste tras recargar. Prueba: E2E.
-- [ ] 1.19 [M] `ItemPreview` 3D reutilizando `Fleet3D.tsx` (pintura, camuflaje) con respaldo 2D y liberación de recursos. Aceptación: ≥ 30 FPS en Chromium con WebGL. Prueba: E2E + medición `performance`.
-- [ ] 1.20 [S] Botón `online-menu-artifacts`, chip de saldo y entrada desde la portada con sesión. Aceptación: oculto sin sesión. Prueba: E2E.
-- [ ] 1.21 [M] Aplicar cosméticos equipados a la flota 3D y a la escena de historia (`escena3d.ts`). Aceptación: sin cambios de reglas ni de rendimiento perceptible. Prueba: E2E (captura) y 14_historia sin regresión.
-- [ ] 1.22 [M] `MiEquipo` antes de zarpar en `HistoriaApp.tsx` y atajos 1/2/3 en el HUD para los consumibles. Aceptación: límites del motor, «Sin artículos». Prueba: E2E (`14_historia` ampliado).
-- [ ] 1.23 [S] Bonificación diaria en la cabecera (reclamar, racha). Aceptación: una vez al día. Prueba: E2E.
-- [ ] 1.24 [S] Revisión `/ux-review` y accesibilidad (teclado, `reduced-motion`, 390 px). Aceptación: sin desborde ni errores de consola. Prueba: E2E nuevo `tests/e2e/artefactos_accesibilidad.spec.ts`.
+- [x] 1.16 [M] `ArtefactosPage` + `TiendaGrid` + `ItemCard` con filtros (categoría, modo, rareza, asequibles) y estados vacío/cargando/error. Aceptación: escenarios de `artifact-ui`. Prueba: E2E con API simulada. **Hecho** (`ArtefactosPage`, `ItemCard`; E2E `artefactos.spec.ts`).
+- [x] 1.17 [M] Flujo de compra: confirmación, botón deshabilitado, `idem_key` por intento, `aria-live`, mensajes de error. Aceptación: respuesta perdida no cobra doble. Prueba: E2E con `page.route`. **Hecho** (`CompraDialog`; respuesta perdida probada con el reintento y la misma `idem_key`).
+- [x] 1.18 [M] `InventarioPage` y equipar/desequipar por ranura. Aceptación: persiste tras recargar. Prueba: E2E. **Hecho** (`InventarioTab`; sin persistencia tras recargar porque el simulado vive en memoria: probado al cambiar de pestaña).
+- [ ] 1.19 [M] `ItemPreview` 3D reutilizando `Fleet3D.tsx` (pintura, camuflaje) con respaldo 2D y liberación de recursos. Aceptación: ≥ 30 FPS en Chromium con WebGL. Prueba: E2E + medición `performance`. **Pendiente**: hoy icono 2D por categoría; falta el 3D con `Fleet3D`.
+- [x] 1.20 [S] Botón `online-menu-artifacts`, chip de saldo y entrada desde la portada con sesión. Aceptación: oculto sin sesión. Prueba: E2E. **Hecho** en el menú online (la entrada desde la portada queda para la rama que rehace la portada).
+- [ ] 1.21 [M] Aplicar cosméticos equipados a la flota 3D y a la escena de historia (`escena3d.ts`). Aceptación: sin cambios de reglas ni de rendimiento perceptible. Prueba: E2E (captura) y 14_historia sin regresión. **Pendiente**.
+- [ ] 1.22 [M] `MiEquipo` antes de zarpar en `HistoriaApp.tsx` y atajos 1/2/3 en el HUD para los consumibles. Aceptación: límites del motor, «Sin artículos». Prueba: E2E (`14_historia` ampliado). **Parcial**: `EquipoSelector` en historia + botón Reparación (tecla E) y Radio equipado; faltan atajos 1/2/3 y «Mi equipo» en salas `artefactos`.
+- [x] 1.23 [S] Bonificación diaria en la cabecera (reclamar, racha). Aceptación: una vez al día. Prueba: E2E. **Hecho** en la cabecera de la pestaña (reclamar, racha, ganadas hoy).
+- [ ] 1.24 [S] Revisión `/ux-review` y accesibilidad (teclado, `reduced-motion`, 390 px). Aceptación: sin desborde ni errores de consola. Prueba: E2E nuevo `tests/e2e/artefactos_accesibilidad.spec.ts`. **Parcial**: teclado, 390 px y consola sin errores probados en `artefactos.spec.ts`; falta la revisión `/ux-review` formal y `artefactos_accesibilidad.spec.ts` dedicado.
 
 ### 1.D QA (BS-QA-e2e-online / BS-QA-seguridad-online)
 - [x] 1.25 [M] Pruebas PGlite de RLS y funciones (BS-QA-seguridad-online): tres identidades + anon, escritura directa denegada. Aceptación: todo rechazado salvo lectura propia. Prueba: `tests/online/artefactos_rls.spec.ts`.

@@ -27,6 +27,11 @@ export const items: Record<string, { nombre: string; descripcion: string }> = {
   hund_geiser: { nombre: 'Hundimiento géiser', descripcion: 'Una columna de agua al hundir un barco.' },
   hund_fuegos: { nombre: 'Hundimiento fuegos', descripcion: 'Fuegos artificiales al hundir un barco.' },
   estilo_fantasma: { nombre: 'Estilo fantasma', descripcion: 'Casco, estela y hundimiento del conjunto fantasma.' },
+  poder_fuego: { nombre: 'Munición incendiaria', descripcion: 'Durante 12 s tus impactos queman al objetivo: 1 de daño por segundo durante 3 s. Un uso por ruta.' },
+  poder_hielo: { nombre: 'Ola de hielo', descripcion: 'Durante 6 s todo lo que ves avanza a la mitad de velocidad. Un uso por ruta.' },
+  poder_rayo: { nombre: 'Rayo', descripcion: 'Golpea con 5 de daño al objetivo más cercano a tu cursor y salta a otros 2 con 2 de daño. Un uso por ruta.' },
+  poder_corrosion: { nombre: 'Corrosión', descripcion: 'El objetivo elegido pierde 1 de vida cada 2 s hasta 4 (jefe: 2). Un uso por ruta.' },
+  escudo: { nombre: 'Escudo', descripcion: 'Absorbe los próximos 2 impactos al casco. Un uso por ruta.' },
   reparacion: { nombre: 'Reparación', descripcion: 'Restaura 2 de casco (máximo 5) durante una ruta de historia.' },
   radio: { nombre: 'Radio', descripcion: 'Lanza una ráfaga de 4 misiles durante una ruta de historia.' },
 };

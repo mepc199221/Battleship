@@ -6,7 +6,8 @@ import type { room_event } from '../../src/online/rooms/room_events';
 /** `room_realtime.ts` con un cliente Realtime falso: eventos, validación, resync, respaldo y limpieza. */
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const shot = { type: 'shot_resolved', code: 'ABC234', shot: { n: 1, by: 'a', cell: 'A1', result: 'miss' } };
+// Cargas con la forma REAL del servidor (api/_lib/rooms/types.ts): sin `code`, `turn_deadline` numérico, chat sin `id`.
+const shot = { type: 'shot_resolved', n: 1, shooter_id: 'u1', cell: 'A1', result: 'water', ship_id: null };
 const NORMAL = 40;
 const BACKUP = 600;
 
@@ -33,22 +34,28 @@ test.describe('eventos de sala por Realtime', () => {
     off();
   });
 
-  test('los eventos del contrato llegan al handler; otra sala, desconocidos o mal formados se ignoran', async () => {
+  test('cada evento real del servidor dispara una actualización inmediata; otra sala, desconocidos o mal formados se ignoran', async () => {
     const { events, received, ch } = setup();
     const off = events.subscribe('ABC234', (e) => received.push(e));
     const channel = await ch();
+    await expect.poll(() => resyncs(received)).toBe(1); // el de la suscripción
     channel.emit('shot_resolved', shot);
-    channel.emit('turn_changed', { type: 'turn_changed', code: 'ABC234', turn_player_id: 'u1', turn_deadline: 'x' });
-    channel.emit('chat', { type: 'chat', code: 'ABC234', message: { id: 'm1', created_at: '2026-01-01T00:00:00Z', text: 'hola' } });
-    channel.emit('shot_resolved', { ...shot, code: 'ZZZ999' }); // otra sala
+    channel.emit('turn_changed', { type: 'turn_changed', turn_player_id: 'u1', turn_deadline: 1798420694847, reason: 'shot' });
+    channel.emit('chat', { type: 'chat', sender_id: 'u1', body: 'hola', created_at: 1798420694847 });
+    channel.emit('player_joined', { type: 'player_joined', player_id: 'u2' });
+    channel.emit('game_over', { type: 'game_over', winner_id: null, reason: 'timeout' });
+    channel.emit('rematch_created', { type: 'rematch_created', code: 'ZZZ999' }); // el código es el de la sala NUEVA
+    expect(resyncs(received)).toBe(7);
+    channel.emit('shot_resolved', { ...shot, code: 'ZZZ999' }); // dice ser de otra sala
     channel.emit('shot_resolved', { ...shot, type: 'hack' }); // type distinto del evento
-    channel.emit('shot_resolved', { type: 'shot_resolved', code: 'ABC234' }); // sin shot
-    channel.emit('presence', { type: 'presence', code: 'ABC234', user_id: 'u', online: true }); // sin oyente (no es del contrato)
+    channel.emit('shot_resolved', { type: 'shot_resolved' }); // sin n
+    channel.emit('chat', { type: 'chat' }); // sin body
+    channel.emit('presence', { type: 'presence', user_id: 'u', online: true }); // sin oyente (no es del contrato)
     channel.emit('chat', 'texto');
-    expect(received.filter((e) => e.type !== 'resync').map((e) => e.type)).toEqual(['shot_resolved', 'turn_changed', 'chat']);
+    expect(resyncs(received)).toBe(7);
     off();
-    expect(parse_room_event('game_over', { type: 'game_over', code: 'abc234', winner_id: null, end_reason: 'x' }, 'ABC234')).not.toBeNull();
-    expect(parse_room_event('nada', { type: 'nada', code: 'ABC234' }, 'ABC234')).toBeNull();
+    expect(parse_room_event('game_over', { type: 'game_over', code: 'abc234', winner_id: null, reason: 'x' }, 'ABC234')).toEqual({ type: 'resync', code: 'ABC234' });
+    expect(parse_room_event('nada', { type: 'nada' }, 'ABC234')).toBeNull();
   });
 
   test('resync al quedar SUBSCRIBED y en cada reconexión', async () => {
@@ -114,9 +121,11 @@ test.describe('eventos de sala por Realtime', () => {
     const off_a = events.subscribe('ABC234', (e) => a.push(e));
     const off_b = events.subscribe('abc234', (e) => b.push(e));
     const channel = await ch();
+    await expect.poll(() => resyncs(a)).toBeGreaterThanOrEqual(1); // el de la suscripción
+    const antes_a = resyncs(a), antes_b = resyncs(b);
     channel.emit('shot_resolved', shot);
-    expect(a.filter((e) => e.type === 'shot_resolved')).toHaveLength(1);
-    expect(b.filter((e) => e.type === 'shot_resolved')).toHaveLength(1);
+    expect(resyncs(a)).toBe(antes_a + 1); // los dos suscriptores reciben el aviso
+    expect(resyncs(b)).toBe(antes_b + 1);
     expect(client.channels).toHaveLength(1);
     off_a();
     off_a(); // idempotente
@@ -140,4 +149,22 @@ test.describe('eventos de sala por Realtime', () => {
     await wait(50);
     expect(client.channels).toHaveLength(0);
   });
+});
+
+// Contrato con el servidor: cada evento que PUBLICA api/_lib/rooms/types.ts debe ser aceptado por el cliente (antes se descartaban todos
+// porque el cliente exigía un `code` que el servidor no envía). Si el servidor cambia un evento, este tipo obliga a revisar el cliente.
+import type { room_event as server_event } from '../../api/_lib/rooms/types';
+test('el cliente acepta todos los eventos reales del servidor', () => {
+  const del_servidor: server_event[] = [
+    { type: 'player_joined', player_id: 'u2' },
+    { type: 'player_ready', player_id: 'u2' },
+    { type: 'battle_started', turn_player_id: 'u1', turn_deadline: 1 },
+    { type: 'shot_resolved', n: 1, shooter_id: 'u1', cell: 'A1', result: 'hit', ship_id: null },
+    { type: 'turn_changed', turn_player_id: 'u2', turn_deadline: 1, reason: 'shot' },
+    { type: 'game_over', winner_id: 'u1', reason: 'victory' },
+    { type: 'rematch_requested', player_id: 'u1' },
+    { type: 'rematch_created', code: 'ZZZ999' },
+  ] as unknown as server_event[];
+  for (const e of del_servidor) expect(parse_room_event(e.type, e, 'ABC234'), e.type).toEqual({ type: 'resync', code: 'ABC234' });
+  expect(parse_room_event('chat', { type: 'chat', sender_id: 'u1', body: 'hola', created_at: 1 }, 'ABC234')).toEqual({ type: 'resync', code: 'ABC234' });
 });

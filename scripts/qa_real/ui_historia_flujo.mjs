@@ -45,8 +45,7 @@ try {
 
   const abrir_historia = async () => {
     await page.goto(BASE + '/');
-    await page.getByTestId('home-start-cpu').click({ timeout: 20000 });
-    await page.getByTestId('mode-historia').click({ timeout: 10000 });
+    await page.getByTestId('home-start-historia').click({ timeout: 10000 });
     await page.getByTestId('screen-historia').waitFor({ timeout: 10000 });
   };
   const elegir = async (pais_en) => {

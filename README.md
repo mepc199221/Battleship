@@ -172,12 +172,18 @@ Se responde con la voz (`sí`, `confirmo` / `no`, `cancelar`) o con los botones 
 
 ## Modos de juego
 
-El menú **Modo de juego** (arriba, en la fase del mapa) permite elegir:
+El menú **Modo de juego** (arriba, en la fase del mapa) permite elegir computadora, versus local u online (el modo historia se abre solo desde la portada):
 
 - **Contra la computadora:** el flujo de siempre (país enemigo en el mapa, IA con memoria, ráfagas y control por voz).
 - **Versus · 2 a 4 jugadores (local):** todos en el mismo equipo, por turnos. Se elige el número de jugadores y sus nombres; cada uno despliega su flota en secreto (pantalla de relevo «Pase el dispositivo»). En cada turno el jugador elige **un solo tablero rival** y dispara **una vez** en él; después aparece el relevo con el resultado del disparo para el siguiente jugador. Quien se queda sin buques queda **eliminado** (sale del turno y ya no es objetivo) y gana el último con flota. Código: `src/engine/versus.ts` (motor puro) y `src/components/VersusGame.tsx`.
 
-- **Modo historia · «Conquista los mares»:** se navega un barco en 3D por la ruta de un país y se derriban rocas, barcos pequeños y misiles apuntando con el cursor o tocando el objeto (cada uno tiene vida y barra); un timeline superior marca oleadas y jefe final. Una ruta por país, con dificultad según su nivel; al completarla se conquista y el progreso se guarda en la cuenta online. El servidor elige la semilla y reejecuta la partida para validar el resultado. Diseño en `docs/historia/DISENO.md` y especificación en `openspec/changes/modo-historia/`.
+- **Modo historia · «Conquista los mares» (solo desde la portada):** se navega un barco en 3D por la ruta de un país y se derriban rocas, barcos pequeños y misiles apuntando con el cursor o tocando el objeto (cada uno tiene vida y barra); un timeline superior marca oleadas y jefe final. Una ruta por país, con dificultad según su nivel; al completarla se conquista y el progreso se guarda en la cuenta online. El servidor elige la semilla y reejecuta la partida para validar el resultado. Diseño en `docs/historia/DISENO.md` y especificación en `openspec/changes/modo-historia/`.
+
+### Modo historia y ranking
+
+- **Entrada:** el único acceso es la tarjeta destacada de la portada («Regístrate para guardar tu progreso»); ya no está en el menú de modos.
+- **Guardar el progreso exige cuenta:** sin sesión se puede jugar, pero el progreso vive solo en memoria. El selector y el diálogo final lo avisan («Tu resultado NO se guardó») con el botón «Iniciar sesión / Registrarse», que lleva al acceso online y, al terminar o cancelar, vuelve al modo historia. Si el despliegue no tiene el modo online activo solo se muestra el aviso.
+- **Dos rankings diferentes** (pantalla «Ranking», dos pestañas): **Entre amigos** (verde; victorias en partidas online contra tus amigos) y **Global** (ámbar; puntos del modo historia de todos los jugadores registrados: Puesto · Jugador · Puntos · Estrellas · Países; tu fila resaltada y tu puesto aunque estés fuera del top 20; requiere sesión). «Ver ranking» del modo online abre «Entre amigos»; «Ver ranking global» del modo historia abre «Global».
 
 > El versus es local (mismo dispositivo). Una partida en red necesitaría un servidor (WebSocket) y no está incluida. En el versus no hay ráfagas ni control por voz.
 

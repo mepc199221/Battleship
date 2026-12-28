@@ -15,6 +15,31 @@ export interface ranking_response {
   rows: ranking_row[];
 }
 
+/** Ranking global del modo historia (GET /api/historia/ranking): todos los jugadores registrados. */
+export interface ranking_global_entry {
+  rank: number;
+  nickname: string;
+  puntos_totales: number;
+  estrellas_totales: number;
+  conquistados: number;
+  is_me: boolean;
+}
+
+export interface ranking_global_me {
+  rank: number;
+  puntos_totales: number;
+  estrellas_totales: number;
+  conquistados: number;
+}
+
+export interface ranking_global_response {
+  /** Top 20 (o los que haya). */
+  entries: ranking_global_entry[];
+  /** Mi puesto aunque quede fuera del top; null si aún no he conquistado nada. */
+  me: ranking_global_me | null;
+  total_jugadores: number;
+}
+
 export interface match_item {
   /** Id de la partida = id de la sala (el que recibe la exportación). */
   id: string;

@@ -16,8 +16,8 @@ function vigilar(page: Page) {
 }
 
 async function zarpar(page: Page, pais = 'Afghanistan', extra = '') {
-  await page.goto(url(extra));
-  await page.getByTestId('mode-historia').click();
+  await page.goto(url('&inicio=on' + extra));
+  await page.getByTestId('home-start-historia').click();
   await expect(page.getByTestId('screen-historia')).toBeVisible();
   await page.getByTestId('historia-select-pais').selectOption(pais);
   await expect(page.getByTestId('historia-pais')).toContainText('Nivel');

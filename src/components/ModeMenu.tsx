@@ -7,12 +7,11 @@ interface mode_menu_props {
   online_enabled?: boolean;
 }
 
-/** Menú de modo de juego: contra la computadora o versus local de 2 a 4 jugadores. */
+/** Menú de modo de juego: computadora, versus local u online. El modo historia solo se abre desde la portada. */
 export default function ModeMenu({ mode, on_change, online_enabled = false }: mode_menu_props) {
   const options: { value: game_mode; title: string; detail: string }[] = [
     { value: 'cpu', title: '🤖 Contra la computadora', detail: 'Elija un país enemigo en el mapa' },
     { value: 'versus', title: '⚔ Versus · 2 a 4 jugadores', detail: 'En el mismo equipo, por turnos' },
-    { value: 'historia', title: '🧭 Modo historia', detail: 'Conquista los mares, país por país' },
     ...(online_enabled ? [{ value: 'online' as const, title: '🌐 Online', detail: 'Amigos, salas, chat y ranking' }] : []),
   ];
   return (

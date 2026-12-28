@@ -53,6 +53,14 @@ Navegas un barco por la ruta marítima de un país. Aparecen obstáculos (barcos
 - **Puntos:** totales = suma de `best_score` de los países conquistados; estrellas totales = suma de `stars`. Se calculan siempre en el servidor desde `story_progress` (sin migración).
 - **API:** `inicio` de un país bloqueado (o no atacable) → `403 country_locked` («Ese país aún está bloqueado.», sin revelar el orden). `progreso` añade `desbloqueados`, `siguientes` (los 2 que abrirá la próxima conquista), `puntos_totales`, `estrellas_totales`, `conquistados_total`. `fin` añade `puntos_totales` y `desbloqueados_nuevos` (vacío si no hay conquista nueva). Los campos anteriores no cambian.
 
+## Ranking global (9.1, migración `0011_ranking_historia.sql`)
+
+- **Dos rankings distintos:** «Entre amigos» (`GET /api/ranking`, victorias online entre amigos aceptados) y el **ranking global del juego**, que es el del modo historia: puntos totales de campaña de todos los jugadores registrados.
+- `GET /api/historia/ranking` (sesión obligatoria; 401 sin token; misma función `api/historia/[accion].ts`) → `{ entries: [{ rank, nickname, puntos_totales, estrellas_totales, conquistados, is_me }], me: { rank, puntos_totales, estrellas_totales, conquistados } | null, total_jugadores }`.
+- **Cálculo:** una sola consulta agregada (`historia_ranking(p_user, p_limit)`, SECURITY DEFINER, solo `service_role`) sobre `story_progress` + `profiles`: puntos = suma de `best_score` de los países conquistados, estrellas = suma de `stars`. Las derrotas y rutas sin conquistar no escriben en `story_progress`, así que no suman. Solo aparecen jugadores con >= 1 conquista.
+- **Orden:** puntos desc; `conquistados` desc; quien conquistó antes (menor `conquered_at` más reciente); nickname. `rank` es la posición (1..n). Top 20; `me` trae mi posición aunque esté fuera; `null` sin conquistas. `total_jugadores` = jugadores con conquistas.
+- **Privacidad:** solo nickname público y agregados; nunca `user_id` ni correo (`is_me` basta para resaltar la propia fila; el servicio aplica además una lista blanca de campos). Sin caché (`no-store`). Sin límite por usuario propio: la consulta está acotada (agregado + 20 filas) y la función de Vercel ya tiene el límite general.
+
 ## Seguridad
 - Anti-trampas: resultado calculado en servidor por reejecución; límites de cadencia y de duración; semilla secreta hasta `inicio` (solo se conoce al empezar, no se puede precomputar).
 - RLS verificado con pruebas: un usuario no lee ni escribe lo de otro; `anon` no accede; el cliente no puede insertar `story_progress`.

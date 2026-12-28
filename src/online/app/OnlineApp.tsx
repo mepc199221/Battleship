@@ -8,19 +8,23 @@ import { get_access_token } from '../http';
 import { create_chat_client } from '../chat';
 import { FriendsPage, InvitePage, create_presence_tracker, friend_error_message, get_friends, pending_invite } from '../friends';
 import type { presence_source } from '../friends';
-import { MatchHistoryPage, MyRecord, RankingPage } from '../ranking';
+import { MatchHistoryPage, MyRecord, RankingPage, type ranking_tab } from '../ranking';
 import { RoomsScreen, create_room_client, error_message as room_error_message } from '../rooms';
 import { jwt_subject, get_online_runtime } from './runtime';
 import { push_route, type online_route } from './online_routes';
 import type { sim_challenge } from './sim_backend';
 
-type view = { name: 'menu' } | { name: 'friends' } | { name: 'rooms'; code: string | null; nonce: number } | { name: 'ranking' } | { name: 'history' } | { name: 'record' } | { name: 'profile' } | { name: 'invite'; code: string };
+type view = { name: 'menu' } | { name: 'friends' } | { name: 'rooms'; code: string | null; nonce: number } | { name: 'ranking'; tab?: ranking_tab } | { name: 'history' } | { name: 'record' } | { name: 'profile' } | { name: 'invite'; code: string };
 
 export interface online_app_props {
   /** Sale del modo online (vuelve al juego local). */
   on_exit: () => void;
   /** Ruta de entrada (`/sala/<código>` o `/invitar/<código>`). */
   initial_route?: online_route | null;
+  /** Abre directamente el ranking en esta pestaña (p. ej. «Global» desde el modo historia). */
+  initial_ranking_tab?: ranking_tab;
+  /** Se llama cuando hay una sesión activa (al terminar el acceso): el modo historia lo usa para volver con la cuenta ya iniciada. */
+  on_signed_in?: () => void;
 }
 
 export default function OnlineApp(props: online_app_props) {
@@ -33,20 +37,28 @@ export default function OnlineApp(props: online_app_props) {
   );
 }
 
-function initial_view(route: online_route | null | undefined): view {
+function initial_view(route: online_route | null | undefined, tab?: ranking_tab): view {
   if (route?.kind === 'room') return { name: 'rooms', code: route.code, nonce: 0 };
   if (route?.kind === 'invite') return { name: 'invite', code: route.code };
+  if (tab) return { name: 'ranking', tab };
   return { name: 'menu' };
 }
 
-function Shell({ on_exit, initial_route }: online_app_props) {
+function Shell({ on_exit, initial_route, initial_ranking_tab, on_signed_in }: online_app_props) {
   const session = use_session();
-  const [view, set_view] = useState<view>(() => initial_view(initial_route));
+  const [view, set_view] = useState<view>(() => initial_view(initial_route, initial_ranking_tab));
   const [login_requested, set_login_requested] = useState(false);
   const leave = () => {
     push_route(null);
     on_exit();
   };
+
+  // Acceso pedido desde otro modo (historia): al haber sesión se avisa para volver allí.
+  const signed_in_cb = useRef(on_signed_in);
+  signed_in_cb.current = on_signed_in;
+  useEffect(() => {
+    if (session.status === 'listo') signed_in_cb.current?.();
+  }, [session.status]);
 
   // Invitación abierta sin sesión: tras iniciar sesión se retoma (`pending_invite`).
   useEffect(() => {
@@ -121,6 +133,7 @@ function Signed({ view, set_view, leave }: { view: view; set_view: (v: view) => 
     () => runtime.make_presence({ access_token: token, user_id: jwt_subject(token) }, load_directory),
     [runtime, token, load_directory],
   );
+  const room_events = useMemo(() => runtime.make_events({ access_token: token, user_id: jwt_subject(token) }), [runtime, token]);
   const tracker = useMemo(() => create_presence_tracker(presence), [presence]);
   useEffect(() => {
     tracker.start();
@@ -201,7 +214,7 @@ function Signed({ view, set_view, leave }: { view: view; set_view: (v: view) => 
           key={view.nonce}
           client={client}
           chat={chat}
-          events={runtime.events}
+          events={room_events}
           initial_code={view.code}
           on_navigate={(code) => {
             push_route(code ? { kind: 'room', code } : null);
@@ -239,7 +252,7 @@ function Signed({ view, set_view, leave }: { view: view; set_view: (v: view) => 
       );
       break;
     case 'ranking':
-      body = <RankingPage my_user_id={undefined} on_back={back} on_history={() => set_view({ name: 'history' })} on_add_friends={() => set_view({ name: 'friends' })} />;
+      body = <RankingPage key={view.tab ?? 'amigos'} initial_tab={view.tab} my_user_id={undefined} on_back={back} on_history={() => set_view({ name: 'history' })} on_add_friends={() => set_view({ name: 'friends' })} />;
       break;
     case 'record':
       body = <MyRecord on_back={back} on_ranking={() => set_view({ name: 'ranking' })} />;

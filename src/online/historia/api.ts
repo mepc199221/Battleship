@@ -1,5 +1,6 @@
 import { load_stored_session } from '../auth/auth_service';
 import { api, get_access_token, set_access_token } from '../http';
+import type { ranking_global_response } from '../ranking/types';
 
 /**
  * Capa de servicio del modo historia (docs/historia/DISENO.md). El servidor elige la semilla y reejecuta la partida;
@@ -55,6 +56,9 @@ export interface progreso_respuesta {
   estrellas_totales?: number;
   conquistados_total?: number;
 }
+
+/** Ranking global del modo historia (exige sesión: sin ella el servidor responde 401). */
+export const obtener_ranking_global = () => api.get<ranking_global_response>('/api/historia/ranking');
 
 export const progreso = () => api.get<progreso_respuesta>('/api/historia/progreso');
 

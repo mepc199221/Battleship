@@ -81,7 +81,15 @@ function velocidad_rapida(): number {
 
 const estrellas = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n);
 
-export default function HistoriaApp({ on_exit }: { on_exit: () => void }) {
+export interface historia_app_props {
+  on_exit: () => void;
+  /** Lleva al acceso online (iniciar sesión o registrarse) y vuelve aquí al terminar. Sin él (online apagado) no se ofrece. */
+  on_login?: () => void;
+  /** Abre el ranking global (pestaña «Global»); pide iniciar sesión si no la hay. */
+  on_ver_ranking?: () => void;
+}
+
+export default function HistoriaApp({ on_exit, on_login, on_ver_ranking }: historia_app_props) {
   const [fase, set_fase] = useState<fase>('paises');
   const [elegido, set_elegido] = useState<country_info | null>(null);
   const [partida, set_partida] = useState<partida | null>(null);
@@ -320,6 +328,21 @@ export default function HistoriaApp({ on_exit }: { on_exit: () => void }) {
                           ? cierre.fallo?.mensaje
                           : 'Resultado sin guardar.'}
                   </p>
+                  {cierre.guardado === 'no' && !hay_sesion() && (
+                    <div data-testid="historia-fin-registro" role="note" className="mt-2 rounded border border-amber-400/70 bg-amber-400/10 p-2 text-xs text-amber-300">
+                      <p className="font-bold">Tu resultado NO se guardó. Regístrate para conservar tu progreso.</p>
+                      {on_login && (
+                        <button type="button" data-testid="historia-fin-login" className="btn btn-primary mt-2 min-h-11 w-full" onClick={on_login}>
+                          Iniciar sesión / Registrarse
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {on_ver_ranking && (
+                    <button type="button" data-testid="historia-fin-ranking" className="btn mt-2 min-h-11 w-full border-amber-400/60 text-amber-300" onClick={on_ver_ranking}>
+                      🌍 Ver ranking global
+                    </button>
+                  )}
                   {cierre.guardado === 'error' && cierre.fallo?.reintentable && (
                     <button type="button" data-testid="historia-reintentar-guardado" className="btn mt-2 min-h-11 w-full" onClick={reintentar_guardado}>
                       Reintentar guardado
@@ -418,7 +441,22 @@ export default function HistoriaApp({ on_exit }: { on_exit: () => void }) {
             Al conquistar un país se abren: {siguientes.map((n) => find_country_by_name_en(n)?.name_es ?? n).join(', ')}.
           </p>
         )}
-        {!hay_sesion() && <p className="text-xs text-radar-400">Sin sesión online el progreso no se guarda.</p>}
+        {!hay_sesion() && (
+          <div data-testid="historia-aviso-registro" role="note" className="rounded border-2 border-amber-400 bg-amber-400/10 p-2 text-xs text-amber-300">
+            <p className="font-bold">Para guardar tu avance y tu progreso debes registrarte o iniciar sesión.</p>
+            <p className="mt-1 text-amber-300/80">Sin cuenta puedes jugar, pero el progreso se pierde al recargar.</p>
+            {on_login && (
+              <button type="button" data-testid="historia-login" className="btn btn-primary mt-2 min-h-11 w-full" onClick={on_login}>
+                Iniciar sesión / Registrarse
+              </button>
+            )}
+          </div>
+        )}
+        {on_ver_ranking && (
+          <button type="button" data-testid="historia-ver-ranking" className="btn min-h-11 border-amber-400/60 text-amber-300" onClick={on_ver_ranking}>
+            🌍 Ver ranking global
+          </button>
+        )}
         <button type="button" data-testid="historia-zarpar" disabled={!elegido || bloqueado(elegido.name_en)} className="btn btn-primary min-h-11 disabled:opacity-40" onClick={() => elegido && void zarpar(elegido)}>
           ⚓ Zarpar
         </button>

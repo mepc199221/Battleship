@@ -1,6 +1,6 @@
 import { api_error, type http_method, type http_transport } from '../http';
 import { accuracy_of, sort_ranking } from './format';
-import type { match_item, ranking_row } from './types';
+import type { match_item, ranking_global_response, ranking_row } from './types';
 
 export interface mock_ranking_api extends http_transport {
   calls: Array<{ method: http_method; path: string }>;
@@ -30,8 +30,19 @@ export const sample_ranking: ranking_row[] = [
   { user_id: 'u_marco', nickname: 'marco', general_seed: 'marco', wins: 3, losses: 3, accuracy: 28.9 },
 ];
 
+/** Ranking global de ejemplo (modo historia): yo soy el segundo. */
+export const sample_ranking_global: ranking_global_response = {
+  entries: [
+    { rank: 1, nickname: 'almirante', puntos_totales: 4200, estrellas_totales: 21, conquistados: 9, is_me: false },
+    { rank: 2, nickname: 'comandante', puntos_totales: 1800, estrellas_totales: 8, conquistados: 4, is_me: true },
+    { rank: 3, nickname: 'lucia', puntos_totales: 900, estrellas_totales: 4, conquistados: 2, is_me: false },
+  ],
+  me: { rank: 2, puntos_totales: 1800, estrellas_totales: 8, conquistados: 4 },
+  total_jugadores: 3,
+};
+
 /** Doble de `/api/ranking`, `/api/matches` y `/api/matches/export` que implementa `http_transport`. */
-export function create_mock_ranking_api(initial?: { rows?: ranking_row[]; matches?: match_item[] }): mock_ranking_api {
+export function create_mock_ranking_api(initial?: { rows?: ranking_row[]; matches?: match_item[]; global?: ranking_global_response }): mock_ranking_api {
   const rows = initial?.rows ?? sample_ranking;
   let failure: string | null | undefined;
   const mock: mock_ranking_api = {
@@ -49,6 +60,7 @@ export function create_mock_ranking_api(initial?: { rows?: ranking_row[]; matche
         throw new api_error(code, code, 500);
       }
       const url = new URL(path, 'http://mock');
+      if (url.pathname === '/api/historia/ranking') return (initial?.global ?? sample_ranking_global) as T;
       if (url.pathname === '/api/ranking') return { rows: sort_ranking(rows) } as T;
       if (url.pathname === '/api/matches') {
         const start = Number(url.searchParams.get('cursor') ?? 0);

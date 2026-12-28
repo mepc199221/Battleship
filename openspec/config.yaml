@@ -8,12 +8,13 @@ context: |
   Idioma de la documentación y de la interfaz: español. Código en snake_case.
   Pruebas: Playwright (E2E y unitarias, suite actual de 255 pruebas que debe seguir en verde).
   El servidor es la autoridad del juego; el tablero del rival nunca llega al cliente.
+  Datos sensibles (regla obligatoria, docs/seguridad/REGLAS_DATOS_SENSIBLES.md): sin ids de usuario, correos, saldos ni transacciones en el código, registros o errores; lo sensible nuevo se cifra por usuario (api/_lib/cifrado/usuario.ts); todo cambio es aditivo y no rompe lo existente.
 rules:
   tasks:
     - Tareas de máximo 2 horas, cada una con su criterio de aceptación y la prueba que lo verifica.
     - Marcar qué agente las ejecuta (BS-dev-backend-online, BS-dev-frontend-online, BS-QA-e2e-online, BS-QA-seguridad-online).
   proposal:
-    - Incluir una sección «Fuera de alcance» y el impacto en seguridad y privacidad.
+    - Incluir una sección «Fuera de alcance» y el impacto en seguridad y privacidad (datos sensibles cifrados por usuario, sin identificadores en código ni registros, y compatibilidad con lo existente).
 
 # Project context (optional)
 # This is shown to AI when creating artifacts.

@@ -68,3 +68,18 @@ El sistema SHALL mostrar en el selector y el mapa un candado en los países bloq
 #### Scenario: Conquista
 - **WHEN** el jugador conquista un país nuevo
 - **THEN** el diálogo final dice «¡Nuevo país desbloqueado!» y nombra los países abiertos
+
+### Requirement: Entrada única, registro para guardar y rankings
+El sistema SHALL abrir el modo historia únicamente desde la tarjeta destacada de la portada (`home-start-historia`, con «Regístrate para guardar tu progreso»); el menú de modos SHALL ofrecer solo computadora, versus local y online. Sin sesión SHALL permitir jugar con el progreso en memoria, pero SHALL mostrar en el selector el aviso «Para guardar tu avance y tu progreso debes registrarte o iniciar sesión» con el botón `historia-login` («Iniciar sesión / Registrarse») y en el diálogo final «Tu resultado NO se guardó. Regístrate para conservar tu progreso» con su botón; al terminar el acceso (o cancelarlo) SHALL volver al modo historia. La pantalla de ranking SHALL tener dos pestañas distintas (`tablist`, flechas ←/→): «Entre amigos» (victorias online, «Solo tú y tus amigos · partidas online») y «Global» (puntos del modo historia de todos los jugadores registrados, «Todos los jugadores · puntos del modo historia», columnas Puesto · Jugador · Puntos · Estrellas · Países, mi fila resaltada y mi puesto aunque quede fuera del top 20), con estados de carga, vacío, error con reintento y sesión requerida. «Ver ranking» del modo online abre «Entre amigos»; «Ver ranking global» del modo historia abre «Global» (pide acceso si no hay sesión).
+
+#### Scenario: Menú sin historia
+- **WHEN** el jugador ve el menú de modos
+- **THEN** no existe `mode-historia` y la portada ofrece `home-start-historia`
+
+#### Scenario: Registrarse y volver
+- **WHEN** un jugador sin sesión pulsa «Iniciar sesión / Registrarse» en el selector y completa el acceso
+- **THEN** vuelve al selector del modo historia con la sesión activa y sin el aviso
+
+#### Scenario: Dos rankings diferenciados
+- **WHEN** el jugador cambia entre «Entre amigos» y «Global»
+- **THEN** cambian el título, el color, el subtítulo y el contenido, y `aria-selected` indica la pestaña activa

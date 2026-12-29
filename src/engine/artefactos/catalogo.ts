@@ -148,3 +148,11 @@ export function dia_anterior(dia: string): string {
   return d.toISOString().slice(0, 10);
 }
 export const dia_utc = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
+
+/**
+ * Decisión del dueño: las Anclas NO se ganan jugando; solo se obtienen recargando. La fórmula de `calcular_premio` se conserva
+ * (para reactivarla con `ANCLAS_POR_JUGAR=on` en el servidor), pero por defecto no se paga ninguna conquista, estrella ni repetición.
+ */
+export function calcular_premio_vigente(e: entrada_premio, por_jugar: boolean): premio {
+  return por_jugar ? calcular_premio(e) : { asientos: [], total: 0, tope_diario: false };
+}

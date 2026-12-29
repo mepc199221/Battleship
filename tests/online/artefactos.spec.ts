@@ -12,8 +12,10 @@ test.describe.configure({ mode: 'serial' });
 let e: entorno_artefactos;
 test.beforeAll(async () => {
   e = await montar_artefactos();
+  process.env.ANCLAS_POR_JUGAR = 'on'; // la fórmula de premios sigue cubierta; por defecto (apagado) no se paga nada: ver el bloque «sin premios por jugar»
 });
 test.afterAll(async () => {
+  delete process.env.ANCLAS_POR_JUGAR;
   await e.db.close();
 });
 
@@ -336,6 +338,23 @@ test.describe('historia con equipo, premio y devolución', () => {
     expect((await fin(u, ini3.run_id)).cuerpo.anclas.ganados).toBe(30);
     const motivos = (await e.http(e.h.historial, 'GET', u)).cuerpo.movements.map((m: any) => m.reason).reverse();
     expect(motivos).toEqual(['historia_conquista', 'historia_estrella', 'historia_repeticion', 'historia_estrella']);
+  });
+
+  test('por defecto (sin ANCLAS_POR_JUGAR) la conquista, las estrellas y la repetición no pagan y el saldo no cambia', async () => {
+    const antes = process.env.ANCLAS_POR_JUGAR;
+    delete process.env.ANCLAS_POR_JUGAR; // decisión del dueño: las Anclas solo se obtienen recargando
+    try {
+      const u = await e.crear_usuario();
+      const { cuerpo: ini } = await inicio(u);
+      e.reloj.ahora += 1500;
+      const r = await fin(u, ini.run_id);
+      expect(r.estado).toBe(200);
+      expect(r.cuerpo.status).toBe('completada');
+      expect(r.cuerpo.anclas).toMatchObject({ ganados: 0, balance: 0 });
+      expect(await saldo(u)).toBe(0);
+    } finally {
+      if (antes !== undefined) process.env.ANCLAS_POR_JUGAR = antes;
+    }
   });
 
   test('derrota e inválida no pagan; el tope diario recorta el premio', async () => {

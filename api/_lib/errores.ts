@@ -8,6 +8,7 @@ export const codigos_error = {
   config_error: 500,
   // Autenticación por usuario y clave (online-auth-perfil)
   credenciales_invalidas: 401,
+  sesion_invalida: 401,
   usuario_invalido: 400,
   clave_invalida: 400,
   usuario_en_uso: 409,

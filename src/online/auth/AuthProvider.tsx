@@ -4,6 +4,7 @@ import { clear_stored_session, create_auth_service, load_stored_session, save_st
 import { error_message, retry_seconds, type auth_context } from './errors';
 import type { player_profile, session_status } from './types';
 import { normalize_usuario } from './validation';
+import { evento_sesion_caducada } from './renovar';
 
 export type action_result = { ok: true } | { ok: false; message: string; retry_in: number | null };
 
@@ -13,6 +14,8 @@ export interface auth_session {
   profile: player_profile | null;
   /** `true` si el perfil no pudo cargarse del servidor y se muestran datos mínimos. */
   profile_incomplete: boolean;
+  /** `true` si la sesión caducó y no se pudo renovar (hay que iniciar sesión de nuevo). */
+  sesion_caducada: boolean;
   sign_in(usuario: string, clave: string): Promise<action_result>;
   sign_up(usuario: string, clave: string): Promise<action_result>;
   sign_out(): void;
@@ -36,7 +39,20 @@ export function AuthProvider({ children, transport, turnstile_token = 'pendiente
   const [status, set_status] = useState<session_status>(() => (load_stored_session() ? 'cargando' : 'anonimo'));
   const [profile, set_profile] = useState<player_profile | null>(null);
   const [profile_incomplete, set_incomplete] = useState(false);
+  const [sesion_caducada, set_sesion_caducada] = useState(false);
   const alive = useRef(true);
+
+  // La renovación del cliente HTTP falló sin remedio: se vuelve a «sin sesión» con aviso.
+  useEffect(() => {
+    const alcaducar = () => {
+      clear_stored_session();
+      set_profile(null);
+      set_status('anonimo');
+      set_sesion_caducada(true);
+    };
+    window.addEventListener(evento_sesion_caducada, alcaducar);
+    return () => window.removeEventListener(evento_sesion_caducada, alcaducar);
+  }, []);
 
   const open_profile = useCallback(
     async (usuario: string) => {
@@ -84,6 +100,7 @@ export function AuthProvider({ children, transport, turnstile_token = 'pendiente
   const start = useCallback(
     async (tokens: { access_token: string; refresh_token: string }, usuario: string) => {
       save_stored_session({ ...tokens, usuario });
+      set_sesion_caducada(false);
       await open_profile(usuario);
     },
     [open_profile],
@@ -95,6 +112,7 @@ export function AuthProvider({ children, transport, turnstile_token = 'pendiente
       usuario: profile?.usuario ?? null,
       profile,
       profile_incomplete,
+      sesion_caducada,
       sign_in: (usuario, clave) =>
         run('login', async () => {
           const name = normalize_usuario(usuario);
@@ -134,7 +152,7 @@ export function AuthProvider({ children, transport, turnstile_token = 'pendiente
         return result;
       },
     }),
-    [status, profile, profile_incomplete, run, service, start, turnstile_token],
+    [status, profile, profile_incomplete, sesion_caducada, run, service, start, turnstile_token],
   );
 
   return <session_context.Provider value={value}>{children}</session_context.Provider>;

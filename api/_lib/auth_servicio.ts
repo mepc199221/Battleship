@@ -8,6 +8,7 @@ import {
   clave_usuario,
   exigir_cupo_registro,
   exigir_sin_bloqueo,
+  hash_ip,
   politica_ip,
   politica_usuario,
   registrar_fallo,
@@ -39,6 +40,8 @@ export interface cliente_auth {
   /** `admin.signOut(jwt, alcance)`. */
   cerrar_sesiones(jwt: string, alcance: 'others' | 'global'): Promise<void>;
   borrar_usuario(user_id: string): Promise<void>;
+  /** `auth.refreshSession` con el refresh token. `null` si no vale (caducado, revocado o inventado). Supabase lo rota. */
+  renovar_sesion(refresh_token: string): Promise<tokens_sesion | null>;
 }
 
 export interface dependencias_auth {
@@ -213,5 +216,34 @@ export function crear_handlers_auth(dependencias: () => dependencias_auth) {
     },
   });
 
-  return { register, login, change_password, logout_all, delete_account };
+  /**
+   * Renueva la sesión con el refresh token (cuerpo JSON; nunca URL ni cabeceras). Pública: no exige JWT (el access token ya caducó).
+   * Una sola respuesta de fallo (`sesion_invalida`, 401) sin distinguir causas; el token no se registra ni se reporta.
+   */
+  const refresh = crear_handler({
+    metodos: ['POST'],
+    autenticar: false,
+    async ejecutar(ctx) {
+      const d = dependencias();
+      const cuerpo = cuerpo_objeto(ctx.body);
+      const token = cuerpo.refresh_token;
+      // Tamaño y tipo estrictos: los refresh tokens de Supabase son cortos (decenas de caracteres) y sin espacios.
+      if (typeof token !== 'string' || token.length < 8 || token.length > 512 || /\s/.test(token)) throw new ApiError('invalid_request', 'Falta o no es válido el campo refresh_token.');
+      const k_ip = `ref:${hash_ip(obtener_ip(ctx.req), d.sal_ip)}`;
+      await exigir_sin_bloqueo(d.almacen, [k_ip], d.ahora());
+      let sesion: tokens_sesion | null = null;
+      try {
+        sesion = await d.auth.renovar_sesion(token);
+      } catch {
+        sesion = null; // cualquier fallo del proveedor se trata igual y sin propagar el error original (podría citar el token)
+      }
+      if (!sesion) {
+        await registrar_fallo(d.almacen, k_ip, 'ip', politica_ip, d.ahora());
+        throw new ApiError('sesion_invalida', 'La sesión caducó. Inicia sesión de nuevo.');
+      }
+      return { access_token: sesion.access_token, refresh_token: sesion.refresh_token };
+    },
+  });
+
+  return { register, login, change_password, logout_all, delete_account, refresh };
 }

@@ -12,6 +12,7 @@ Cliente React (Vercel) · Supabase (Postgres + Auth por usuario y clave + Realti
 - Límite de intentos con espera exponencial (máx. 15 min) por usuario e IP (hash con sal) y error único `credenciales_invalidas`.
 - `POST /api/auth/register` `{ usuario, clave, turnstile_token }` → sesión
 - `POST /api/auth/login` `{ usuario, clave }` → `{ access_token, refresh_token }`
+- `POST /api/auth/refresh` `{ refresh_token }` (pública, sin JWT; solo por cuerpo) → `200 { access_token, refresh_token }` (el refresh token se rota: el anterior deja de valer). Cualquier fallo → `401 sesion_invalida` sin distinguir causas; límite de intentos fallidos por IP (`429 demasiados_intentos` con `reintentar_en`). El token nunca se registra ni va a Sentry.
 - `POST /api/auth/change-password` `{ clave_actual, clave_nueva }` (cierra las demás sesiones)
 - `POST /api/auth/logout-all` (cierra todas las sesiones)
 - `DELETE /api/account` `{ usuario, clave_actual }` (borra cuenta y datos en cascada)

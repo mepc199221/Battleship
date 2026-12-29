@@ -1,10 +1,16 @@
 import type { item_tienda } from './types';
-import { categorias, items, rarezas, t, texto_precio } from './textos';
+import { useIdiomaOpcional } from '../../i18n/contexto';
+import { categorias, rarezas, t, texto_item, texto_precio } from './textos';
 
 /** Vista previa 2D del artículo (sin WebGL): el icono es decorativo y el texto lleva la información. */
 export function glifo(item: Pick<item_tienda, 'id' | 'kind' | 'slots'>): string {
   if (item.id === 'reparacion') return '❤';
   if (item.id === 'radio') return '📻';
+  if (item.id === 'escudo') return '🛡';
+  if (item.id === 'poder_fuego') return '🔥';
+  if (item.id === 'poder_hielo') return '❄';
+  if (item.id === 'poder_rayo') return '⚡';
+  if (item.id === 'poder_corrosion') return '☣';
   if (item.slots.length > 1) return '👻';
   if (item.slots[0] === 'estela') return '🌊';
   if (item.slots[0] === 'hundimiento') return '💥';
@@ -19,8 +25,8 @@ export interface item_card_props {
 
 /** Tarjeta de la tienda. Estado en texto (no solo color): poseído, límite, faltan N Anclas. */
 export default function ItemCard({ item, balance, on_buy }: item_card_props) {
-  const nombre = items[item.id]?.nombre ?? 'Artículo';
-  const descripcion = items[item.id]?.descripcion ?? '';
+  const idioma = useIdiomaOpcional();
+  const { nombre, descripcion } = texto_item(item.id, idioma);
   const rareza = rarezas[item.rarity];
   const faltan = balance !== null && balance < item.price ? item.price - balance : 0;
   const estado = !item.available ? (item.permanent ? t.tienda.poseido : t.tienda.agotado) : null;

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { equipar, mensaje_error } from './artefactos_api';
 import { glifo } from './ItemCard';
-import { items, nombre_item, ranuras_nombre, rarezas, t } from './textos';
+import { useIdiomaOpcional } from '../../i18n/contexto';
+import { nombre_item, ranuras_nombre, rarezas, t } from './textos';
 import type { equipamiento, item_tienda, ranura } from './types';
 import { ranuras } from '../../engine/artefactos/catalogo';
 
@@ -15,6 +16,7 @@ export interface inventario_tab_props {
 
 /** Inventario: lo que posees y equipar/desequipar cosméticos por ranura. */
 export default function InventarioTab({ catalogo, equipment, on_equipment, on_announce, on_stale }: inventario_tab_props) {
+  const idioma = useIdiomaOpcional();
   const [ocupado, set_ocupado] = useState<string | null>(null);
   const [error, set_error] = useState<string | null>(null);
   const poseidos = catalogo.filter((i) => i.owned > 0);
@@ -27,10 +29,10 @@ export default function InventarioTab({ catalogo, equipment, on_equipment, on_an
       let actual = equipment;
       if (puesto) {
         for (const s of item.slots) actual = (await equipar(s, null)).equipment;
-        on_announce(t.inventario.quitado_ok(nombre_item(item.id)));
+        on_announce(t.inventario.quitado_ok(nombre_item(item.id, idioma)));
       } else {
         actual = (await equipar(item.slots[0] as ranura, item.id)).equipment;
-        on_announce(t.inventario.equipado_ok(nombre_item(item.id)));
+        on_announce(t.inventario.equipado_ok(nombre_item(item.id, idioma)));
       }
       on_equipment(actual);
     } catch (e) {
@@ -51,7 +53,7 @@ export default function InventarioTab({ catalogo, equipment, on_equipment, on_an
           {ranuras.map((s) => (
             <div key={s} className="contents" data-testid={`slot-${s}`} data-item={equipment[s] ?? ''}>
               <dt className="text-radar-400">{ranuras_nombre[s]}</dt>
-              <dd>{equipment[s] ? nombre_item(equipment[s] as string) : t.inventario.vacia}</dd>
+              <dd>{equipment[s] ? nombre_item(equipment[s] as string, idioma) : t.inventario.vacia}</dd>
             </div>
           ))}
         </dl>
@@ -69,7 +71,7 @@ export default function InventarioTab({ catalogo, equipment, on_equipment, on_an
         <ul className="grid gap-2 sm:grid-cols-2">
           {poseidos.map((i) => {
             const puesto = ranuras.some((s) => equipment[s] === i.id);
-            const nombre = items[i.id]?.nombre ?? 'Artículo';
+            const nombre = nombre_item(i.id, idioma);
             return (
               <li key={i.id} data-testid="inv-item" data-item={i.id} data-equipped={puesto ? 'true' : 'false'} className="panel flex min-w-0 items-center gap-3 p-3">
                 <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded border border-radar-600 text-xl">
@@ -80,7 +82,7 @@ export default function InventarioTab({ catalogo, equipment, on_equipment, on_an
                   <span className="text-xs text-radar-400">
                     <span aria-hidden>{rarezas[i.rarity].icono} </span>
                     {rarezas[i.rarity].nombre}
-                    {i.kind === 'consumible' ? ` · ${t.inventario.cantidad(i.owned)}` : ''}
+                    {i.kind !== 'cosmetico' ? ` · ${t.inventario.cantidad(i.owned)}` : ''}
                     {puesto ? ` · ${t.tienda.equipado}` : ''}
                   </span>
                 </div>
@@ -102,7 +104,7 @@ export default function InventarioTab({ catalogo, equipment, on_equipment, on_an
           })}
         </ul>
       )}
-      {poseidos.some((i) => i.kind === 'consumible') && <p className="text-xs text-radar-400">{t.inventario.ayuda_consumibles}</p>}
+      {poseidos.some((i) => i.kind !== 'cosmetico') && <p className="text-xs text-radar-400">{t.inventario.ayuda_consumibles}</p>}
     </div>
   );
 }

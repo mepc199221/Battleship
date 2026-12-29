@@ -248,3 +248,36 @@ html.historia-completa-activa body {
 @media (prefers-reduced-motion: reduce) {
   .menu-opciones-panel { animation: none; }
 }
+
+/* Logo animado (LogoAnimado): arranque y transiciones. Solo CSS/SVG; con movimiento reducido queda un fundido simple. */
+.logo-anim { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.75rem; }
+.logo-anim-svg { filter: drop-shadow(0 0 10px rgba(74, 222, 128, 0.45)); }
+.logo-anim-texto { font-size: 0.8rem; letter-spacing: 0.3em; text-transform: uppercase; color: #4ade80; }
+.logo-anim-completa { position: fixed; inset: 0; z-index: 90; background: #030a07; pointer-events: none; }
+.logo-anim-barrido { transform-box: view-box; transform-origin: 32px 32px; }
+.logo-anim-aro { stroke-dasharray: 1; }
+
+@keyframes logo-barrido { to { transform: rotate(360deg); } }
+@keyframes logo-trazo { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes logo-pulso { 50% { filter: drop-shadow(0 0 18px rgba(74, 222, 128, 0.85)); } }
+@keyframes logo-fundido { 0%, 100% { opacity: 0; } 30%, 70% { opacity: 1; } }
+@keyframes logo-aparece { from { opacity: 0; } to { opacity: 1; } }
+@keyframes logo-ola { 50% { transform: translateX(2px); } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .logo-anim-barrido { animation: logo-barrido 1.8s linear infinite; }
+  .logo-anim-aro { animation: logo-trazo 0.9s ease-out both; }
+  .logo-anim-aro-2 { animation-delay: 0.25s; }
+  .logo-anim-arranque .logo-anim-svg { animation: logo-pulso 1.6s ease-in-out infinite; }
+  .logo-anim-ola { animation: logo-ola 1.4s ease-in-out infinite; }
+  .logo-anim-barco { animation: logo-aparece 0.6s ease-out 0.3s both; }
+  .logo-anim-transicion { animation: logo-fundido 0.45s ease-in-out both; }
+  .logo-anim-transicion .logo-anim-barrido { animation-duration: 0.9s; }
+  .logo-anim-transicion .logo-anim-aro { animation-duration: 0.35s; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .logo-anim-barrido, .logo-anim-aro, .logo-anim-ola, .logo-anim-barco, .logo-anim-svg { animation: none; }
+  .logo-anim-aro { stroke-dasharray: none; }
+  .logo-anim-arranque { animation: logo-aparece 0.3s ease-out both; }
+  .logo-anim-transicion { animation: logo-fundido 0.45s linear both; }
+}

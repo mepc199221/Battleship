@@ -13,9 +13,42 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Batalla Naval" />
+    <style>
+      body { margin: 0; background: #030a07; }
+      #arranque-inicial { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: #030a07; color: #4ade80; font: 12px/1 ui-monospace, monospace; letter-spacing: 0.3em; text-transform: uppercase; }
+      #arranque-inicial svg { filter: drop-shadow(0 0 10px rgba(74, 222, 128, 0.45)); }
+      .ai-aro { stroke-dasharray: 1; }
+      .ai-barrido { transform-box: view-box; transform-origin: 32px 32px; }
+      @media (prefers-reduced-motion: no-preference) {
+        .ai-barrido { animation: ai-giro 1.8s linear infinite; }
+        .ai-aro { animation: ai-trazo 0.9s ease-out both; }
+        #arranque-inicial svg { animation: ai-pulso 1.6s ease-in-out infinite; }
+      }
+      @media (prefers-reduced-motion: reduce) { .ai-aro { stroke-dasharray: none; } #arranque-inicial { animation: ai-fundido 0.3s ease-out both; } }
+      @keyframes ai-giro { to { transform: rotate(360deg); } }
+      @keyframes ai-trazo { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+      @keyframes ai-pulso { 50% { filter: drop-shadow(0 0 18px rgba(74, 222, 128, 0.85)); } }
+      @keyframes ai-fundido { from { opacity: 0; } to { opacity: 1; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Pantalla de arranque: se ve antes de que cargue React y desaparece cuando React monta (sin scripts; compatible con la CSP). -->
+      <div id="arranque-inicial" role="status" data-testid="arranque-inicial">
+        <svg viewBox="0 0 64 64" width="96" height="96" aria-hidden="true" focusable="false">
+          <rect width="64" height="64" rx="14" fill="#06180f" />
+          <circle class="ai-aro" pathLength="1" cx="32" cy="32" r="25" fill="none" stroke="#22c55e" stroke-width="2.4" />
+          <circle cx="32" cy="32" r="14" fill="none" stroke="#22c55e" stroke-width="1.4" opacity="0.55" />
+          <g class="ai-barrido"><path d="M32 32 L32 7 A25 25 0 0 1 53.65 19.5 Z" fill="#4ade80" fill-opacity="0.3" /><path d="M32 32 V7" stroke="#86efac" stroke-width="2" stroke-linecap="round" /></g>
+          <path d="M12 40 H52 L46.5 47.5 H17.5 Z" fill="#e2e8f0" />
+          <rect x="25" y="33" width="12" height="7" rx="1" fill="#cbd5e1" />
+          <rect x="29" y="28.5" width="4" height="4.5" fill="#94a3b8" />
+          <circle cx="47" cy="21.5" r="3" fill="#fbbf24" />
+          <path d="M8 52 Q16 49 24 52 T40 52 T56 52" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" opacity="0.8" />
+        </svg>
+        <span>Cargando…</span>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

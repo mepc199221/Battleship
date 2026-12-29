@@ -30,7 +30,7 @@ test.describe('Recargar Anclas: disponibilidad', () => {
     const errores = errores_consola(page);
     await abrir(page, 'saldo=100');
     await expect(page.getByTestId('artefactos-tab-recargar')).toHaveCount(0);
-    await expect(page.getByRole('tab')).toHaveCount(3);
+    await expect(page.getByRole('tab')).toHaveCount(4);
     await page.waitForTimeout(300);
     expect(await mock<number>(page, 'h => h.calls.length')).toBeGreaterThanOrEqual(1); // preguntó y recibió recargas_no_disponibles
     expect(errores.filter((e) => !/503|Failed to load resource/.test(e))).toEqual([]);
@@ -46,7 +46,7 @@ test.describe('Recargar Anclas: disponibilidad', () => {
     await abrir(page);
     const tab = page.getByTestId('artefactos-tab-recargar');
     await expect(tab).toHaveAccessibleName('Recargar');
-    await page.getByTestId('artefactos-tab-historial').click();
+    await page.getByTestId('artefactos-tab-partidas').click(); // «Recargar» va después de «Partidas»
     await page.keyboard.press('ArrowRight');
     await expect(tab).toBeFocused();
     await expect(tab).toHaveAttribute('aria-selected', 'true');

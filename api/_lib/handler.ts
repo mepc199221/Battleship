@@ -66,7 +66,9 @@ export function crear_handler(opciones: opciones_handler) {
       else res.status(200).json(resultado ?? { ok: true });
     } catch (error) {
       const conocido = error instanceof ApiError ? error : null;
-      if (!conocido || conocido.estado >= 500) await reportar_error(error, user_id).catch(() => undefined);
+      // Los apagados por configuración (recargas, tasa) son esperados: no se reportan.
+      const esperado = conocido?.code === 'recargas_no_disponibles' || conocido?.code === 'tasa_no_disponible';
+      if (!esperado && (!conocido || conocido.estado >= 500)) await reportar_error(error, user_id).catch(() => undefined);
       const final = conocido ?? new ApiError('internal_error', 'Error interno del servidor.');
       res.status(final.estado).json(serializar_error(final));
     }

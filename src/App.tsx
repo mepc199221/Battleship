@@ -492,8 +492,9 @@ export default function App() {
     const con_sesion = hay_sesion();
     return (
       <>
-      <MenuOpciones variante="portada" on_tutorial={start_tour} testid_tutorial="home-start-tour" artefactos={artefactos_menu(true)} />
+      {/* Misma posición (primer hijo) que en la pantalla principal: así la capa se conserva al cambiar de pantalla y puede animar. */}
       <TransicionPantalla clave={clave_transicion} activa={transicion_activa} />
+      <MenuOpciones variante="portada" on_tutorial={start_tour} testid_tutorial="home-start-tour" artefactos={artefactos_menu(true)} />
       <HomePage
         con_sesion={con_sesion}
         on_login={

@@ -99,3 +99,15 @@ export async function fire_by_click(page: Page, label: string, wait_for_enemy = 
   await page.getByTestId(`enemy-cell-${label}`).click();
   if (wait_for_enemy) await wait_for_player_turn(page);
 }
+
+/** Abre el menú lateral «Opciones de juego» (ayuda, idioma, artefactos, aplicación). */
+export async function abrir_menu_opciones(page: Page) {
+  await page.getByTestId('menu-opciones-boton').click();
+  await expect(page.getByTestId('menu-opciones')).toBeVisible();
+}
+
+/** Abre el menú, pulsa un elemento de él y lo deja cerrado si el elemento no lo cierra solo. */
+export async function en_menu_opciones(page: Page, testid: string) {
+  await abrir_menu_opciones(page);
+  await page.getByTestId(testid).click();
+}

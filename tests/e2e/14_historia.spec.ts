@@ -79,8 +79,8 @@ test.describe('modo historia', () => {
     await zarpar(page);
     const desborde = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(await desborde()).toBeLessThanOrEqual(0);
-    await page.getByTestId('historia-izq').click();
-    await expect(page.getByTestId('historia-der')).toBeVisible();
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.getByTestId('historia-pausa')).toBeVisible();
     expect(await desborde()).toBeLessThanOrEqual(0);
   });
 

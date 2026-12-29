@@ -85,6 +85,9 @@ export const items_en: Record<string, { nombre: string; descripcion: string; efe
     descripcion: 'An energy field that absorbs the next 2 hits on your hull; it does not expire until used up. One use per route.',
     efecto: 'Absorbs 2 hits',
   },
+  reparacion: { nombre: 'Repair', descripcion: 'Restores 2 hull points (maximum 5) during a story route.', efecto: 'Restores 2 hull' },
+  radio: { nombre: 'Radio', descripcion: 'Launches a burst of 4 missiles during a story route.', efecto: 'Burst of 4 missiles' },
+  desvio: { nombre: 'Deflect', descripcion: 'Deflects up to 2 missiles aimed at one of your ships into the water. It is declared to the rival before the match starts.', efecto: 'Deflects 2 missiles' },
 };
 
 /** Texto de un artículo en el idioma pedido (inglés solo para la Fase 2; si falta, español). */

@@ -13,7 +13,6 @@ import { useIdiomaOpcional } from '../../i18n/contexto';
 import { icono_poder, poderes_orden } from './poderes';
 import type { anclas_fin, linea_equipo_api } from '../../online/artefactos/types';
 import HistoriaJuego, { type fin_ruta } from './HistoriaJuego';
-import BotonPantallaCompleta from './BotonPantallaCompleta';
 import { use_pantalla_completa, type pantalla_completa } from './pantalla_completa';
 import { use_proteger_partida } from '../../hooks/use_proteger_partida';
 import type { partida_guardada, partida_historia } from '../../services/partida_en_curso';
@@ -399,12 +398,14 @@ function HistoriaFlujo({ on_exit, on_login, on_ver_ranking, restaurada = null, o
                       Puntos de historia: <b className="tabular-nums text-amber-400">{cierre.puntos_totales}</b>
                     </p>
                   )}
-                  {cierre.anclas && (
+                  {cierre.anclas && (cierre.anclas.ganados > 0 || Object.keys(cierre.anclas.devueltos ?? {}).length > 0) && (
                     <div data-testid="historia-fin-anclas" role="status" data-ganados={cierre.anclas.ganados} className="mt-2 rounded border border-amber-400/60 p-2 text-sm text-amber-300">
-                      <p className="font-bold">
-                        <span aria-hidden>{moneda.simbolo} </span>
-                        {cierre.anclas.ganados > 0 ? textos_art.historia.ganadas(cierre.anclas.ganados) : textos_art.historia.ninguna}
-                      </p>
+                      {cierre.anclas.ganados > 0 && (
+                        <p className="font-bold">
+                          <span aria-hidden>{moneda.simbolo} </span>
+                          {textos_art.historia.ganadas(cierre.anclas.ganados)}
+                        </p>
+                      )}
                       {cierre.anclas.tope_diario && <p data-testid="historia-fin-anclas-tope" className="text-xs">{textos_art.historia.tope}</p>}
                       <p className="text-xs">{textos_art.historia.balance(cierre.anclas.balance)}</p>
                       {Object.keys(cierre.anclas.devueltos ?? {}).length > 0 && (
@@ -567,7 +568,6 @@ function HistoriaFlujo({ on_exit, on_login, on_ver_ranking, restaurada = null, o
         <button type="button" data-testid="historia-salir" className="btn min-h-11" onClick={on_exit}>
           Salir del modo historia
         </button>
-        <BotonPantallaCompleta pc={pc} className="min-h-11" />
       </section>
     </div>
   );

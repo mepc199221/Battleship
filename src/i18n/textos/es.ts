@@ -13,6 +13,14 @@ export const es = {
   'moneda.nombre_one': 'Ancla',
   'moneda.nombre_other': 'Anclas',
 
+  // Artículo de partida «Desvío» y errores de sala «artefactos» (la pantalla lee `src/online/artefactos/textos.ts`; claves previstas para i18n)
+  'artefactos.item.desvio.nombre': 'Desvío',
+  'artefactos.item.desvio.descripcion': 'Desvía hacia el agua hasta 2 misiles que apunten a uno de tus buques.',
+  'artefactos.sala.regla_clasica': 'Clásica',
+  'artefactos.sala.regla_artefactos': 'Artefactos',
+  'artefactos.error.items_not_allowed': 'Esta sala es clásica: no admite artículos.',
+  'artefactos.error.not_owned': 'No tienes ese artículo.',
+
   'comun.nivel_1': 'Recluta',
   'comun.nivel_2': 'Veterano',
   'comun.nivel_3': 'Élite',
@@ -50,6 +58,16 @@ export const es = {
   'home.reto.texto': 'Un clip de 20 segundos para mandar el reto por WhatsApp: «Ven y prueba, te reto a una batalla naval».',
   'home.reto.whatsapp': 'Retar por WhatsApp',
   'home.reto.descargar': 'Descargar clip',
+  'home.clips.grupo': 'Clips para compartir',
+  'home.clips.pausar': 'Pausar clip',
+  'home.clips.reproducir': 'Reproducir clip',
+  'home.clips.compartir': '🎬 Compartir',
+  'home.clips.estado_compartido': 'Compartido.',
+  'home.clips.estado_whatsapp': 'Se abrió WhatsApp con el reto: pega el clip descargándolo abajo.',
+  'home.clips.estado_descargado': 'Clip descargado: adjúntalo en WhatsApp y pega el mensaje del reto.',
+  'home.clips.anterior': 'Clip anterior',
+  'home.clips.siguiente': 'Clip siguiente',
+  'home.clips.elegir': 'Elegir clip',
 
   'home.generales.titulo': 'Un general por país',
   'home.generales.etiqueta': 'General de {pais}',

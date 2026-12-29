@@ -10,6 +10,7 @@ import { handlers_salas as h } from '../_lib/rooms/deps_reales.js';
 export default despachar({
   crear: h.create,
   join: h.join,
+  info: h.info,
   ready: h.ready,
   shoot: h.shoot,
   state: h.state,

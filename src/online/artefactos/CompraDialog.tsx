@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { comprar, es_fallo_de_red, mensaje_error, nueva_idem_key } from './artefactos_api';
-import { items, t, texto_anclas, texto_precio } from './textos';
+import { useIdiomaOpcional } from '../../i18n/contexto';
+import { t, texto_anclas, texto_item, texto_precio } from './textos';
 import type { comprar_respuesta, item_tienda } from './types';
 
 export interface compra_dialog_props {
@@ -18,7 +19,8 @@ export interface compra_dialog_props {
  * de red la reutiliza y no cobra dos veces) y errores por código.
  */
 export default function CompraDialog({ item, balance, on_close, on_done, on_stale }: compra_dialog_props) {
-  const nombre = items[item.id]?.nombre ?? 'Artículo';
+  const idioma = useIdiomaOpcional();
+  const nombre = texto_item(item.id, idioma).nombre;
   const tope = item.permanent ? 1 : Math.max(1, Math.min(99, item.max_stock - item.owned));
   const [qty, set_qty] = useState(1);
   const [enviando, set_enviando] = useState(false);

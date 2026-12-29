@@ -69,6 +69,8 @@ export interface shot_entry {
   label: string;
   outcome: shot_outcome;
   ship_name?: string;
+  /** Desvío: el misil del enemigo cayó en agua en `label` en lugar de la casilla apuntada. */
+  deflected?: boolean;
 }
 
 /** Conocimiento aprendido de partidas anteriores que usa la IA enemiga. */
@@ -107,4 +109,9 @@ export interface game_state {
   shots_history: shot_entry[];
   learning: ai_learning | null;
   power_ups: power_ups_state;
+  /**
+   * Práctica con artículos (Fase 3, solo contra la computadora): los artículos se usan SIN consumirlos del inventario, sin premios y la
+   * memoria de la IA no aprende de la partida. Ausente = partida normal.
+   */
+  practice?: { desvio_charges: number } | null;
 }

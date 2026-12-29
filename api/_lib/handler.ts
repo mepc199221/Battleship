@@ -9,6 +9,8 @@ export interface peticion_api {
   headers: Record<string, string | string[] | undefined>;
   body?: unknown;
   query?: Record<string, string | string[] | undefined>;
+  /** Cuerpo sin interpretar (texto exacto recibido): lo rellena el envoltorio de `api/artefactos` para verificar firmas de webhooks. */
+  rawBody?: string;
 }
 
 export interface respuesta_api {

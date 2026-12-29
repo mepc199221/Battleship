@@ -98,16 +98,36 @@ export interface historial_respuesta {
   next_cursor: string | null;
 }
 
+/** Partida de una sala «artefactos» (`GET /api/artefactos/partidas`; historial aparte, fuera de «Mi récord» y del ranking). */
+export interface partida_artefactos {
+  room_id: string;
+  won: boolean;
+  /** Milisegundos Unix. */
+  finished_at: number;
+  shots: number;
+  hits: number;
+  opponent_shots: number;
+  opponent_hits: number;
+  opponent_nickname: string;
+}
+export interface partidas_respuesta {
+  matches: partida_artefactos[];
+  /** Cursor opaco; `null` si no hay más. */
+  next_cursor: string | null;
+}
+
 /** Equipo de una ruta de historia (se declara en `POST /api/historia/inicio`, campo opcional `equipo`). */
 export interface linea_equipo_api {
-  item_id: 'reparacion' | 'radio';
-  /** 1..2; total ≤ 4 unidades. */
+  item_id: 'reparacion' | 'radio' | 'escudo' | 'poder_fuego' | 'poder_hielo' | 'poder_rayo' | 'poder_corrosion';
+  /** 1..2 (Escudo y poderes: 1); total ≤ 4 unidades y ≤ 2 entre Escudo y poderes. */
   qty: number;
 }
-/** Uso de un consumible durante la ruta (`POST /api/historia/fin`, campo opcional `usos`; sin `item` = radio). */
+/** Uso de equipo durante la ruta (`POST /api/historia/fin`, campo opcional `usos`; sin `item` = radio). `x`,`y` solo en rayo y corrosión. */
 export interface uso_api {
   t: number;
-  item?: 'radio' | 'reparacion';
+  item?: 'radio' | 'reparacion' | 'escudo' | 'fuego' | 'hielo' | 'rayo' | 'corrosion';
+  x?: number;
+  y?: number;
 }
 /** Añadido a la respuesta de `POST /api/historia/fin` cuando hay sesión con monedero. */
 export interface anclas_fin {
@@ -133,3 +153,65 @@ export const errores_artefactos = {
   loadout_invalid: 422,
 } as const;
 export type codigo_error_artefactos = keyof typeof errores_artefactos;
+
+// ── Recargas (Fase 4): contrato en docs/artefactos/RECARGAS.md ─────────────────────────────────────────────────────────────
+export type metodo_recarga = 'stripe' | 'paypal' | 'pago_movil' | 'transferencia';
+export type estado_recarga = 'pendiente' | 'por_verificar' | 'pagado' | 'fallido' | 'reembolsado' | 'contracargo' | 'expirado' | 'rechazado';
+export const metodos_ves: readonly metodo_recarga[] = ['pago_movil', 'transferencia'];
+
+export interface paquete_recarga_api {
+  id: string;
+  /** Anclas totales (con bonus). */
+  anclas: number;
+  bonus_pct: number;
+  /** Precio en centavos de USD, impuestos incluidos. */
+  usd_minor: number;
+}
+/** `GET /api/artefactos/recarga_paquetes`. Con recargas apagadas o sin claves responde `503 recargas_no_disponibles`. */
+export interface recarga_paquetes_respuesta {
+  terminos: string;
+  moneda: 'USD';
+  metodos: metodo_recarga[];
+  paquetes: paquete_recarga_api[];
+  limites: { dia: number; dia_usd_minor: number };
+  /** Solo si los bolívares están activados y hay tasa vigente. */
+  ves?: { tasa: string; tasa_at: string; vigencia_min: number; precios: Record<string, number> };
+}
+export interface recarga_pedido {
+  /** Referencia opaca del pedido (la de `?recarga=`). */
+  ref: string;
+  metodo: metodo_recarga;
+  estado: estado_recarga;
+  paquete_id: string;
+  anclas: number;
+  usd_minor: number;
+  creado_at: string;
+  expira_at: string;
+  /** Página de pago alojada por la pasarela (solo USD y mientras esté pendiente). */
+  url?: string;
+  ves?: {
+    ves_minor: number;
+    tasa: string;
+    tasa_at: string;
+    vence_at: string;
+    codigo: string;
+    referencia_enviada: boolean;
+    reclamo: boolean;
+    instrucciones?: Record<string, string> | null;
+  };
+  replay?: boolean;
+  aviso?: 'reclamo';
+}
+export interface recibo_recarga {
+  ref: string;
+  fecha: string;
+  metodo: metodo_recarga;
+  estado: estado_recarga;
+  paquete_id: string;
+  anclas: number;
+  usd_minor: number;
+  ves_minor?: number;
+}
+export interface recibos_respuesta {
+  recibos: recibo_recarga[];
+}

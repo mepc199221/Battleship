@@ -18,7 +18,7 @@ test.describe('recursos a prueba de prefijo', () => {
   });
 
   test('ningún componente referencia recursos públicos con "./" relativo al documento', () => {
-    for (const f of ['src/components/DemoVideo.tsx', 'src/components/RetoClip.tsx', 'src/components/HomePage.tsx', 'src/online/share.ts']) {
+    for (const f of ['src/components/DemoVideo.tsx', 'src/components/ClipsCarrusel.tsx', 'src/data/clips_compartir.ts', 'src/components/HomePage.tsx', 'src/online/share.ts']) {
       expect(readFileSync(f, 'utf8'), f).not.toMatch(/['"`]\.\/(demo|favicon|icons|manifest)/);
     }
   });

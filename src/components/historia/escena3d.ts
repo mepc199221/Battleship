@@ -9,6 +9,7 @@ const altura_camara = 4;
 /** Cabeceo para que el horizonte quede en y = 0,4 de la pantalla (igual que el motor). */
 const cabeceo = Math.atan(0.2 * Math.tan(THREE.MathUtils.degToRad(fov / 2)));
 const y_min = 0.41;
+const arco_vida = 0.3;
 
 interface entrada {
   raiz: THREE.Group;
@@ -17,7 +18,16 @@ interface entrada {
   tipo: tipo_objeto;
   fase: number;
   vida: number;
+  /** Marcas de estado sobre la barra de vida: llama (Fuego), rombo (Corrosión) y cristal (Hielo). Formas distintas, no solo color. */
+  marca_fuego: THREE.Mesh;
+  marca_corrosion: THREE.Mesh;
+  marca_hielo: THREE.Mesh;
 }
+
+/** Colores de los destellos de poderes (cian = Escudo y Hielo, naranja = Fuego, verde = Corrosión, blanco = Rayo). */
+type color_destello = 'cian' | 'naranja' | 'verde' | 'blanco';
+const colores_destello: Record<color_destello, number> = { cian: 0x67e8f9, naranja: 0xff6a00, verde: 0xa3e635, blanco: 0xfffbeb };
+const lista_colores: color_destello[] = ['cian', 'naranja', 'verde', 'blanco'];
 
 interface particula {
   mesh: THREE.Mesh;
@@ -66,6 +76,20 @@ export class Escena3D implements vista_historia {
   private calidad_baja = false;
   /** Partículas permitidas a la vez (se recorta en calidad reducida). */
   private max_particulas = 64;
+  /** Escudo: esfera de malla alrededor del barco (cian con 2 impactos, ámbar con 1) y destellos/arcos de los poderes (grupos fijos). */
+  private escudo!: THREE.Mesh;
+  private mat_escudo!: Record<'entero' | 'dañado', THREE.MeshBasicMaterial>;
+  private destellos: { mesh: THREE.Mesh; t: number; dur: number; base: number; crece: boolean }[] = [];
+  private mats_destello!: Record<color_destello, THREE.MeshBasicMaterial>;
+  private arcos: { mesh: THREE.Mesh; t: number }[] = [];
+  private geo_marca_fuego = new THREE.ConeGeometry(0.28, 0.6, 6);
+  private geo_marca_corrosion = new THREE.OctahedronGeometry(0.3, 0);
+  private geo_marca_hielo = new THREE.BoxGeometry(0.4, 0.4, 0.4);
+  private mats_marca: Record<'fuego' | 'corrosion' | 'hielo', THREE.MeshBasicMaterial> = {
+    fuego: new THREE.MeshBasicMaterial({ color: 0xff6a00, depthTest: false }),
+    corrosion: new THREE.MeshBasicMaterial({ color: 0xa3e635, depthTest: false }),
+    hielo: new THREE.MeshBasicMaterial({ color: 0x67e8f9, depthTest: false }),
+  };
   private espuma_activa = 14;
 
   constructor(private contenedor: HTMLElement, private opciones: opciones_vista) {
@@ -136,6 +160,20 @@ export class Escena3D implements vista_historia {
     this.barco.add(halo);
     this.compartidos.push(geo_halo, mat_halo);
 
+    // Escudo (Fase 2): esfera de malla alrededor del barco, visible mientras le queden impactos por absorber.
+    const geo_escudo = new THREE.SphereGeometry(1, 14, 10);
+    this.mat_escudo = {
+      entero: new THREE.MeshBasicMaterial({ color: 0x7dd3fc, wireframe: true, transparent: true, opacity: 0.75, depthWrite: false }),
+      dañado: new THREE.MeshBasicMaterial({ color: 0xfbbf24, wireframe: true, transparent: true, opacity: 0.75, depthWrite: false }),
+    };
+    this.escudo = new THREE.Mesh(geo_escudo, this.mat_escudo.entero);
+    this.escudo.position.y = 0.45;
+    this.escudo.scale.set(0.95, 0.85, 1.25);
+    this.escudo.visible = false;
+    this.barco.add(this.escudo);
+    this.compartidos.push(geo_escudo, this.mat_escudo.entero, this.mat_escudo.dañado);
+    this.compartidos.push(this.geo_marca_fuego, this.geo_marca_corrosion, this.geo_marca_hielo, ...Object.values(this.mats_marca));
+
     // Partículas (grupo fijo reutilizado) y estela del cañonazo.
     const geo_p = new THREE.SphereGeometry(0.5, 6, 4);
     const mats = { fuego: 0xffa21a, humo: 0x888888, chispa: 0xfff4c2, agua: 0xcfefff };
@@ -151,6 +189,21 @@ export class Escena3D implements vista_historia {
     const geo_rastro = new THREE.BoxGeometry(1, 1, 1);
     const mat_rastro = new THREE.MeshBasicMaterial({ color: 0xfde68a });
     this.compartidos.push(geo_rastro, mat_rastro);
+    // Destellos de poderes (8) y segmentos del Rayo (3: principal + 2 saltos).
+    this.mats_destello = Object.fromEntries(lista_colores.map((c) => [c, new THREE.MeshBasicMaterial({ color: colores_destello[c] })])) as Record<color_destello, THREE.MeshBasicMaterial>;
+    this.compartidos.push(...Object.values(this.mats_destello));
+    for (let i = 0; i < 8; i++) {
+      const mesh = new THREE.Mesh(geo_p, this.mats_destello.cian);
+      mesh.visible = false;
+      this.scene.add(mesh);
+      this.destellos.push({ mesh, t: 1, dur: 1, base: 1, crece: true });
+    }
+    for (let i = 0; i < 3; i++) {
+      const mesh = new THREE.Mesh(geo_rastro, this.mats_destello.blanco);
+      mesh.visible = false;
+      this.scene.add(mesh);
+      this.arcos.push({ mesh, t: 1 });
+    }
     this.rastro = new THREE.Mesh(geo_rastro, mat_rastro);
     this.rastro.visible = false;
     this.scene.add(this.rastro);
@@ -322,11 +375,21 @@ export class Escena3D implements vista_historia {
     const relleno = new THREE.Mesh(this.geo_barra, this.mat_barra[0]);
     relleno.position.z = 0.01;
     barra.add(fondo, relleno);
+    const marca_fuego = new THREE.Mesh(this.geo_marca_fuego, this.mats_marca.fuego);
+    const marca_corrosion = new THREE.Mesh(this.geo_marca_corrosion, this.mats_marca.corrosion);
+    const marca_hielo = new THREE.Mesh(this.geo_marca_hielo, this.mats_marca.hielo);
+    marca_hielo.rotation.set(0.6, 0.6, 0);
+    [marca_fuego, marca_corrosion, marca_hielo].forEach((m, i) => {
+      m.position.set(-0.7 + i * 0.7, 0.62, 0.02);
+      m.renderOrder = 12;
+      m.visible = false;
+      barra.add(m);
+    });
     barra.renderOrder = 10;
     fondo.renderOrder = 10;
     relleno.renderOrder = 11;
     this.scene.add(barra);
-    return { raiz, barra, relleno, tipo: o.tipo, fase: o.id * 1.7, vida: -1 };
+    return { raiz, barra, relleno, tipo: o.tipo, fase: o.id * 1.7, vida: -1, marca_fuego, marca_corrosion, marca_hielo };
   }
 
   actualizar(sim: Simulacion, dt: number): void {
@@ -351,6 +414,14 @@ export class Escena3D implements vista_historia {
     this.barco.position.y = reducido ? 0 : Math.sin(this.reloj * 1.6) * 0.08;
     this.barco.rotation.z = reducido ? 0 : Math.sin(this.reloj * 1.1) * 0.03 - (sim.carril_actual - sim.x_barco) * 0.08;
 
+    // Escudo: visible mientras quedan impactos por absorber (ámbar con el último); pulsa salvo con movimiento reducido.
+    this.escudo.visible = sim.escudo_restante > 0;
+    if (this.escudo.visible) {
+      this.escudo.material = sim.escudo_restante >= 2 ? this.mat_escudo.entero : this.mat_escudo.dañado;
+      const pulso = reducido ? 1 : 1 + Math.sin(this.reloj * 4) * 0.04;
+      this.escudo.scale.set(0.95 * pulso, 0.85 * pulso, 1.25 * pulso);
+    }
+
     // Objetos.
     const vistos = new Set<number>();
     for (const o of sim.objetos) {
@@ -369,6 +440,9 @@ export class Escena3D implements vista_historia {
       if (o.tipo === 'roca') e.raiz.rotation.y = o.id;
       e.barra.position.set(e.raiz.position.x, e.raiz.position.y + s * (o.tipo === 'jefe' ? 1.5 : 1.7), e.raiz.position.z);
       e.barra.scale.setScalar(s);
+      e.marca_fuego.visible = o.quema_prox_ms !== undefined;
+      e.marca_corrosion.visible = (o.corr_restantes ?? 0) > 0;
+      e.marca_hielo.visible = sim.hielo_activo && !o.inmune_hielo;
       if (e.vida !== o.vida) {
         e.vida = o.vida;
         const r = Math.max(0, o.vida / o.vida_max);
@@ -437,6 +511,20 @@ export class Escena3D implements vista_historia {
       p.v.y -= 9 * dt;
       p.mesh.scale.setScalar(p.base * (p.vida / p.max));
     }
+    for (const d of this.destellos) {
+      if (d.t >= d.dur) continue;
+      d.t += dt;
+      const f = Math.min(1, d.t / d.dur);
+      d.mesh.visible = f < 1;
+      // Con movimiento reducido el destello no crece: aparece y se apaga.
+      d.mesh.scale.setScalar(d.base * (d.crece ? 0.4 + f * 0.9 : 1) * (1 - f * f));
+    }
+    for (const a of this.arcos) {
+      if (a.t >= arco_vida) continue;
+      a.t += dt;
+      // El arco parpadea (cada 0,05 s) salvo con movimiento reducido, donde se ve fijo y breve.
+      a.mesh.visible = a.t < arco_vida && (this.opciones.reducido || Math.floor(a.t / 0.05) % 2 === 0 || a.t < 0.05);
+    }
     if (this.rastro_vida > 0) {
       this.rastro_vida -= dt;
       this.rastro.visible = this.rastro_vida > 0;
@@ -487,6 +575,30 @@ export class Escena3D implements vista_historia {
 
   ultimo_disparo(): disparo_dibujado | null {
     return this.ultimo;
+  }
+
+  /** Destello esférico de un poder en un punto de la pantalla (reutiliza un hueco libre del grupo fijo). */
+  private destello(x: number, y: number, altura: number, color: color_destello, tam: number, dur: number): void {
+    const d = this.destellos.find((q) => q.t >= q.dur);
+    if (!d) return;
+    const escala = this.ancho_mundo(x, y, 0.05) / 2;
+    this.en_mar(x, y, altura, d.mesh.position);
+    d.mesh.material = this.mats_destello[color];
+    d.base = tam * escala * 2;
+    d.crece = !this.opciones.reducido;
+    d.t = 0;
+    d.dur = this.opciones.reducido ? Math.min(dur, 0.3) : dur;
+    d.mesh.scale.setScalar(d.base);
+    d.mesh.visible = true;
+  }
+
+  /** Segmento fino entre dos puntos del mundo (arco del Rayo). */
+  private colocar_arco(mesh: THREE.Mesh, a: THREE.Vector3, b: THREE.Vector3): void {
+    const d = a.distanceTo(b);
+    const grosor = 0.05 + d * 0.0008;
+    mesh.position.copy(a).lerp(b, 0.5);
+    mesh.scale.set(grosor, grosor, Math.max(0.01, d));
+    mesh.lookAt(b);
   }
 
   private lanzar(x: number, y: number, altura: number, n: number, fuerza: number, tam: number, vida = 0.6): void {
@@ -566,6 +678,39 @@ export class Escena3D implements vista_historia {
       } else if (e.tipo === 'choque') {
         this.lanzar(e.x, e.y, 0.8, 16, 6, 0.3, 0.7);
         this.sacudida = 0.5;
+      } else if (e.tipo === 'escudo_activado') {
+        const pb = pantalla_barco(x_barco);
+        this.destello(pb.x, pb.y, 0.6, 'cian', 1.6, 0.5);
+      } else if (e.tipo === 'escudo_absorbe') {
+        this.destello(e.x, e.y, 0.8, 'cian', 1.8, 0.45);
+        this.lanzar(e.x, e.y, 0.8, 10, 5, 0.18, 0.5);
+        this.sacudida = 0.2;
+      } else if (e.tipo === 'fuego_activado') {
+        const pb = pantalla_barco(x_barco);
+        this.destello(pb.x, pb.y - 0.05, 1.2, 'naranja', 1.2, 0.5);
+        this.lanzar(pb.x, pb.y - 0.05, 1.2, 8, 3, 0.14, 0.5);
+      } else if (e.tipo === 'hielo_activado') {
+        const pb = pantalla_barco(x_barco);
+        this.destello(pb.x, pb.y, 0.6, 'cian', 3, 0.6);
+      } else if (e.tipo === 'rayo') {
+        // Arco desde el cañón al objetivo principal y de ahí a cada salto de la cadena.
+        let previo = this.canon(x_barco, new THREE.Vector3());
+        e.impactos.forEach((im, i) => {
+          const destino = this.en_mar(im.x, im.y, 0.8, new THREE.Vector3());
+          const arco = this.arcos[i % this.arcos.length];
+          this.colocar_arco(arco.mesh, previo, destino);
+          arco.t = 0;
+          arco.mesh.visible = true;
+          this.destello(im.x, im.y, 0.8, 'blanco', 1.4, 0.35);
+          this.lanzar(im.x, im.y, 0.8, 6, 5, 0.14, 0.4);
+          previo = destino;
+        });
+      } else if (e.tipo === 'corrosion_activada') {
+        this.destello(e.x, e.y, 0.8, 'verde', 1.5, 0.5);
+      } else if (e.tipo === 'quemadura') {
+        this.destello(e.x, e.y, 0.8, 'naranja', 1, 0.35);
+      } else if (e.tipo === 'corrosion_dano') {
+        this.destello(e.x, e.y, 0.8, 'verde', 1, 0.35);
       }
     }
   }

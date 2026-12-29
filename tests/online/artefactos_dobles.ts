@@ -19,7 +19,7 @@ import { crear_base } from './harness';
 export const secreto_jwt = randomBytes(24).toString('hex');
 const tipos: Record<string, string> = {
   p_user: 'uuid', p_run: 'uuid', p_version: 'int', p_qty: 'int', p_asiento: 'jsonb', p_asientos: 'jsonb', p_dia: 'date', p_antes: 'bigint',
-  p_limit: 'int', p_desde: 'timestamptz', p_equipo: 'jsonb', p_usados: 'jsonb', p_started: 'timestamptz', p_seed: 'bigint', p_level: 'int',
+  p_limit: 'int', p_before_ms: 'bigint', p_before_room: 'uuid', p_desde: 'timestamptz', p_equipo: 'jsonb', p_usados: 'jsonb', p_started: 'timestamptz', p_seed: 'bigint', p_level: 'int',
   p_score: 'int', p_hull: 'int', p_shots: 'int', p_hits: 'int', p_duration_ms: 'int', p_stars: 'int', p_devolver: 'boolean',
 };
 
@@ -96,7 +96,7 @@ export interface entorno_artefactos {
   http(handler: (req: peticion_api, res: respuesta_api) => Promise<void>, metodo: string, quien: string | null, cuerpo?: unknown, query?: Record<string, string>): Promise<{ estado: number; cuerpo: any }>;
 }
 
-export async function montar_artefactos(opciones: { cripto?: ReturnType<typeof crear_cripto>; semillas?: number[] } = {}): Promise<entorno_artefactos> {
+export async function montar_artefactos(opciones: { cripto?: ReturnType<typeof crear_cripto>; semillas?: number[]; simular?: dependencias_historia['simular'] } = {}): Promise<entorno_artefactos> {
   process.env.SUPABASE_JWT_SECRET = secreto_jwt;
   const db = await crear_base();
   const reloj = { ahora: Date.UTC(2027, 0, 5, 12, 0, 0) };
@@ -107,7 +107,7 @@ export async function montar_artefactos(opciones: { cripto?: ReturnType<typeof c
   const simulado = { resultado: (): Record<string, unknown> => ({}) };
   const dh: dependencias_historia = {
     almacen: crear_almacen_historia(() => admin_falso(db)),
-    simular: () => ({ completada: true, derrota: false, puntos: 500, casco: 4, disparos: 10, aciertos: 8, duracion_ms: 1000, estrellas: 2, recogidos: { reparacion: 0, radio: 0 }, radios_usados: 0, reparaciones_usadas: 0, ...simulado.resultado() }) as never,
+    simular: opciones.simular ?? (() => ({ completada: true, derrota: false, puntos: 500, casco: 4, disparos: 10, aciertos: 8, duracion_ms: 1000, estrellas: 2, recogidos: { reparacion: 0, radio: 0 }, radios_usados: 0, reparaciones_usadas: 0, ...simulado.resultado() }) as never),
     nivel_de_pais: (c) => country_catalog.find((x) => x.name_en === c)?.level,
     semilla: () => 4242,
     ahora: () => reloj.ahora,

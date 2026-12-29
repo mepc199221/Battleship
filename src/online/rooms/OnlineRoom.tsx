@@ -7,6 +7,10 @@ import RoomChat from '../chat/RoomChat';
 import type { chat_client } from '../chat/chat_client';
 import OnlineBattle from './OnlineBattle';
 import ShareLink from './ShareLink';
+import LoadoutPanel from './LoadoutPanel';
+import LoadoutPicker from './LoadoutPicker';
+import RulesBadge from './RulesBadge';
+import { sala } from '../artefactos/textos';
 import type { room_client } from './room_client';
 import type { room_events_source } from './room_events';
 import { build_ally_board, outcome_for, shots_by } from './room_view';
@@ -27,6 +31,8 @@ export interface online_room_props {
   on_view_ranking?: () => void;
   /** Abre «Mi récord» desde el fin de partida. */
   on_view_record?: () => void;
+  /** Abre el historial aparte de partidas «artefactos» (solo salas artefactos). */
+  on_view_artifacts?: () => void;
   heartbeat_ms?: number;
   retry_ms?: number;
 }
@@ -38,13 +44,17 @@ const reason_text: Record<end_reason, string> = {
   inactive: 'La sala caducó por inactividad.',
 };
 
-function Placing({ state, on_ready, on_back, busy }: { state: NonNullable<ReturnType<typeof use_online_match>['state']>; on_ready: (b: board) => void; on_back: () => void; busy: boolean }) {
+function Placing({ state, on_ready, on_back, busy, action_error }: { state: NonNullable<ReturnType<typeof use_online_match>['state']>; on_ready: (b: board, item: string | null) => void; on_back: () => void; busy: boolean; action_error: string | null }) {
   const [local, set_local] = useState<board>(create_empty_board);
   const [direction, set_direction] = useState<orientation>('horizontal');
   const opponent_name = state.opponent?.nickname ?? 'el rival';
+  const [item, set_item] = useState<string | null>(null);
+  const artefactos = state.rules === 'artefactos';
 
   return (
     <div data-testid="room-placing" className="space-y-3">
+      {artefactos && <LoadoutPanel state={state} />}
+      {artefactos && !state.my_ready && <LoadoutPicker value={item} on_change={set_item} refresh_key={action_error} disabled={busy} />}
       <p data-testid="room-opponent-ready" data-ready={state.opponent_ready ? 'true' : 'false'} className="panel p-3 text-sm text-radar-300">
         {state.opponent_ready ? `${opponent_name} ya confirmó su flota.` : `${opponent_name} está desplegando su flota en secreto…`}
       </p>
@@ -59,7 +69,7 @@ function Placing({ state, on_ready, on_back, busy }: { state: NonNullable<Return
         <FleetPlacement
           board={local}
           on_change={set_local}
-          on_start={() => on_ready(local)}
+          on_start={() => on_ready(local, item)}
           on_back={on_back}
           country_name={opponent_name}
           direction={direction}
@@ -75,7 +85,7 @@ function Placing({ state, on_ready, on_back, busy }: { state: NonNullable<Return
 }
 
 /** Sala online completa: espera, despliegue secreto, batalla, fin de partida, revancha y chat. */
-export default function OnlineRoom({ code, client, chat, events, on_leave, on_enter_room, on_view_ranking, on_view_record, heartbeat_ms, retry_ms }: online_room_props) {
+export default function OnlineRoom({ code, client, chat, events, on_leave, on_enter_room, on_view_ranking, on_view_record, on_view_artifacts, heartbeat_ms, retry_ms }: online_room_props) {
   const match = use_online_match({ code, client, events, heartbeat_ms, retry_ms });
   const { state, phase } = match;
   const [confirm_leave, set_confirm_leave] = useState(false);
@@ -116,6 +126,12 @@ export default function OnlineRoom({ code, client, chat, events, on_leave, on_en
       <header data-testid="room-header" className="panel flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs text-radar-300">
         <span>
           Sala <b data-testid="room-code" className="tracking-widest text-amber-400">{state.code}</b>
+          {state.rules === 'artefactos' && (
+            <>
+              {' '}
+              <RulesBadge rules={state.rules} />
+            </>
+          )}
         </span>
         {opponent_name && (
           <span data-testid="room-opponent-status" data-connected={state.opponent_connected ? 'true' : 'false'}>
@@ -152,7 +168,7 @@ export default function OnlineRoom({ code, client, chat, events, on_leave, on_en
         </section>
       )}
 
-      {state.status === 'placing' && <Placing state={state} on_ready={(b) => void match.mark_ready(b)} on_back={() => set_confirm_leave(true)} busy={match.busy} />}
+      {state.status === 'placing' && <Placing state={state} on_ready={(b, item) => void match.mark_ready(b, item)} on_back={() => set_confirm_leave(true)} busy={match.busy} action_error={match.action_error} />}
 
       {(state.status === 'battle' || over) && state.opponent && (
         <OnlineBattle state={state} seconds_left={match.seconds_left} busy={match.busy} pending_cell={match.pending_cell} action_error={match.action_error} on_shoot={(cell) => void match.shoot(cell)} on_abandon={() => void match.abandon()} />
@@ -204,12 +220,22 @@ export default function OnlineRoom({ code, client, chat, events, on_leave, on_en
               </p>
             </div>
           )}
-          {on_view_ranking && (
+          {state.rules === 'artefactos' && (
+            <p data-testid="room-endgame-rules" className="text-xs text-amber-300">
+              {sala.regla.fin_nota}
+            </p>
+          )}
+          {state.rules === 'artefactos' && on_view_artifacts && (
+            <button type="button" data-testid="room-view-artifacts" className="btn" onClick={on_view_artifacts}>
+              {sala.regla.ver_partidas}
+            </button>
+          )}
+          {on_view_ranking && state.rules !== 'artefactos' && (
             <button type="button" data-testid="room-view-ranking" className="btn" onClick={on_view_ranking}>
               Ver ranking
             </button>
           )}
-          {on_view_record && (
+          {on_view_record && state.rules !== 'artefactos' && (
             <button type="button" data-testid="room-view-record" className="btn" onClick={on_view_record}>
               Mi récord
             </button>

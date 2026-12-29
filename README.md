@@ -193,6 +193,7 @@ El menú **Modo de juego** (arriba, en la fase del mapa) permite elegir computad
 - **Recompensas y pantalla completa:** en los niveles 2 y 3 aparecen cajas en los carriles: **Reparación** (corazón, +1 de casco) y **Radio** (aparato con antena, se guarda en la bodega, máx. 2). El Radio se lanza con el botón, la tecla **R** o la voz («radio») y dispara una ráfaga de 4 misiles (enfriamiento de 1,5 s). El botón **Pantalla completa** del modo historia usa la Fullscreen API (o un respaldo CSS en iPhone); en el teléfono intenta bloquear la orientación horizontal y avisa «Gira el teléfono» si está en vertical.
 
 - **Entrada:** el único acceso es la tarjeta destacada de la portada («Regístrate para guardar tu progreso»); ya no está en el menú de modos.
+- **Escudo y poderes elementales (Fase 2):** desde «Mi equipo» (con sesión) se llevan al modo historia el **Escudo** y los poderes **Fuego**, **Hielo**, **Rayo** y **Corrosión** (1 unidad de cada uno por ruta, máximo 2 entre Escudo y poderes y 4 unidades en total; los límites se explican en pantalla). En la ruta aparecen sus botones con tecla **1** a **5** (Escudo, Fuego, Hielo, Rayo, Corrosión) y voz («escudo», «hielo», «rayo», «corrosión», «poder de fuego»; «fuego» solo sigue disparando). Los poderes comparten un enfriamiento de 3 s visible en una barra; Fuego y Hielo muestran su duración restante y el Escudo sus impactos. **Rayo** y **Corrosión** se apuntan: botón o tecla, y luego toque/clic sobre el objetivo, o flechas + Enter (Esc cancela); sin objetivos no se gasta. Los efectos (arcos, escudo, marcas ▲ ◆ ❄) existen en 3D y 2D y respetan `prefers-reduced-motion`. El diálogo final lista el equipo usado y lo devuelto. Números y balance: `docs/artefactos/BALANCE_FASE2.md`.
 - **Guardar el progreso exige cuenta:** sin sesión se puede jugar, pero el progreso vive solo en memoria. El selector y el diálogo final lo avisan («Tu resultado NO se guardó») con el botón «Iniciar sesión / Registrarse», que lleva al acceso online y, al terminar o cancelar, vuelve al modo historia. Si el despliegue no tiene el modo online activo solo se muestra el aviso.
 - **Dos rankings diferentes** (pantalla «Ranking», dos pestañas): **Entre amigos** (verde; victorias en partidas online contra tus amigos) y **Global** (ámbar; puntos del modo historia de todos los jugadores registrados: Puesto · Jugador · Puntos · Estrellas · Países; tu fila resaltada y tu puesto aunque estés fuera del top 20; requiere sesión). «Ver ranking» del modo online abre «Entre amigos»; «Ver ranking global» del modo historia abre «Global».
 
@@ -246,6 +247,22 @@ Si se recarga la página por error, la partida no se pierde:
 - Solo estado de juego (nada de ids, correos ni datos de cuenta). Versión 1, caduca a las 12 h; lo corrupto, caducado o de otra versión se ignora y se borra.
 - Se borra al terminar la partida o al salir a propósito (**Inicio**, tutorial, cambio de modo o empezar otra). Las salas online ya sobreviven por su URL `/sala/<código>` y el estado en el servidor.
 - Pruebas: `?sin_persistencia=1` desactiva guardar y restaurar. En `?test_mode=true` la persistencia sigue activa (la semilla fija se respeta porque la semilla del enemigo va dentro de lo guardado).
+## Clips para compartir (portada)
+
+La portada tiene un **carrusel de clips verticales 9:16** (`src/components/ClipsCarrusel.tsx`, datos en `src/data/clips_compartir.ts`) para retar a los amigos por WhatsApp:
+
+1. **Reta a tus amigos** (`public/demo/reto_vertical.mp4/.webm/.jpg`, ~20 s): partida contra la computadora.
+2. **Reto: Modo historia** (`public/demo/historia_vertical.mp4/.webm/.jpg`, ~28 s, segundo episodio): conversación de chat que reta al amigo, intercalada con metraje REAL del modo historia (mapa con candados, rocas, barcos, misiles, cambio de carril, jefe, victoria y campaña).
+
+Cada diapositiva tiene póster, reproducir/pausar (nada se reproduce solo; solo la diapositiva visible carga y suena), título, descripción y **Compartir** con su propio texto de reto: Web Share con el archivo si el navegador lo permite; si no, WhatsApp (`wa.me`) con el texto y la URL; y descarga del MP4 como último recurso. Flechas, puntos, teclado ← →, deslizar (scroll-snap y puntero) y `prefers-reduced-motion`. Cada clip es un dato con `idioma` y `reto` con marcador `{url}` (preparado para añadir versiones en otros idiomas).
+
+Regenerar el clip del modo historia (Windows, ffmpeg y `video/.venv` con edge-tts; detalles y guion en `docs/diseno/GUION_VIDEO.md`):
+
+```bash
+node scripts/grabar_historia.mjs            # metraje real (390x844 a factor 2) → video/public/generado/historia/ (PW_PORT=<puerto libre>)
+cd video && npm ci && npm run render:historia   # voz + montaje + mezcla → public/demo/historia_vertical.*
+node scripts/qc_videos.mjs                  # control de calidad (formato, duración, códecs, sonoridad, pico, negros, pósters)
+```
 
 ## Memoria de la IA y bitácora de partidas
 
@@ -318,6 +335,9 @@ Variables de entorno: copia `.env.example` a `.env` (nunca se versiona). Las mig
 
 - **Locales:** `npx playwright test` (incluye un servidor simulado del modo online, sin red).
 - **Reales contra QA:** guiones en `scripts/qa_real/` — usuarios de prueba `qa_*`, partidas de 2 y 4 jugadores con un oráculo que valida cada disparo, dos navegadores visibles (`ui_dos_navegadores.mjs`, `ui_continuar.mjs`), fase de seguridad (tokens falsos, acceso cruzado, Realtime, fuerza bruta) y `analisis_db.mjs`, que compara la base de datos con lo jugado (disparos, tableros, ganador, resultados, chat y cierre por cron). Requieren las credenciales de QA en `.env` y no se ejecutan en CI.
+
+### Recargas de Anclas (Fase 4, apagadas por defecto)
+Pestaña «Recargar» de Artefactos: paquetes con precio fijo en el servidor, pago con tarjeta o Google Pay (Stripe) o PayPal en la página de la pasarela, y opcionalmente en bolívares (pago móvil o transferencia con tasa y cotización bloqueada, confirmación por el dueño). Solo se acreditan Anclas por aviso firmado de la pasarela o conciliación; el saldo y los pedidos van cifrados por usuario. Se activa con `RECARGAS=on` y claves en Vercel: pasos en `docs/artefactos/RECARGAS_ACTIVACION.md`, diseño en `docs/artefactos/RECARGAS.md`, borradores legales (requieren abogado) en `docs/legal/`.
 
 ## Stack tecnológico
 

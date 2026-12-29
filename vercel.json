@@ -22,6 +22,7 @@
     { "source": "/spa", "destination": "/es", "permanent": false },
     { "source": "/eng", "destination": "/en", "permanent": false }
   ],
+  "crons": [{ "path": "/api/artefactos/recarga_conciliar", "schedule": "17 5 * * *" }],
   "functions": {
     "api/**/*.ts": { "maxDuration": 10 }
   },

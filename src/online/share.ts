@@ -63,3 +63,44 @@ export async function share_clip(texto: string): Promise<'shared' | 'downloaded'
     return e instanceof DOMException && e.name === 'AbortError' ? 'cancelled' : 'failed';
   }
 }
+
+/** Clip a compartir (el del reto por defecto). */
+export interface clip_ref {
+  url: string;
+  name: string;
+}
+
+/**
+ * Compartir de un clip del carrusel: 1) Web Share con el archivo si el navegador lo soporta; 2) si no, enlace de WhatsApp con el
+ * texto del reto (incluye la URL del juego); 3) descarga del MP4 como último recurso (ventana bloqueada).
+ */
+export async function share_clip_ref(clip: clip_ref, texto: string): Promise<'shared' | 'whatsapp' | 'downloaded' | 'cancelled'> {
+  const puede = (() => {
+    try {
+      return typeof navigator.share === 'function' && typeof navigator.canShare === 'function' && navigator.canShare({ files: [new File([], clip.name, { type: 'video/mp4' })] });
+    } catch {
+      return false;
+    }
+  })();
+  if (puede) {
+    try {
+      const blob = await (await fetch(clip.url)).blob();
+      const file = new File([blob], clip.name, { type: 'video/mp4' });
+      if (navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: 'Batalla Naval', text: texto });
+        return 'shared';
+      }
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return 'cancelled';
+    }
+  }
+  const w = window.open(whatsapp_url(texto), '_blank', 'noopener,noreferrer');
+  if (w) return 'whatsapp';
+  const a = document.createElement('a');
+  a.href = clip.url;
+  a.download = clip.name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  return 'downloaded';
+}

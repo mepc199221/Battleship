@@ -166,7 +166,9 @@ test.describe('idiomas · portada a 390 px', () => {
   test('portada en inglés sin literales en español visibles (texto propio de la interfaz)', async ({ page }) => {
     await page.goto('/en/?test_mode=true&inicio=on');
     const texto = await page.getByTestId('home-page').innerText();
-    for (const palabra of ['Elija', 'Jugar', 'Despliegue', 'Qué incluye', 'Cómo se juega', 'Un general por país', 'Reta a tus amigos', 'Mira una partida', 'Recluta', 'Veterano']) {
+    // Los títulos de los clips son datos en español (el video está en español); el encabezado de la sección sí se traduce.
+    await expect(page.locator('#clips-titulo')).not.toContainText('Reta a tus amigos');
+    for (const palabra of ['Elija', 'Jugar', 'Despliegue', 'Qué incluye', 'Cómo se juega', 'Un general por país', 'Mira una partida', 'Recluta', 'Veterano']) {
       expect(texto, palabra).not.toContain(palabra);
     }
     await expect(page.getByTestId('home-how-it-works').getByRole('listitem')).toHaveCount(3);

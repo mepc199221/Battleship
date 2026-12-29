@@ -4,10 +4,10 @@
  */
 import { estrellas_totales, paises_desbloqueados, puntos_totales, siguiente_a_desbloquear } from '../../../src/engine/historia/campana.js';
 import { randomUUID } from 'node:crypto';
-import { validar_equipo, type linea_equipo } from '../../../src/engine/artefactos/equipo.js';
+import { id_motor, validar_equipo, type linea_equipo } from '../../../src/engine/artefactos/equipo.js';
 import { ApiError } from '../errores.js';
 import { crear_handler } from '../handler.js';
-import { ConflictoRunEnCurso, EquipoNoPoseido, UsuarioInexistente, duracion_ruta_ms, type pago_historia, type puerto_artefactos_historia, type simulador } from './tipos.js';
+import { ConflictoRunEnCurso, EquipoNoPoseido, UsuarioInexistente, duracion_ruta_ms, type pago_historia, type puerto_artefactos_historia, type ResultadoRuta, type simulador, type tipo_equipo } from './tipos.js';
 import { comprobar_duracion_real, comprobar_trampas, imposible, leer_cuerpo_fin, margen_tiempo_ms } from './validar.js';
 
 export const limite_inicios_hora = 30;
@@ -187,8 +187,8 @@ export function crear_handlers_historia(deps: dependencias_historia) {
           Number.isFinite(r.puntos) && r.puntos >= 0 && r.casco >= 0 && r.casco <= 5 && r.disparos >= 0 && r.aciertos >= 0 &&
           r.aciertos <= r.disparos && r.duracion_ms >= 0 && r.duracion_ms <= ruta + margen_tiempo_ms && !(r.completada && r.derrota);
         if (!coherente) return invalidar();
-        // Un uso del Radio que la simulación no aceptó (sin bodega o en enfriamiento) es un evento imposible: 422.
-        if (r.radios_usados !== undefined && r.radios_usados + (r.reparaciones_usadas ?? 0) < usos.length) return invalidar();
+        // Un uso que la simulación no aceptó (sin existencias, en enfriamiento, sin objetivo...) es un evento imposible: 422.
+        if (r.radios_usados !== undefined && usos_aceptados(r) < usos.length) return invalidar();
 
         try {
           comprobar_duracion_real(deps.ahora() - run.started_at, r.duracion_ms);
@@ -201,7 +201,7 @@ export function crear_handlers_historia(deps: dependencias_historia) {
         const filas_antes = status === 'completada' ? await deps.almacen.progreso(ctx.user_id) : [];
         const antes = status === 'completada' ? paises_desbloqueados(filas_antes.map((f) => f.country)) : [];
         const previa = filas_antes.find((f) => f.country === run.country);
-        const usados = { radio: r.radios_usados ?? 0, reparacion: r.reparaciones_usadas ?? 0 };
+        const usados = usados_por_item(r);
         let cierre: Awaited<ReturnType<typeof deps.almacen.registrar_fin>> = null;
         let pago: pago_historia | undefined;
         // El premio se calcula contra el saldo cifrado leído y se aplica con control optimista dentro del cierre: si el monedero
@@ -280,12 +280,32 @@ export function crear_handlers_historia(deps: dependencias_historia) {
   };
 }
 
-/** Equipo declarado → entrada del motor (`undefined` si no hay). */
-function equipo_de(equipo: linea_equipo[] | undefined): { radio?: number; reparacion?: number } | undefined {
+const tipos_motor: readonly tipo_equipo[] = ['radio', 'reparacion', 'escudo', 'fuego', 'hielo', 'rayo', 'corrosion'];
+
+/** Equipo declarado (ids del catálogo) → entrada del motor (`undefined` si no hay). `poder_fuego` → `fuego`, etc. */
+function equipo_de(equipo: linea_equipo[] | undefined): Partial<Record<tipo_equipo, number>> | undefined {
   if (!equipo || equipo.length === 0) return undefined;
-  const r: { radio?: number; reparacion?: number } = {};
-  for (const l of equipo) if (l.item_id === 'radio' || l.item_id === 'reparacion') r[l.item_id] = l.qty;
+  const r: Partial<Record<tipo_equipo, number>> = {};
+  for (const l of equipo) {
+    const t = id_motor(l.item_id) as tipo_equipo;
+    if (tipos_motor.includes(t)) r[t] = l.qty;
+  }
   return r;
+}
+
+/** Usos que la reejecución aceptó (Radio + Reparación + Escudo + poderes). Motores anteriores a la Fase 2 solo informan Radio y Reparación. */
+function usos_aceptados(r: ResultadoRuta): number {
+  const p = r.poderes_usados;
+  return (r.radios_usados ?? 0) + (r.reparaciones_usadas ?? 0) + (r.escudos_usados ?? 0) + (p ? p.fuego + p.hielo + p.rayo + p.corrosion : 0);
+}
+
+/** Unidades usadas por id de CATÁLOGO (la base descuenta `qty_declared - qty_used`; lo no usado se devuelve). */
+function usados_por_item(r: ResultadoRuta): Record<string, number> {
+  const p = r.poderes_usados;
+  return {
+    radio: r.radios_usados ?? 0, reparacion: r.reparaciones_usadas ?? 0, escudo: r.escudos_usados ?? 0,
+    poder_fuego: p?.fuego ?? 0, poder_hielo: p?.hielo ?? 0, poder_rayo: p?.rayo ?? 0, poder_corrosion: p?.corrosion ?? 0,
+  };
 }
 
 /** Si artefactos no está configurado (sin clave de cifrado), historia sigue funcionando sin premio (nunca rompe el cierre). */

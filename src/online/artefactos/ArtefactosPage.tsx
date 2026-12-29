@@ -210,7 +210,7 @@ export default function ArtefactosPage({ on_back, on_balance, initial_tab = 'tie
             )}
           </section>
 
-          <div role="tablist" aria-label={t.pagina.pestanas} className="flex gap-1" onKeyDown={teclas_pestanas}>
+          <div role="tablist" aria-label={t.pagina.pestanas} className="flex flex-wrap gap-1" onKeyDown={teclas_pestanas}>
             {pestanas.map((p) => (
               <button
                 key={p}
@@ -221,7 +221,7 @@ export default function ArtefactosPage({ on_back, on_balance, initial_tab = 'tie
                 aria-selected={pestana === p}
                 aria-controls={`artefactos-panel-${p}`}
                 tabIndex={pestana === p ? 0 : -1}
-                className={`btn min-h-11 flex-1 px-2 ${pestana === p ? 'border-amber-400 text-amber-300 underline underline-offset-4' : ''}`}
+                className={`btn min-h-11 min-w-[6.5rem] flex-1 px-2 ${pestana === p ? 'border-amber-400 text-amber-300 underline underline-offset-4' : ''}`}
                 onClick={() => set_pestana(p)}
               >
                 {p === 'partidas' ? t.partidas.pestana : p === 'recargar' ? t_recarga.pestana : t.pagina[p]}

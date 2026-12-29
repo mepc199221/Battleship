@@ -21,10 +21,10 @@ async function comprar(page: Page, id: string) {
 }
 
 test.describe('Artefactos: tienda', () => {
-  test('muestra el saldo en Anclas y las 16 tarjetas con rareza en texto y precio', async ({ page }) => {
+  test('muestra el saldo en Anclas y las 17 tarjetas con rareza en texto y precio', async ({ page }) => {
     await abrir(page);
     await expect(saldo(page)).toHaveText('500 ⚓ Anclas');
-    await expect(page.getByTestId('item-card')).toHaveCount(16);
+    await expect(page.getByTestId('item-card')).toHaveCount(17);
     const fantasma = tarjeta(page, 'estilo_fantasma');
     await expect(fantasma.getByTestId('item-rarity')).toContainText('Legendaria');
     await expect(fantasma.getByTestId('item-price')).toHaveText('4000 ⚓ Anclas');

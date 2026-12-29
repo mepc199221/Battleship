@@ -27,6 +27,8 @@ export interface online_app_props {
   initial_route?: online_route | null;
   /** Abre directamente el ranking en esta pestaña (p. ej. «Global» desde el modo historia). */
   initial_ranking_tab?: ranking_tab;
+  /** Abre directamente la tienda e inventario de artefactos (desde el menú de opciones). */
+  initial_artefactos?: boolean;
   /** Se llama cuando hay una sesión activa (al terminar el acceso): el modo historia lo usa para volver con la cuenta ya iniciada. */
   on_signed_in?: () => void;
 }
@@ -41,17 +43,18 @@ export default function OnlineApp(props: online_app_props) {
   );
 }
 
-function initial_view(route: online_route | null | undefined, tab?: ranking_tab): view {
+function initial_view(route: online_route | null | undefined, tab?: ranking_tab, artefactos?: boolean): view {
   if (route?.kind === 'room') return { name: 'rooms', code: route.code, nonce: 0 };
   if (route?.kind === 'invite') return { name: 'invite', code: route.code };
   if (route?.kind === 'recarga') return { name: 'artifacts', recarga: route.ref };
+  if (artefactos) return { name: 'artifacts' };
   if (tab) return { name: 'ranking', tab };
   return { name: 'menu' };
 }
 
-function Shell({ on_exit, initial_route, initial_ranking_tab, on_signed_in }: online_app_props) {
+function Shell({ on_exit, initial_route, initial_ranking_tab, initial_artefactos, on_signed_in }: online_app_props) {
   const session = use_session();
-  const [view, set_view] = useState<view>(() => initial_view(initial_route, initial_ranking_tab));
+  const [view, set_view] = useState<view>(() => initial_view(initial_route, initial_ranking_tab, initial_artefactos));
   const [login_requested, set_login_requested] = useState(false);
   const leave = () => {
     push_route(null);

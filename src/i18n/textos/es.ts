@@ -118,4 +118,25 @@ export const es = {
 
   'app.instalar.boton': '⬇ Instalar aplicación',
   'app.instalar.ios': 'Para instalarla: Compartir → Añadir a pantalla de inicio',
+
+  // Menú lateral de opciones de juego
+  'opciones.boton': 'Opciones de juego',
+  'opciones.titulo': 'Opciones de juego',
+  'opciones.cerrar': 'Cerrar el menú de opciones',
+  'opciones.seccion.ayuda': 'Ayuda',
+  'opciones.seccion.idioma': 'Idioma',
+  'opciones.seccion.artefactos': 'Artefactos',
+  'opciones.seccion.aplicacion': 'Aplicación',
+  'opciones.controles.titulo': 'Controles y voz',
+  'opciones.controles.tactil': 'Toque el tablero o el mapa para elegir y disparar. En la historia: deslice el dedo para mover el barco y toque para disparar.',
+  'opciones.controles.teclado': 'Teclado: flechas para mover, Espacio o Enter para disparar, Esc o P para pausar.',
+  'opciones.controles.voz': 'Voz (solo español): pulse el micrófono y diga una orden, por ejemplo:',
+  'opciones.artefactos.abrir': '⚓ Abrir artefactos (tienda e inventario)',
+  'opciones.artefactos.login': 'Iniciar sesión para ver artefactos',
+  'opciones.artefactos.nota_sesion': 'La tienda y el inventario necesitan una cuenta.',
+  'opciones.artefactos.nota_partida': 'Termine la partida en curso para abrir los artefactos.',
+  'opciones.artefactos.lista': 'Qué hace cada artefacto',
+  'opciones.aplicacion.version': 'Versión {version}',
+  'opciones.aplicacion.nueva': 'Hay una versión nueva del juego.',
+  'opciones.aplicacion.actualizar': 'Actualizar ahora',
 } as const;

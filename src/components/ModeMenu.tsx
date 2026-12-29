@@ -1,5 +1,4 @@
 import { useT } from '../i18n/contexto';
-import SelectorIdioma from '../i18n/SelectorIdioma';
 import type { clave_sin_params } from '../i18n/traducir';
 
 export type game_mode = 'cpu' | 'versus' | 'online' | 'historia';
@@ -23,7 +22,6 @@ export default function ModeMenu({ mode, on_change, online_enabled = false }: mo
     <section data-testid="mode-menu" aria-label={t('menu.modo.etiqueta')} className="panel p-3">
       <div className="mb-2 flex items-center justify-between gap-2">
         <div className="text-xs uppercase tracking-[0.25em] text-radar-400">{t('menu.modo.etiqueta')}</div>
-        <SelectorIdioma />
       </div>
       <div role="group" className="grid gap-2 sm:grid-cols-2">
         {options.map((option) => (

@@ -1,12 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import { all_enemy_ship_cells, fire_by_click, speech_mock_script, test_mode_url } from './helpers';
+import { all_enemy_ship_cells, en_menu_opciones, fire_by_click, speech_mock_script, test_mode_url } from './helpers';
 
 const paso = (page: Page, id: string) => expect(page.getByTestId('tour-bubble')).toHaveAttribute('data-step', id);
 
 test.describe('Tutorial interactivo', () => {
   test('señala los elementos reales y avanza cuando la persona hace la acción', async ({ page }) => {
     await page.goto(test_mode_url);
-    await page.getByTestId('tour-open-button').click();
+    await en_menu_opciones(page, 'tour-open-button');
     await expect(page.getByTestId('tour-bubble')).toHaveAttribute('role', 'dialog');
     await paso(page, 'pais');
     await expect(page.getByTestId('tour-next')).toBeDisabled();
@@ -51,7 +51,7 @@ test.describe('Tutorial interactivo', () => {
 
   test('Anterior, Esc, flechas y foco atrapado', async ({ page }) => {
     await page.goto(test_mode_url);
-    await page.getByTestId('tour-open-button').click();
+    await en_menu_opciones(page, 'tour-open-button');
     await page.getByTestId('country-brazil').click();
     await paso(page, 'desplegar');
     await page.getByTestId('tour-prev').click();
@@ -86,7 +86,7 @@ test.describe('Tutorial interactivo', () => {
     await page.getByTestId('home-button').click();
     await page.getByTestId('home-start-cpu').click();
     await expect(page.getByTestId('tour-overlay')).toHaveCount(0);
-    await page.getByTestId('tour-open-button').click();
+    await en_menu_opciones(page, 'tour-open-button');
     await paso(page, 'pais');
   });
 
@@ -97,7 +97,7 @@ test.describe('Tutorial interactivo', () => {
       return route.fulfill({ status: 404, body: '' });
     });
     await page.goto('/?test_mode=true&memoria=on');
-    await page.getByTestId('tour-open-button').click();
+    await en_menu_opciones(page, 'tour-open-button');
     await page.getByTestId('country-brazil').click();
     await page.getByTestId('deploy-fleet-button').click();
     await page.getByTestId('auto-deploy-button').click();
@@ -115,14 +115,14 @@ test.describe('Tutorial interactivo', () => {
   test('con la voz simulada la práctica sigue funcionando', async ({ page }) => {
     await page.addInitScript(speech_mock_script);
     await page.goto(test_mode_url);
-    await page.getByTestId('tour-open-button').click();
+    await en_menu_opciones(page, 'tour-open-button');
     await expect(page.getByTestId('tour-bubble')).toBeVisible();
   });
 
   test('en 390 px el globo cabe en la pantalla y no hay desborde', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(test_mode_url);
-    await page.getByTestId('tour-open-button').click();
+    await en_menu_opciones(page, 'tour-open-button');
     for (const id of ['pais', 'desplegar', 'portaaviones']) {
       await paso(page, id);
       const caja = await page.getByTestId('tour-bubble').boundingBox();
@@ -151,7 +151,7 @@ test.describe('Tutorial interactivo', () => {
     await expect(video.locator('track[kind="captions"]')).toHaveAttribute('srclang', 'es');
     const ancho = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(ancho).toBeLessThanOrEqual(391);
-    await page.getByTestId('home-start-tour').click();
+    await en_menu_opciones(page, 'home-start-tour');
     await expect(page.getByTestId('tour-bubble')).toBeVisible();
   });
 });

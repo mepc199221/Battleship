@@ -1,8 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
+import { abrir_menu_opciones } from './helpers';
 
 /** Idiomas (fases 0 y 1): selector sin sesión, prefijos /es y /en, independencia de la sesión y portada en inglés. */
 const sin_idioma_guardado = { cookies: [], origins: [] };
 const guardado = (page: Page) => page.evaluate(() => localStorage.getItem('battleship.idioma'));
+/** El selector vive en el menú lateral: se abre si hace falta y se pulsa el idioma. */
+const elegir = async (page: Page, i: 'es' | 'en') => {
+  if (!(await page.getByTestId('menu-opciones').isVisible())) await abrir_menu_opciones(page);
+  await page.getByTestId(`language-${i}`).click();
+};
 const sin_desborde = async (page: Page) => {
   const { ancho, visible } = await page.evaluate(() => ({ ancho: document.documentElement.scrollWidth, visible: window.innerWidth }));
   expect(ancho, `desborde horizontal: ${ancho} > ${visible}`).toBeLessThanOrEqual(visible + 1);
@@ -11,6 +17,7 @@ const sin_desborde = async (page: Page) => {
 test.describe('idiomas · selector y resolución', () => {
   test('el selector se ve sin sesión, cambia a inglés sin recargar, guarda la elección y escribe el prefijo', async ({ page }) => {
     await page.goto('/?test_mode=true&inicio=on');
+    await abrir_menu_opciones(page);
     await expect(page.getByTestId('language-selector')).toBeVisible();
     await expect(page.getByTestId('language-es')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('language-en')).toHaveAttribute('aria-pressed', 'false');
@@ -19,7 +26,7 @@ test.describe('idiomas · selector y resolución', () => {
     const api: string[] = [];
     page.on('request', (r) => { if (r.url().includes('/api/')) api.push(r.url()); });
 
-    await page.getByTestId('language-en').click();
+    await elegir(page, 'en');
     await expect(page.getByTestId('home-start-cpu')).toContainText('Play against the computer');
     await expect(page.getByTestId('language-en')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
@@ -33,13 +40,13 @@ test.describe('idiomas · selector y resolución', () => {
 
   test('recargar mantiene el idioma elegido', async ({ page }) => {
     await page.goto('/?test_mode=true&inicio=on');
-    await page.getByTestId('language-en').click();
+    await elegir(page, 'en');
     await expect(page.getByTestId('home-start-cpu')).toContainText('Play against');
     await page.reload();
     await expect(page.getByTestId('home-start-cpu')).toContainText('Play against');
     await page.goto('/?test_mode=true&inicio=on'); // la URL sin prefijo: gana lo guardado
     await expect(page.getByTestId('home-start-cpu')).toContainText('Play against');
-    await page.getByTestId('language-es').click();
+    await elegir(page, 'es');
     await expect(page.getByTestId('home-start-cpu')).toContainText('Jugar contra la computadora');
     expect(new URL(page.url()).pathname).toBe('/es/');
     await page.reload();
@@ -119,7 +126,7 @@ test.describe('idiomas · independencia de la sesión y los ajustes', () => {
     });
     const ajenas = () => page.evaluate(() => Object.fromEntries(Object.entries(localStorage).filter(([k]) => k !== 'battleship.idioma')));
     const antes = await ajenas();
-    await page.getByTestId('language-en').click();
+    await elegir(page, 'en');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     expect(await ajenas()).toEqual(antes);
     expect(await guardado(page)).toBe('en');
@@ -134,7 +141,7 @@ test.describe('idiomas · independencia de la sesión y los ajustes', () => {
     await page.goto('/?test_mode=true');
     await expect(page.getByTestId('mode-menu')).toContainText('Modo de juego');
     await page.getByTestId('mode-versus').click();
-    await page.getByTestId('language-en').click();
+    await elegir(page, 'en');
     await expect(page.getByTestId('mode-menu')).toContainText('Game mode');
     await expect(page.getByTestId('mode-versus')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('mode-versus')).toContainText('2 to 4 players');
@@ -145,7 +152,7 @@ test.describe('idiomas · independencia de la sesión y los ajustes', () => {
     await page.evaluate(() => window.dispatchEvent(new CustomEvent('ba:nueva-version')));
     await expect(page.getByTestId('update-banner')).toContainText('A new version');
     await expect(page.getByTestId('update-reload')).toHaveText('Update now');
-    await page.getByTestId('language-es').click();
+    await elegir(page, 'es');
     await expect(page.getByTestId('update-banner')).toContainText('versión nueva');
     await expect(page.getByTestId('update-reload')).toHaveText('Actualizar ahora');
   });
@@ -158,6 +165,7 @@ test.describe('idiomas · portada a 390 px', () => {
     test(`sin desborde horizontal y con el selector visible (${nombre})`, async ({ page }) => {
       await page.goto(ruta);
       await expect(page.getByTestId('home-page')).toBeVisible();
+      await abrir_menu_opciones(page);
       await expect(page.getByTestId('language-selector')).toBeInViewport();
       await sin_desborde(page);
     });

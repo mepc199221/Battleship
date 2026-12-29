@@ -127,20 +127,20 @@ test.describe('modo historia · teclado y foco (5.2)', () => {
     expect(v.errores).toEqual([]);
   });
 
-  test('foco visible en los controles de la ruta y orden izquierda → pausa → derecha', async ({ page }) => {
+  test('foco visible en los controles de la ruta y orden pantalla completa → escena → pausa', async ({ page }) => {
     await preparar(page);
     await zarpar(page);
-    await page.getByTestId('historia-izq').focus();
+    await page.getByTestId('historia-pausa').focus();
     await page.keyboard.press('Shift+Tab'); // la escena (role=application, tabindex=0) es el elemento anterior
     expect(await activo(page)).toBe('historia-escena');
     expect(await foco_visible(page)).toBe(true);
-    await page.keyboard.press('Tab');
-    expect(await activo(page)).toBe('historia-izq');
+    await page.keyboard.press('Shift+Tab');
+    expect(await activo(page)).toBe('historia-pantalla-completa');
     expect(await foco_visible(page)).toBe(true);
     await page.keyboard.press('Tab');
-    expect(await activo(page)).toBe('historia-pausa');
+    expect(await activo(page)).toBe('historia-escena');
     await page.keyboard.press('Tab');
-    expect(await activo(page)).toBe('historia-der');
+    expect(await activo(page)).toBe('historia-pausa');
   });
 
   test('pantalla final: el foco va al título, luego Reintentar y Volver, con foco visible', async ({ page }) => {
@@ -280,8 +280,8 @@ test.describe('modo historia · movimiento reducido, sonido y pantallas pequeña
     expect(await desborde(page)).toBeLessThanOrEqual(0);
     const caja = (await page.getByTestId('historia-escena').boundingBox())!;
     expect(caja.height).toBeGreaterThanOrEqual(150);
-    await page.getByTestId('historia-izq').scrollIntoViewIfNeeded();
-    await expect(page.getByTestId('historia-der')).toBeVisible();
+    await page.getByTestId('historia-pausa').scrollIntoViewIfNeeded();
+    await expect(page.getByTestId('historia-pausa')).toBeVisible();
     await terminar_ruta(page);
     await expect(page.getByTestId('historia-reintentar')).toBeVisible();
     await page.getByTestId('historia-reintentar').click();

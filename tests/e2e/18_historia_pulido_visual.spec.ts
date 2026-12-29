@@ -126,7 +126,7 @@ test.describe('6.12 pulido visual', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await preparar(page);
     await zarpar(page);
-    for (const id of ['historia-hud', 'historia-escena', 'historia-izq', 'historia-pausa', 'historia-der']) await dentro_del_viewport(page, id);
+    for (const id of ['historia-hud', 'historia-escena', 'historia-pausa']) await dentro_del_viewport(page, id);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     await page.screenshot({ path: 'test-results/historia_movil.png' });
   });

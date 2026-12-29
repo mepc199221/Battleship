@@ -183,30 +183,24 @@ html.historia-completa-activa body {
     background-color: rgba(4, 18, 10, 0.72);
     font-size: 0.8rem;
   }
-  .hist-juego[data-completa='true'] .hist-b-pausa {
+  .hist-juego[data-completa='true'] .hist-b-rep {
     grid-column: 1;
     grid-row: 2;
   }
-  .hist-juego[data-completa='true'] .hist-b-izq {
+  .hist-juego[data-completa='true'] .hist-b-pausa {
     grid-column: 1;
     grid-row: 3;
-    min-height: 3.75rem;
   }
   .hist-juego[data-completa='true'] .hist-b-radio {
     grid-column: 3;
-    grid-row: 2;
-  }
-  .hist-juego[data-completa='true'] .hist-b-der {
-    grid-column: 3;
     grid-row: 3;
-    min-height: 3.75rem;
   }
 }
 @media (orientation: landscape) and (max-height: 520px) {
   /* Poderes y Escudo: columna en el borde derecho, sobre la escena y encima de los botones de Radio y carril. */
   .hist-juego[data-completa='true'] .hist-escenario .hist-poderes {
     position: absolute;
-    top: 0.4rem;
+    top: 3.6rem; /* deja libre la esquina del botón de pantalla completa */
     right: 0.4rem;
     z-index: 6;
     width: 6rem;
@@ -232,4 +226,15 @@ html.historia-completa-activa body {
   .hist-raiz-completa .hist-aviso {
     display: none;
   }
+}
+
+/* Pista de deslizamiento: breve y sin movimiento si el usuario lo prefiere. */
+@media (prefers-reduced-motion: no-preference) {
+  .hist-pista {
+    animation: hist-pista 4s ease-out forwards;
+  }
+}
+@keyframes hist-pista {
+  0%, 70% { opacity: 1; }
+  100% { opacity: 0; }
 }

@@ -4,7 +4,19 @@ import GeneralAvatar from '../../components/GeneralAvatar';
 import { coord_to_label, label_to_coord } from '../../engine/board';
 import { play_turn_alert } from '../../services/sound_engine';
 import { build_ally_board, build_enemy_board, is_my_turn, last_shot_of, shots_by } from './room_view';
-import { turn_seconds, type room_state } from './types';
+import { turn_seconds, type room_shot, type room_state } from './types';
+import { sala } from '../artefactos/textos';
+import LoadoutPanel from './LoadoutPanel';
+import RulesBadge from './RulesBadge';
+
+/** Texto de un disparo para el registro de batalla (no depende solo del color). */
+function shot_line(shot: room_shot, state: room_state): string {
+  const mine = shot.shooter_id === state.me.id;
+  const who = mine ? 'Usted' : (state.opponent?.nickname ?? 'Rival');
+  if (shot.deflected) return sala.desvio.registro(who, shot.cell);
+  const outcome = shot.result === 'water' ? sala.registro.agua : shot.result === 'hit' ? sala.registro.impacto : sala.registro.hundido;
+  return sala.registro.disparo(who, shot.cell, outcome);
+}
 
 export interface online_battle_props {
   state: room_state;
@@ -47,6 +59,20 @@ export default function OnlineBattle({ state, seconds_left, busy, pending_cell =
     return () => clearTimeout(timer);
   }, [live, mine]);
   const paused = live && !mine;
+  const artefactos = state.rules === 'artefactos';
+  // Desvío: aviso del último disparo si fue desviado (texto + icono; la animación solo dura un momento y respeta «reducir movimiento»).
+  const last_shot = state.shots.length ? state.shots[state.shots.length - 1] : null;
+  const deflect = last_shot?.deflected ? last_shot : null;
+  const deflect_n = deflect?.n ?? null;
+  const [deflect_anim, set_deflect_anim] = useState(false);
+  const seen_n = useRef<number | null>(deflect_n);
+  useEffect(() => {
+    if (deflect_n === null || seen_n.current === deflect_n) return;
+    seen_n.current = deflect_n;
+    set_deflect_anim(true);
+    const timer = setTimeout(() => set_deflect_anim(false), 1800);
+    return () => clearTimeout(timer);
+  }, [deflect_n]);
   const pending = pending_cell ? label_to_coord(pending_cell) : null;
 
   return (
@@ -75,6 +101,29 @@ export default function OnlineBattle({ state, seconds_left, busy, pending_cell =
         <p data-testid="room-action-error" role="alert" className="rounded border border-alert-500 px-3 py-2 text-sm text-alert-400">
           {action_error}
         </p>
+      )}
+
+      {artefactos && (
+        <div className="space-y-2">
+          <div className="flex flex-wrap gap-2 text-xs">
+            <RulesBadge rules={state.rules} testid="battle-rules" />
+          </div>
+          <LoadoutPanel state={state} />
+          <div data-testid="online-deflect" data-active={deflect_anim ? 'true' : 'false'} aria-live="polite" role="status" className="empty:hidden">
+            {deflect && (
+              <p
+                key={deflect.n}
+                data-testid="online-deflect-text"
+                data-cell={deflect.cell}
+                data-mine={deflect.shooter_id === state.me.id ? 'shooter' : 'defender'}
+                className={`rounded border-2 border-amber-400 bg-amber-400/10 px-3 py-2 text-center font-bold text-amber-300 ${deflect_anim ? 'motion-safe:animate-pulse' : ''}`}
+              >
+                <span aria-hidden="true">↷ </span>
+                {deflect.shooter_id === state.me.id ? sala.desvio.tirador(deflect.cell) : sala.desvio.defensor(deflect.cell, state.loadouts?.me?.charges_left ?? 0)}
+              </p>
+            )}
+          </div>
+        </div>
       )}
 
       <div className="grid min-w-0 gap-4 lg:grid-cols-2">
@@ -117,6 +166,23 @@ export default function OnlineBattle({ state, seconds_left, busy, pending_cell =
         </div>
         <TacticalBoard variant="ally" title="Nuestra flota" board={build_ally_board(state)} reveal_ships interactive={false} last_shot={last_shot_of(state, false)} />
       </div>
+
+      {artefactos && (
+        <section data-testid="online-battle-log" aria-label={sala.registro.titulo} className="panel min-w-0 space-y-1 p-3 text-xs">
+          <h3 className="font-bold uppercase tracking-widest text-radar-300">{sala.registro.titulo}</h3>
+          {state.shots.length === 0 ? (
+            <p className="text-radar-400">{sala.registro.vacio}</p>
+          ) : (
+            <ol role="log" aria-live="off" className="max-h-40 space-y-0.5 overflow-y-auto break-words text-radar-300">
+              {[...state.shots].reverse().slice(0, 12).map((s) => (
+                <li key={s.n} data-testid="battle-log-line" data-deflected={s.deflected ? 'true' : 'false'} className={s.deflected ? 'font-bold text-amber-300' : ''}>
+                  {s.n}. {shot_line(s, state)}
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-radar-400">
         <span>

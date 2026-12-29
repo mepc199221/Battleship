@@ -94,3 +94,8 @@ export function useIdioma(): Pick<valor_contexto, 'idioma' | 'cambiar_idioma' | 
   const { idioma, cambiar_idioma, pseudo } = usar();
   return { idioma, cambiar_idioma, pseudo };
 }
+
+/** Idioma activo, o español si no hay `<IdiomaProvider>` (bancos de prueba, componentes que también corren aislados). */
+export function useIdiomaOpcional(): idioma {
+  return useContext(Contexto)?.idioma ?? 'es';
+}

@@ -8,14 +8,17 @@ import { get_access_token } from '../http';
 import { create_chat_client } from '../chat';
 import { FriendsPage, InvitePage, create_presence_tracker, friend_error_message, get_friends, pending_invite } from '../friends';
 import type { presence_source } from '../friends';
-import { ArtefactosPage, get_saldo, moneda, textos_artefactos } from '../artefactos';
+import { ArtefactosPage, get_saldo, moneda, textos_artefactos, textos_sala } from '../artefactos';
 import { MatchHistoryPage, MyRecord, RankingPage, type ranking_tab } from '../ranking';
 import { RoomsScreen, create_room_client, error_message as room_error_message } from '../rooms';
+import RulesBadge from '../rooms/RulesBadge';
+import RulesSelector from '../rooms/RulesSelector';
+import type { room_rules } from '../rooms/types';
 import { jwt_subject, get_online_runtime } from './runtime';
 import { push_route, type online_route } from './online_routes';
 import type { sim_challenge } from './sim_backend';
 
-type view = { name: 'menu' } | { name: 'friends' } | { name: 'rooms'; code: string | null; nonce: number } | { name: 'ranking'; tab?: ranking_tab } | { name: 'history' } | { name: 'record' } | { name: 'profile' } | { name: 'artifacts' } | { name: 'invite'; code: string };
+type view = { name: 'menu' } | { name: 'friends' } | { name: 'rooms'; code: string | null; nonce: number } | { name: 'ranking'; tab?: ranking_tab } | { name: 'history' } | { name: 'record' } | { name: 'profile' } | { name: 'artifacts'; tab?: 'partidas'; recarga?: string } | { name: 'invite'; code: string };
 
 export interface online_app_props {
   /** Sale del modo online (vuelve al juego local). */
@@ -41,6 +44,7 @@ export default function OnlineApp(props: online_app_props) {
 function initial_view(route: online_route | null | undefined, tab?: ranking_tab): view {
   if (route?.kind === 'room') return { name: 'rooms', code: route.code, nonce: 0 };
   if (route?.kind === 'invite') return { name: 'invite', code: route.code };
+  if (route?.kind === 'recarga') return { name: 'artifacts', recarga: route.ref };
   if (tab) return { name: 'ranking', tab };
   return { name: 'menu' };
 }
@@ -108,6 +112,7 @@ function Signed({ view, set_view, leave }: { view: view; set_view: (v: view) => 
   const [challenges, set_challenges] = useState<sim_challenge[]>([]);
   const [notice, set_notice] = useState<string | null>(null);
   const [challenging, set_challenging] = useState(false);
+  const [challenge_rules, set_challenge_rules] = useState<room_rules>('clasica');
   const [in_room, set_in_room] = useState(false);
   const [balance, set_balance] = useState<number | null>(null);
   const me = session.usuario ?? 'usted';
@@ -184,7 +189,7 @@ function Signed({ view, set_view, leave }: { view: view; set_view: (v: view) => 
     set_challenging(true);
     set_notice(null);
     try {
-      const { code } = await client.challenge(friend_id);
+      const { code } = await client.challenge(friend_id, challenge_rules === 'artefactos' ? challenge_rules : undefined);
       open_room(code);
     } catch (e) {
       set_notice(friend_error_message(e) === 'No pudimos completar la acción. Inténtalo de nuevo' ? room_error_message(e) : friend_error_message(e));
@@ -198,7 +203,14 @@ function Signed({ view, set_view, leave }: { view: view; set_view: (v: view) => 
       {challenges.map((c) => (
         <li key={c.code} data-testid="challenge-banner" data-code={c.code} className="panel flex flex-wrap items-center justify-between gap-2 border-amber-400 p-3 text-sm">
           <span>
-            <b className="text-amber-400">{c.from_nickname}</b> te reta a una batalla.
+            <b className="text-amber-400">{c.from_nickname}</b> te reta a una batalla
+            {c.rules === 'artefactos' ? (
+              <>
+                {' '}
+                <RulesBadge rules={c.rules} testid="challenge-rules" />
+              </>
+            ) : null}
+            .
           </span>
           <span className="flex gap-2">
             <button type="button" data-testid="challenge-accept" className="btn" onClick={() => open_room(c.code)}>
@@ -243,6 +255,11 @@ function Signed({ view, set_view, leave }: { view: view; set_view: (v: view) => 
             set_in_room(false);
             set_view({ name: 'record' });
           }}
+          on_view_artifacts={() => {
+            push_route(null);
+            set_in_room(false);
+            set_view({ name: 'artifacts', tab: 'partidas' });
+          }}
         />
       );
       break;
@@ -259,6 +276,9 @@ function Signed({ view, set_view, leave }: { view: view; set_view: (v: view) => 
               {notice}
             </p>
           )}
+          <div data-testid="challenge-rules-box" className="panel p-3">
+            <RulesSelector value={challenge_rules} on_change={set_challenge_rules} testid_prefix="challenge" legend={textos_sala.regla.reto} disabled={challenging} />
+          </div>
           <FriendsPage presence={presence} on_challenge={(id) => void challenge(id)} on_back={back} />
         </>
       );
@@ -273,7 +293,7 @@ function Signed({ view, set_view, leave }: { view: view; set_view: (v: view) => 
       body = <MatchHistoryPage on_back={back} />;
       break;
     case 'artifacts':
-      body = <ArtefactosPage on_back={back} on_balance={set_balance} />;
+      body = <ArtefactosPage key={view.tab ?? 'tienda'} on_back={back} on_balance={set_balance} initial_tab={view.tab} recarga_ref={view.recarga} />;
       break;
     case 'profile':
       body = <ProfilePage on_close={back} />;

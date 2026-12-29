@@ -40,7 +40,7 @@ test.describe('equipo de historia', () => {
   test('límites', () => {
     expect(validar_equipo(undefined)).toEqual({ ok: true, equipo: [] });
     expect(validar_equipo([{ item_id: 'radio', qty: 2 }, { item_id: 'reparacion', qty: 2 }]).ok).toBe(true);
-    for (const m of [[{ item_id: 'radio', qty: 3 }], [{ item_id: 'radio', qty: 1 }, { item_id: 'radio', qty: 1 }], [{ item_id: 'escudo', qty: 1 }], [{ item_id: 'radio', qty: 1.5 }], [{ item_id: 'radio', qty: 1, x: 1 }], {}, [null]]) {
+    for (const m of [[{ item_id: 'radio', qty: 3 }], [{ item_id: 'radio', qty: 1 }, { item_id: 'radio', qty: 1 }], [{ item_id: 'inventado', qty: 1 }], [{ item_id: 'radio', qty: 1.5 }], [{ item_id: 'radio', qty: 1, x: 1 }], {}, [null]]) {
       expect(validar_equipo(m).ok, JSON.stringify(m)).toBe(false);
     }
   });

@@ -43,6 +43,8 @@ export interface partida_registrada {
   flota_jugador: barco_registrado[];
   flota_enemiga: barco_registrado[];
   disparos: disparo_registrado[];
+  /** Partida de práctica con artículos: la memoria no aprende de ella. */
+  practica?: true;
 }
 
 export interface estadistica_pais {
@@ -144,6 +146,7 @@ export function construir_partida(state: game_state, fin_ms: number): partida_re
     flota_jugador: barcos(state.player_board),
     flota_enemiga: barcos(state.enemy_board),
     disparos,
+    ...(state.practice ? { practica: true as const } : {}),
   };
 }
 
@@ -180,6 +183,7 @@ function agregar_partida(a: aprendizaje, p: partida_registrada): void {
 
 /** Devuelve una memoria nueva con la partida añadida. Es idempotente: un `id` repetido se ignora. */
 export function registrar_partida(m: memoria, partida: partida_registrada): memoria {
+  if (partida.practica) return m; // práctica con artículos: ni se guarda ni se aprende
   if (m.partidas.some((p) => p.id === partida.id)) return m;
   const aprendizaje_nuevo = structuredClone(m.aprendizaje);
   agregar_partida(aprendizaje_nuevo, partida);

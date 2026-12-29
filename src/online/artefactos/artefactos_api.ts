@@ -2,7 +2,7 @@
 import { api, api_error } from '../http';
 import type {
   bonificacion_respuesta, catalogo_respuesta, comprar_respuesta, equipar_respuesta, historial_respuesta,
-  inventario_respuesta, ranura, saldo_respuesta,
+  inventario_respuesta, partidas_respuesta, ranura, saldo_respuesta,
 } from './types';
 import { errores } from './textos';
 
@@ -11,6 +11,9 @@ export const get_inventario = () => api.get<inventario_respuesta>('/api/artefact
 export const get_saldo = () => api.get<saldo_respuesta>('/api/artefactos/saldo');
 export const get_historial = (cursor?: string | null) =>
   api.get<historial_respuesta>(cursor ? `/api/artefactos/historial?cursor=${encodeURIComponent(cursor)}` : '/api/artefactos/historial');
+
+export const get_partidas = (cursor?: string | null) =>
+  api.get<partidas_respuesta>(cursor ? `/api/artefactos/partidas?cursor=${encodeURIComponent(cursor)}` : '/api/artefactos/partidas');
 
 export const comprar = (item_id: string, qty: number, idem_key: string) =>
   api.post<comprar_respuesta>('/api/artefactos/comprar', { item_id, qty, idem_key });

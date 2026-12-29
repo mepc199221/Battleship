@@ -1,6 +1,6 @@
 /** Validación pura del cuerpo de `fin` y de las reglas anti-trampa. Sin E/S. */
 import { ApiError } from '../errores.js';
-import type { EntradaRuta } from './tipos.js';
+import type { EntradaRuta, tipo_equipo, uso_equipo } from './tipos.js';
 import { prorroga_jefe_s } from '../../../src/engine/historia/tipos.js';
 import { duracion_max_abierta_ms, duracion_ruta_ms } from './tipos.js';
 
@@ -25,8 +25,11 @@ export const imposible = () => new ApiError('invalid_run', 'La partida no es vá
 
 const es_objeto = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
+const items_uso: readonly tipo_equipo[] = ['radio', 'reparacion', 'escudo', 'fuego', 'hielo', 'rayo', 'corrosion'];
+const items_con_objetivo: readonly tipo_equipo[] = ['rayo', 'corrosion'];
+
 /** Forma del cuerpo (400 sin tocar la partida): tipos, tamaños y números finitos. */
-export function leer_cuerpo_fin(cuerpo: unknown): { run_id: string; disparos: EntradaRuta['disparos']; carriles: EntradaRuta['carriles']; usos: { t: number; item?: 'radio' | 'reparacion' }[] } {
+export function leer_cuerpo_fin(cuerpo: unknown): { run_id: string; disparos: EntradaRuta['disparos']; carriles: EntradaRuta['carriles']; usos: uso_equipo[] } {
   if (!es_objeto(cuerpo)) throw mala('Cuerpo no válido.');
   if (!es_uuid(cuerpo.run_id)) throw mala('Partida no válida.');
   let tamano = 0;
@@ -52,26 +55,38 @@ export function leer_cuerpo_fin(cuerpo: unknown): { run_id: string; disparos: En
   });
   const usos = usos_crudos.map((e) => {
     if (!es_objeto(e) || !Number.isFinite(e.t)) throw mala('Evento no válido.');
-    if (e.item !== undefined && e.item !== 'radio' && e.item !== 'reparacion') throw mala('Evento no válido.');
+    if (e.item !== undefined && !items_uso.includes(e.item as tipo_equipo)) throw mala('Evento no válido.');
     // Sin `item` = Radio (clientes anteriores): el uso se conserva tal cual para que el motor reciba lo mismo que antes.
-    return e.item === undefined ? { t: e.t as number } : { t: e.t as number, item: e.item as 'radio' | 'reparacion' };
+    if (e.item === undefined) return { t: e.t as number };
+    const item = e.item as tipo_equipo;
+    // Solo Rayo y Corrosión llevan cursor; en los demás se ignora. Si falta o no es finito, el motor lo rechaza (422).
+    if (!items_con_objetivo.includes(item)) return { t: e.t as number, item };
+    if ((e.x !== undefined && !Number.isFinite(e.x)) || (e.y !== undefined && !Number.isFinite(e.y))) throw mala('Evento no válido.');
+    return { t: e.t as number, item, ...(typeof e.x === 'number' ? { x: e.x } : {}), ...(typeof e.y === 'number' ? { y: e.y } : {}) };
   });
   return { run_id: cuerpo.run_id, disparos, carriles, usos };
 }
 
 /** Reglas anti-trampa (422 `invalid_run`) previas al motor: tiempos, coordenadas, cadencia y máximo abierto. */
-export function comprobar_trampas(disparos: EntradaRuta['disparos'], carriles: EntradaRuta['carriles'], nivel: 1 | 2 | 3, real_ms: number, usos: { t: number }[] = []): void {
+export function comprobar_trampas(disparos: EntradaRuta['disparos'], carriles: EntradaRuta['carriles'], nivel: 1 | 2 | 3, real_ms: number, usos: { t: number; item?: string; x?: number; y?: number }[] = []): void {
   const ruta = duracion_ruta_ms(nivel);
   if (real_ms > duracion_max_abierta_ms(nivel)) throw imposible();
   const limite = ruta + margen_tiempo_ms;
   for (const lista of [disparos, carriles, usos]) {
     let previo = -Infinity;
+    let item_previo = '';
     for (const e of lista) {
-      if (e.t < 0 || e.t > limite || e.t <= previo) throw imposible();
+      const item = (e as { item?: string }).item ?? 'radio';
+      // Tiempos estrictamente crecientes. Única excepción: dos usos de equipo DISTINTOS pueden caer en el mismo instante
+      // (p. ej. Escudo y Hielo en el mismo paso); el motor decide si cada uno es posible.
+      const mismo_instante_ok = lista === usos && e.t === previo && item !== item_previo;
+      if (e.t < 0 || e.t > limite || (e.t <= previo && !mismo_instante_ok)) throw imposible();
       previo = e.t;
+      item_previo = item;
     }
   }
   for (const d of disparos) if (d.x < -1 || d.x > 1 || d.y < -1 || d.y > 1) throw imposible();
+  for (const u of usos) if ((u.x !== undefined && (u.x < -1 || u.x > 1)) || (u.y !== undefined && (u.y < -1 || u.y > 1))) throw imposible();
   // Ventana deslizante: ningún tramo de 5 s admite más de 16 disparos.
   for (let i = max_disparos_ventana; i < disparos.length; i++) {
     if (disparos[i].t - disparos[i - max_disparos_ventana].t < ventana_cadencia_ms) throw imposible();

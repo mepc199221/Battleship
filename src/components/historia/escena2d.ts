@@ -19,8 +19,11 @@ export class Escena2D implements vista_historia {
   private recogidas: { x: number; y: number; t: number }[] = [];
   private fogonazo = 0;
   private reloj = 0;
+  /** Arcos del Rayo (puntos de pantalla, de cañón a cada impacto) y anillos de los poderes (Escudo, Corrosión, Fuego, Hielo). */
+  private arcos: { puntos: { x: number; y: number }[]; t: number }[] = [];
+  private anillos: { x: number; y: number; t: number; dur: number; color: string; r: number }[] = [];
 
-  constructor(private contenedor: HTMLElement, _opciones: opciones_vista) {
+  constructor(private contenedor: HTMLElement, private opciones: opciones_vista) {
     const ctx = this.canvas.getContext('2d');
     if (!ctx) throw new Error('canvas 2d no disponible');
     this.ctx = ctx;
@@ -61,6 +64,21 @@ export class Escena2D implements vista_historia {
       ctx.fillRect(p.x * w - bw / 2, p.y * h - p.ry * h - 8, bw, 5);
       ctx.fillStyle = r > 0.6 ? '#22c55e' : r > 0.3 ? '#fbbf24' : '#ef4444';
       ctx.fillRect(p.x * w - bw / 2, p.y * h - p.ry * h - 8, bw * r, 5);
+      // Estados de los poderes: símbolo distinto por efecto (▲ Fuego, ◆ Corrosión, ❄ Hielo), no solo color.
+      const marcas: [boolean, string, string][] = [
+        [o.quema_prox_ms !== undefined, '▲', '#fb923c'],
+        [(o.corr_restantes ?? 0) > 0, '◆', '#a3e635'],
+        [sim.hielo_activo && !o.inmune_hielo, '❄', '#67e8f9'],
+      ];
+      ctx.font = `${Math.max(12, Math.round(p.rx * w * 0.9))}px sans-serif`;
+      ctx.textAlign = 'center';
+      let k = 0;
+      for (const [on, glifo, color] of marcas) {
+        if (!on) continue;
+        ctx.fillStyle = color;
+        ctx.fillText(glifo, p.x * w - bw / 2 + 8 + k * Math.max(16, p.rx * w * 0.9), p.y * h - p.ry * h - 12);
+        k++;
+      }
     }
     this.reloj += dt;
     // Cajas de recompensa: no se disparan; se recogen yendo a su carril. Cuadrado con símbolo (no solo color).
@@ -75,6 +93,17 @@ export class Escena2D implements vista_historia {
     ctx.beginPath();
     ctx.ellipse(b.x * w, b.y * h, 0.09 * w, 0.06 * h, 0, 0, Math.PI * 2);
     ctx.fill();
+    // Escudo: elipse alrededor del barco, continua con 2 impactos y discontinua (ámbar) con 1.
+    if (sim.escudo_restante > 0) {
+      const pulso = this.opciones.reducido ? 1 : 1 + Math.sin(this.reloj * 4) * 0.04;
+      ctx.strokeStyle = sim.escudo_restante >= 2 ? '#7dd3fc' : '#fbbf24';
+      ctx.lineWidth = 3;
+      ctx.setLineDash(sim.escudo_restante >= 2 ? [] : [8, 6]);
+      ctx.beginPath();
+      ctx.ellipse(b.x * w, (b.y - 0.01) * h, 0.12 * w * pulso, 0.085 * h * pulso, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
     this.trazos = this.trazos.filter((z) => {
       z.edad += dt;
       if (z.edad < 0) return true; // misil de la ráfaga que aún no salió
@@ -102,6 +131,33 @@ export class Escena2D implements vista_historia {
       ctx.beginPath();
       ctx.arc(d.x * w, d.y * h, 14, 0, Math.PI * 2);
       ctx.fill();
+    }
+    this.anillos = this.anillos.filter((a) => (a.t += dt) < a.dur);
+    for (const a of this.anillos) {
+      const f = a.t / a.dur;
+      ctx.strokeStyle = a.color;
+      ctx.globalAlpha = 1 - f;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(a.x * w, a.y * h, a.r + (this.opciones.reducido ? 0 : f * 0.08 * w), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    this.arcos = this.arcos.filter((a) => (a.t += dt) < 0.3);
+    for (const a of this.arcos) {
+      // Parpadea cada 0,05 s salvo con movimiento reducido; el trazo es quebrado para leerse como rayo.
+      if (!this.opciones.reducido && Math.floor(a.t / 0.05) % 2 === 1) continue;
+      ctx.strokeStyle = '#fffbeb';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      a.puntos.forEach((q, i) => {
+        if (i === 0) return ctx.moveTo(q.x * w, q.y * h);
+        const p0 = a.puntos[i - 1];
+        const mx = (p0.x + q.x) / 2 + (this.opciones.reducido ? 0 : Math.sin(a.t * 90 + i) * 0.02);
+        ctx.lineTo(mx * w, ((p0.y + q.y) / 2) * h);
+        ctx.lineTo(q.x * w, q.y * h);
+      });
+      ctx.stroke();
     }
     this.recogidas = this.recogidas.filter((r) => (r.t -= dt) > 0);
     for (const r of this.recogidas) {
@@ -140,6 +196,20 @@ export class Escena2D implements vista_historia {
         this.fogonazo = 0.25;
       } else if (e.tipo === 'recogida') this.recogidas.push({ x: e.x, y: e.y, t: 0.6 });
       else if (e.tipo === 'derribo' || e.tipo === 'choque') this.destellos.push({ x: e.x, y: e.y, t: 0.5, color: '#f97316' });
+      else if (e.tipo === 'escudo_activado') {
+        const b = pantalla_barco(x_barco);
+        this.anillos.push({ x: b.x, y: b.y, t: 0, dur: 0.5, color: '#7dd3fc', r: 0.1 * this.canvas.width });
+      } else if (e.tipo === 'escudo_absorbe') this.anillos.push({ x: e.x, y: e.y, t: 0, dur: 0.45, color: '#7dd3fc', r: 14 });
+      else if (e.tipo === 'fuego_activado') {
+        const o = this.canon(x_barco);
+        this.anillos.push({ x: o.x, y: o.y, t: 0, dur: 0.5, color: '#fb923c', r: 10 });
+      } else if (e.tipo === 'hielo_activado') {
+        const b = pantalla_barco(x_barco);
+        this.anillos.push({ x: b.x, y: b.y, t: 0, dur: 0.6, color: '#67e8f9', r: 0.15 * this.canvas.width });
+      } else if (e.tipo === 'rayo') this.arcos.push({ puntos: [this.canon(x_barco), ...e.impactos.map((im) => ({ x: im.x, y: im.y }))], t: 0 });
+      else if (e.tipo === 'corrosion_activada') this.anillos.push({ x: e.x, y: e.y, t: 0, dur: 0.5, color: '#a3e635', r: 14 });
+      else if (e.tipo === 'quemadura') this.destellos.push({ x: e.x, y: e.y, t: 0.35, color: '#fb923c' });
+      else if (e.tipo === 'corrosion_dano') this.destellos.push({ x: e.x, y: e.y, t: 0.35, color: '#a3e635' });
     }
   }
 

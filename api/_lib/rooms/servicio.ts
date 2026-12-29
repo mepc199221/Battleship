@@ -25,7 +25,7 @@ import {
   type transition,
 } from './room_state.js';
 import type { almacen_salas, cargada, emisor_salas, friendship_lookup } from './almacen.js';
-import type { match_state, room_event } from './types.js';
+import { room_rules_validas, type match_state, type room_event, type room_rules } from './types.js';
 
 export interface dependencias_salas {
   almacen: almacen_salas;
@@ -35,6 +35,11 @@ export interface dependencias_salas {
   ahora(): number;
   rng(): rng;
   nuevo_id(): string;
+  /**
+   * Índice ciego (HMAC por usuario) de la declaración de artículo de una sala: la base no guarda ids en claro. Solo hace falta para salas
+   * «artefactos»; sin él (o sin clave de cifrado configurada) declarar un artículo falla cerrado con `config_error`.
+   */
+  indice_sala?(user_id: string, room_id: string): string;
 }
 
 const max_intentos = 4;
@@ -55,6 +60,19 @@ export function objeto(body: unknown): Record<string, unknown> {
     }
   }
   return body && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>) : {};
+}
+
+const mensajes_rechazo: Record<string, string> = {
+  not_owned: 'No tienes ese artículo.',
+  items_not_allowed: 'Esta sala es clásica: no admite artículos.',
+  invalid_request: 'La petición no es válida.',
+};
+
+/** `rules` de `create` y `challenge`: ausente = `clasica`; cualquier otro valor es `invalid_request`. */
+export function leer_reglas(valor: unknown): room_rules {
+  if (valor === undefined || valor === null) return 'clasica';
+  if (typeof valor === 'string' && (room_rules_validas as readonly string[]).includes(valor)) return valor as room_rules;
+  throw new ApiError('invalid_request', 'La regla de la sala no es válida.');
 }
 
 export const un_valor = (v: string | string[] | undefined): unknown => (Array.isArray(v) ? v[0] : v);
@@ -84,11 +102,19 @@ export function crear_handlers_salas(deps: dependencias_salas) {
       const t = op(prev.state, deps.ahora());
       const cambio = t.state !== prev.state || Boolean(t.ok && t.created);
       if (cambio) {
+        const declarados = Object.keys(t.state.loadouts ?? {}).filter((id) => !(id in (prev.state.loadouts ?? {})));
+        let ref_idx: Record<string, string> | undefined;
+        if (declarados.length) {
+          if (!deps.indice_sala) throw new ApiError('config_error', 'Servicio no disponible.', 500);
+          ref_idx = Object.fromEntries(declarados.map((id) => [id, deps.indice_sala!(id, prev.state.room.id)]));
+        }
         const guardado = await deps.almacen.guardar({
           prev,
           next: t.state,
           ...(t.ok && t.created ? { created: t.created } : {}),
+          ...(ref_idx ? { ref_idx } : {}),
         });
+        if (typeof guardado === 'object') throw new ApiError(guardado.error, mensajes_rechazo[guardado.error]); // la base revirtió todo (p. ej. not_owned)
         if (!guardado) continue;
       }
       await emitir(code, t.events);
@@ -105,9 +131,9 @@ export function crear_handlers_salas(deps: dependencias_salas) {
     if (!is_participant(m.room, user_id)) throw new ApiError('not_in_room', 'No participas en esta sala.');
   }
 
-  async function crear_sala(user_id: string, invited_id: string | null): Promise<string> {
+  async function crear_sala(user_id: string, invited_id: string | null, rules: room_rules = 'clasica'): Promise<string> {
     for (let i = 0; i < 6; i++) {
-      const state = create_room({ id: deps.nuevo_id(), host_id: user_id, invited_id, now: deps.ahora(), rng: deps.rng() });
+      const state = create_room({ id: deps.nuevo_id(), host_id: user_id, invited_id, rules, now: deps.ahora(), rng: deps.rng() });
       if (await deps.almacen.guardar({ prev: null, next: null, created: state })) return state.room.code;
     }
     throw new ApiError('conflict', 'No fue posible crear la sala; inténtalo de nuevo.');
@@ -119,7 +145,7 @@ export function crear_handlers_salas(deps: dependencias_salas) {
     create: crear_handler({
       metodos: post,
       async ejecutar(ctx) {
-        return new ConEstado(201, { code: await crear_sala(ctx.user_id, null) });
+        return new ConEstado(201, { code: await crear_sala(ctx.user_id, null, leer_reglas(objeto(ctx.body).rules)) });
       },
     }),
 
@@ -129,7 +155,21 @@ export function crear_handlers_salas(deps: dependencias_salas) {
         const code = codigo_de(objeto(ctx.body).code);
         const { t } = await mutar(code, (m, now) => join_room(m, ctx.user_id, now));
         exigir_ok(t);
-        return { code, status: t.state.room.status };
+        return { code, status: t.state.room.status, rules: t.state.room.rules ?? 'clasica' };
+      },
+    }),
+
+    /** GET info?code → { code, rules, status }: la regla de una sala por código (el invitado la ve antes de unirse). Nada del tablero. */
+    info: crear_handler({
+      metodos: ['GET'],
+      async ejecutar(ctx) {
+        const code = codigo_de(un_valor(ctx.query.code));
+        const prev = await deps.almacen.cargar(code);
+        if (!prev) throw new ApiError('room_not_found', 'La sala no existe.');
+        const r = prev.state.room;
+        // Si la sala es de un reto a otra persona, un tercero no la ve (mismo mensaje que si no existiera).
+        if (r.invited_id !== null && ![r.host_id, r.guest_id, r.invited_id].includes(ctx.user_id)) throw new ApiError('room_not_found', 'La sala no existe.');
+        return { code: r.code, rules: r.rules ?? 'clasica', status: r.status, joinable: r.status === 'waiting' };
       },
     }),
 
@@ -138,7 +178,7 @@ export function crear_handlers_salas(deps: dependencias_salas) {
       async ejecutar(ctx) {
         const b = objeto(ctx.body);
         const code = codigo_de(b.code);
-        const { t } = await mutar(code, (m, now) => submit_fleet(m, ctx.user_id, b.ships, now, deps.rng()));
+        const { t } = await mutar(code, (m, now) => submit_fleet(m, ctx.user_id, b.ships, now, deps.rng(), b.item));
         exigir_ok(t);
         const inicio = t.events.find((e) => e.type === 'battle_started');
         return {
@@ -154,7 +194,7 @@ export function crear_handlers_salas(deps: dependencias_salas) {
       async ejecutar(ctx) {
         const b = objeto(ctx.body);
         const code = codigo_de(b.code);
-        const { t } = await mutar(code, (m, now) => shoot(m, ctx.user_id, b.cell, now));
+        const { t } = await mutar(code, (m, now) => shoot(m, ctx.user_id, b.cell, now, deps.rng()));
         exigir_ok(t);
         const e = t.events.find((x): x is Extract<room_event, { type: 'shot_resolved' }> => x.type === 'shot_resolved' && x.shooter_id === ctx.user_id);
         if (!e) throw new ApiError('internal_error', 'Error interno del servidor.');
@@ -163,6 +203,8 @@ export function crear_handlers_salas(deps: dependencias_salas) {
           result: e.result,
           ship_id: e.ship_id,
           ...(e.sunk_cells ? { sunk_cells: e.sunk_cells } : {}),
+          // Desvío: `cell` es donde cayó (agua). Único dato extra: que la apuntada estaba ocupada.
+          ...(e.deflected ? { cell: e.cell, deflected: true, deflect_charges_left: e.deflect_charges_left } : {}),
           game_over: t.state.room.status === 'finished',
           ...(t.state.room.winner_id ? { winner_id: t.state.room.winner_id } : {}),
           turn_player_id: t.state.room.turn_player_id,
@@ -246,9 +288,10 @@ export function crear_handlers_salas(deps: dependencias_salas) {
         if (amigo === ctx.user_id) throw new ApiError('not_friends', 'Solo puedes retar a amigos.');
         // Bloqueado, pendiente o inexistente se responden igual: no se revela quién bloqueó.
         if ((await deps.amistades.estado(ctx.user_id, amigo)) !== 'accepted') throw a_api_error(make_error('not_friends'));
-        const code = await crear_sala(ctx.user_id, amigo);
+        const rules = leer_reglas(objeto(ctx.body).rules);
+        const code = await crear_sala(ctx.user_id, amigo, rules);
         try {
-          await deps.emisor.notificar(amigo, { type: 'challenge_received', code, from_id: ctx.user_id });
+          await deps.emisor.notificar(amigo, { type: 'challenge_received', code, from_id: ctx.user_id, ...(rules === 'artefactos' ? { rules } : {}) });
         } catch {
           /* best-effort: el amigo también puede entrar con el código */
         }

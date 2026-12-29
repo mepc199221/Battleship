@@ -4,10 +4,13 @@ import { attackable_countries, find_country_by_name_en, level_labels, type count
 import { random_seed } from '../../engine/rng';
 import type { equipo_ruta } from '../../engine/historia';
 import { estrellas_totales, orden_campana, paises_desbloqueados, puntos_totales, siguiente_a_desbloquear } from '../../engine/historia/campana';
+import { id_motor } from '../../engine/artefactos/equipo';
 import { api_error } from '../../online/http';
 import { finalizar, hay_sesion, iniciar, progreso, type pais_progreso } from '../../online/historia/api';
 import EquipoSelector from '../../online/artefactos/EquipoSelector';
-import { t as textos_art, moneda, items as items_art } from '../../online/artefactos/textos';
+import { t as textos_art, moneda, nombre_item } from '../../online/artefactos/textos';
+import { useIdiomaOpcional } from '../../i18n/contexto';
+import { icono_poder, poderes_orden } from './poderes';
 import type { anclas_fin, linea_equipo_api } from '../../online/artefactos/types';
 import HistoriaJuego, { type fin_ruta } from './HistoriaJuego';
 import BotonPantallaCompleta from './BotonPantallaCompleta';
@@ -120,6 +123,7 @@ export default function HistoriaApp(props: historia_app_props) {
 }
 
 function HistoriaFlujo({ on_exit, on_login, on_ver_ranking, restaurada = null, on_persistir, pc }: historia_app_props & { pc: pantalla_completa }) {
+  const idioma = useIdiomaOpcional();
   const [fase, set_fase] = useState<fase>('paises');
   const [elegido, set_elegido] = useState<country_info | null>(() => (restaurada?.pais ? find_country_by_name_en(restaurada.pais) ?? null : null));
   const [partida, set_partida] = useState<partida | null>(null);
@@ -204,7 +208,7 @@ function HistoriaFlujo({ on_exit, on_login, on_ver_ranking, restaurada = null, o
           run_id: r.run_id,
           semilla: r.seed,
           nivel: r.level,
-          ...(equipo.length > 0 ? { equipo: Object.fromEntries(equipo.map((l) => [l.item_id, l.qty])) as equipo_ruta } : {}),
+          ...(equipo.length > 0 ? { equipo: Object.fromEntries(equipo.map((l) => [id_motor(l.item_id), l.qty])) as equipo_ruta } : {}),
         };
       } catch (e) {
         if (e instanceof api_error && e.status === 403 && e.code === 'country_locked') {
@@ -364,6 +368,26 @@ function HistoriaFlujo({ on_exit, on_login, on_ver_ranking, restaurada = null, o
                       </>
                     )}
                   </dl>
+                  <div data-testid="historia-fin-usos" data-usos={cierre.fin.usos.length} className="mt-2 text-xs text-radar-300">
+                    <p className="font-bold text-radar-200">{textos_art.historia.usos_titulo}</p>
+                    {cierre.fin.usos.length === 0 ? (
+                      <p>{textos_art.historia.usos_ninguno}</p>
+                    ) : (
+                      <ul>
+                        {cierre.fin.usos.map((u, i) => {
+                          const poder = poderes_orden.find((p) => p === u.item);
+                          const id = poder ? ({ escudo: 'escudo', fuego: 'poder_fuego', hielo: 'poder_hielo', rayo: 'poder_rayo', corrosion: 'poder_corrosion' } as const)[poder] : (u.item ?? 'radio');
+                          return (
+                            <li key={i} data-item={u.item ?? 'radio'}>
+                              <span aria-hidden>{poder ? icono_poder[poder] : u.item === 'reparacion' ? '❤' : '📻'} </span>
+                              {nombre_item(id, idioma)} · {(u.t / 1000).toFixed(1).replace('.', ',')} s
+                              {poder === 'escudo' && cierre.fin.resultado.impactos_absorbidos > 0 ? ` · absorbió ${cierre.fin.resultado.impactos_absorbidos}` : ''}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
                   {cierre.nuevos && cierre.nuevos.length > 0 && (
                     <div data-testid="historia-fin-desbloqueo" role="status" className="mt-2 rounded border border-amber-400/60 p-2 text-sm text-amber-300">
                       <p className="font-bold">¡Nuevo país desbloqueado!</p>
@@ -387,7 +411,7 @@ function HistoriaFlujo({ on_exit, on_login, on_ver_ranking, restaurada = null, o
                         <p data-testid="historia-fin-devueltos" className="text-xs">
                           {textos_art.historia.devueltos}:{' '}
                           {Object.entries(cierre.anclas.devueltos)
-                            .map(([id, n]) => `${items_art[id]?.nombre ?? id} ×${n}`)
+                            .map(([id, n]) => `${nombre_item(id, idioma)} ×${n}`)
                             .join(', ')}
                         </p>
                       )}

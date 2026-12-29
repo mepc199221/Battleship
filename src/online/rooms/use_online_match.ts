@@ -218,8 +218,10 @@ export function use_online_match({ code, client, events, heartbeat_ms = 20_000, 
           const shot: room_shot = {
             n: (current.shots.length ? current.shots[current.shots.length - 1].n : 0) + 1,
             shooter_id: current.me.id,
-            cell,
+            // Desvío: el servidor informa dónde cayó el misil (agua); la casilla apuntada no se marca.
+            cell: response.deflected && response.cell ? response.cell : cell,
             result: response.result,
+            ...(response.deflected ? { deflected: true as const } : {}),
             ...(response.ship_id ? { ship_id: response.ship_id } : {}),
             ...(response.sunk_cells ? { sunk_cells: response.sunk_cells } : {}),
           };
@@ -250,7 +252,7 @@ export function use_online_match({ code, client, events, heartbeat_ms = 20_000, 
 
   const actions = useMemo(
     () => ({
-      mark_ready: (b: board) => act(() => client.submit_fleet(code, board_to_ships(b))),
+      mark_ready: (b: board, item?: string | null) => act(() => client.submit_fleet(code, board_to_ships(b), item ?? undefined)),
       shoot,
       abandon: () => act(() => client.abandon(code)),
       rematch: () => act(() => client.rematch(code)),

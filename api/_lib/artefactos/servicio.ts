@@ -10,7 +10,7 @@ import { crear_handler } from '../handler.js';
 import type { cripto_artefactos, estado_monedero } from './cripto.js';
 import { estado_vacio } from './cripto.js';
 import type { almacen_artefactos, asiento_sql, pago_preparado } from './tipos.js';
-import { leer_compra, leer_cursor, leer_equipar, leer_filtros, leer_vacio } from './validar.js';
+import { leer_compra, leer_cursor, leer_cursor_partidas, leer_equipar, leer_filtros, leer_vacio } from './validar.js';
 
 export const limite_compras_minuto = 20;
 export const pagina_historial = 20;
@@ -191,6 +191,32 @@ export function crear_handlers_artefactos(deps: dependencias_artefactos) {
           return { amount: c.importe, streak: c.racha, balance: nuevo.s };
         }
         throw reintentos_agotados();
+      },
+    }),
+
+    /**
+     * GET partidas?cursor → { matches, next_cursor }: historial APARTE de las partidas de sala «artefactos» (no entran en el ranking ni en «Mi récord»).
+     * Cada partida: { room_id, won, finished_at, shots, hits, opponent_shots, opponent_hits, opponent_nickname }.
+     */
+    partidas: crear_handler({
+      metodos: ['GET'],
+      async ejecutar(ctx) {
+        const antes = leer_cursor_partidas(ctx.query);
+        const { records, nicknames } = await almacen.leer_partidas_sala(ctx.user_id, antes, pagina_historial + 1);
+        const pagina = records.slice(0, pagina_historial);
+        return {
+          matches: pagina.map((m) => {
+            const gane = m.winner_id === ctx.user_id;
+            const rival = gane ? m.loser_id : m.winner_id;
+            return {
+              room_id: m.room_id, won: gane, finished_at: m.finished_at,
+              shots: gane ? m.winner_shots : m.loser_shots, hits: gane ? m.winner_hits : m.loser_hits,
+              opponent_shots: gane ? m.loser_shots : m.winner_shots, opponent_hits: gane ? m.loser_hits : m.winner_hits,
+              opponent_nickname: nicknames[rival] ?? null,
+            };
+          }),
+          next_cursor: records.length > pagina_historial ? `${pagina[pagina.length - 1].finished_at}_${pagina[pagina.length - 1].room_id}` : null,
+        };
       },
     }),
 

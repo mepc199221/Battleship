@@ -24,6 +24,10 @@ export const en: { readonly [K in keyof typeof es]: string } = {
   // Animated logo (loading and transitions)
   'carga.cargando': 'Loading…',
 
+  // Session expired (could not be renewed)
+  'sesion.caducada.aviso': 'Your session expired. Sign in to continue',
+  'sesion.caducada.boton': 'Sign in',
+
   'home.lema': 'Command center: you give the orders.',
   'home.login': '🔑 Sign in / Sign up',
   'home.intro_antes': 'Pick an enemy country, deploy your fleet and attack with a click, a tap or ',

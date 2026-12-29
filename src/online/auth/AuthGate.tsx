@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { use_session } from './AuthProvider';
 import LoginPage from './LoginPage';
+import AvisoSesionCaducada from './AvisoSesionCaducada';
 
 /** Puerta de acceso a funciones online: con sesión muestra `children`; sin ella pide entrar o crear cuenta. */
 export function AuthGate({ children, on_cancel }: { children: ReactNode; on_cancel?: () => void }) {
@@ -12,7 +13,14 @@ export function AuthGate({ children, on_cancel }: { children: ReactNode; on_canc
       </p>
     );
   }
-  if (session.status === 'anonimo') return <LoginPage on_cancel={on_cancel} />;
+  if (session.status === 'anonimo') {
+    return (
+      <>
+        {session.sesion_caducada && <AvisoSesionCaducada />}
+        <LoginPage on_cancel={on_cancel} />
+      </>
+    );
+  }
   return <>{children}</>;
 }
 

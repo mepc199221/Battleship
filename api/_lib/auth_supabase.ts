@@ -14,6 +14,11 @@ export function crear_cliente_auth(admin: SupabaseClient, anonimo: () => Supabas
       if (error || !data.session) return null;
       return { access_token: data.session.access_token, refresh_token: data.session.refresh_token };
     },
+    async renovar_sesion(refresh_token) {
+      const { data, error } = await anonimo().auth.refreshSession({ refresh_token });
+      if (error || !data.session) return null;
+      return { access_token: data.session.access_token, refresh_token: data.session.refresh_token };
+    },
     async crear_usuario(correo, clave, usuario) {
       const { data, error } = await admin.auth.admin.createUser({
         email: correo,

@@ -48,7 +48,26 @@ export const catalogo_fase1: readonly item_catalogo[] = [
   { id: 'radio', kind: 'consumible', rarity: 'comun', price: 200, modes: ['historia'], permanent: false, max_stock: 10, slots: [], sort: 15 },
 ];
 
-export const item_por_id = (id: string): item_catalogo | undefined => catalogo_fase1.find((i) => i.id === id);
+const equipo_historia = (sort: number, id: string, kind: 'poder' | 'consumible', rarity: rareza, price: number, max_stock: number): item_catalogo => ({
+  id, kind, rarity, price, modes: ['historia'], permanent: false, max_stock, slots: [], sort,
+});
+
+/**
+ * Fase 2 (migración 0013_artefactos_poderes.sql): poderes elementales y Escudo, solo para el modo historia. Consumibles (se gastan
+ * al usarlos; lo no usado se devuelve). La variante «cpu» de la munición incendiaria y el Desvío llegan con la Fase 3.
+ */
+export const catalogo_fase2: readonly item_catalogo[] = [
+  equipo_historia(10, 'poder_fuego', 'poder', 'rara', 400, 10),
+  equipo_historia(11, 'poder_hielo', 'poder', 'rara', 400, 10),
+  equipo_historia(12, 'poder_rayo', 'poder', 'epica', 900, 5),
+  equipo_historia(13, 'poder_corrosion', 'poder', 'rara', 400, 10),
+  equipo_historia(16, 'escudo', 'consumible', 'rara', 250, 5),
+];
+
+/** Catálogo completo vigente (Fase 1 + Fase 2), por orden de `sort`. */
+export const catalogo: readonly item_catalogo[] = [...catalogo_fase1, ...catalogo_fase2].sort((x, y) => x.sort - y.sort);
+
+export const item_por_id = (id: string): item_catalogo | undefined => catalogo.find((i) => i.id === id);
 
 // --- Economía -----------------------------------------------------------------------------------------------------------
 

@@ -17,7 +17,7 @@ export const texto_anclas = (n: number): string => `${n} ${n === 1 ? moneda.uno 
 /** «150 ⚓ Anclas» (símbolo y palabra: no depende solo del icono). */
 export const texto_precio = (n: number): string => `${n} ${moneda.simbolo} ${n === 1 ? moneda.uno : moneda.otros}`;
 
-export const items: Record<string, { nombre: string; descripcion: string }> = {
+export const items: Record<string, { nombre: string; descripcion: string; efecto?: string }> = {
   pint_carbon: { nombre: 'Pintura carbón', descripcion: 'Casco gris oscuro de acabado mate.' },
   pint_coral: { nombre: 'Pintura coral', descripcion: 'Casco color coral, vivo y fácil de ver.' },
   camu_niebla: { nombre: 'Camuflaje niebla', descripcion: 'Casco con manchas grises de bruma marina.' },
@@ -27,10 +27,69 @@ export const items: Record<string, { nombre: string; descripcion: string }> = {
   hund_geiser: { nombre: 'Hundimiento géiser', descripcion: 'Una columna de agua al hundir un barco.' },
   hund_fuegos: { nombre: 'Hundimiento fuegos', descripcion: 'Fuegos artificiales al hundir un barco.' },
   estilo_fantasma: { nombre: 'Estilo fantasma', descripcion: 'Casco, estela y hundimiento del conjunto fantasma.' },
+  poder_fuego: {
+    nombre: 'Munición incendiaria',
+    descripcion: 'Durante 12 s, cada disparo que acierta prende fuego al objetivo: 1 de daño por segundo durante 3 s. Un uso por ruta; comparte 3 s de enfriamiento con los demás poderes.',
+    efecto: 'Quema 12 s',
+  },
+  poder_hielo: {
+    nombre: 'Ola de hielo',
+    descripcion: 'Durante 6 s todo lo que ves, jefe incluido, avanza a la mitad de velocidad (las cajas no se frenan). Un uso por ruta; comparte 3 s de enfriamiento con los demás poderes.',
+    efecto: 'Ralentiza 6 s',
+  },
+  poder_rayo: {
+    nombre: 'Rayo',
+    descripcion: 'Toca un objetivo: recibe 5 de daño y el rayo salta a los 2 más cercanos con 2 de daño cada uno (el jefe nunca recibe más de 5). Un uso por ruta; comparte 3 s de enfriamiento con los demás poderes.',
+    efecto: '5 de daño y cadena',
+  },
+  poder_corrosion: {
+    nombre: 'Corrosión',
+    descripcion: 'Toca un objetivo: pierde 1 de vida cada 2 s hasta 4 (el jefe, hasta 2). No se acumula. Un uso por ruta; comparte 3 s de enfriamiento con los demás poderes.',
+    efecto: 'Daño con el tiempo',
+  },
+  escudo: {
+    nombre: 'Escudo',
+    descripcion: 'Un campo de energía que absorbe los próximos 2 impactos contra tu casco; no caduca hasta agotarse. Un uso por ruta.',
+    efecto: 'Absorbe 2 impactos',
+  },
   reparacion: { nombre: 'Reparación', descripcion: 'Restaura 2 de casco (máximo 5) durante una ruta de historia.' },
   radio: { nombre: 'Radio', descripcion: 'Lanza una ráfaga de 4 misiles durante una ruta de historia.' },
 };
-export const nombre_item = (id: string): string => items[id]?.nombre ?? 'Artículo';
+export const nombre_item = (id: string, idioma: 'es' | 'en' = 'es'): string => texto_item(id, idioma).nombre;
+
+/** Inglés de los artículos de la Fase 2 (el resto de la tienda aún no está traducido: cae al español). */
+export const items_en: Record<string, { nombre: string; descripcion: string; efecto: string }> = {
+  poder_fuego: {
+    nombre: 'Incendiary rounds',
+    descripcion: 'For 12 s, every shot that hits sets the target on fire: 1 damage per second for 3 s. One use per route; shares a 3 s cooldown with the other powers.',
+    efecto: 'Burns for 12 s',
+  },
+  poder_hielo: {
+    nombre: 'Ice wave',
+    descripcion: 'For 6 s everything you see, the boss included, moves at half speed (crates are not slowed). One use per route; shares a 3 s cooldown with the other powers.',
+    efecto: 'Slows for 6 s',
+  },
+  poder_rayo: {
+    nombre: 'Lightning',
+    descripcion: 'Tap a target: it takes 5 damage and the bolt jumps to the 2 nearest ones for 2 damage each (the boss never takes more than 5). One use per route; shares a 3 s cooldown with the other powers.',
+    efecto: '5 damage and chain',
+  },
+  poder_corrosion: {
+    nombre: 'Corrosion',
+    descripcion: 'Tap a target: it loses 1 health every 2 s up to 4 (the boss, up to 2). It does not stack. One use per route; shares a 3 s cooldown with the other powers.',
+    efecto: 'Damage over time',
+  },
+  escudo: {
+    nombre: 'Shield',
+    descripcion: 'An energy field that absorbs the next 2 hits on your hull; it does not expire until used up. One use per route.',
+    efecto: 'Absorbs 2 hits',
+  },
+};
+
+/** Texto de un artículo en el idioma pedido (inglés solo para la Fase 2; si falta, español). */
+export const texto_item = (id: string, idioma: 'es' | 'en' = 'es'): { nombre: string; descripcion: string; efecto?: string } =>
+  (idioma === 'en' ? items_en[id] : undefined) ?? items[id] ?? { nombre: 'Artículo', descripcion: '' };
+
 
 export const rarezas: Record<rareza, { nombre: string; icono: string }> = {
   comun: { nombre: 'Común', icono: '●' },
@@ -135,7 +194,7 @@ export const t = {
     equipar: 'Equipar',
     quitar: 'Quitar',
     cantidad: (n: number) => `Cantidad: ${n}`,
-    ayuda_consumibles: 'Los consumibles se llevan a una ruta del modo historia desde «Mi equipo».',
+    ayuda_consumibles: 'Los consumibles, el Escudo y los poderes se llevan a una ruta del modo historia desde «Mi equipo».',
     equipado_ok: (nombre: string) => `${nombre} equipado.`,
     quitado_ok: (nombre: string) => `${nombre} quitado.`,
     etiqueta_equipar: (nombre: string) => `Equipar ${nombre}`,
@@ -156,8 +215,16 @@ export const t = {
     reintentar: 'Reintentar',
     sin_articulos: 'Sin artículos',
     sin_existencias: 'No tienes consumibles. Cómpralos en «Artefactos» (modo online).',
-    limite: 'Máximo 2 por artículo y 4 en total.',
+    limite: 'Máximo 4 unidades en total: hasta 2 de Reparación y de Radio, 1 de Escudo y de cada poder, y 2 entre Escudo y poderes.',
     limite_alcanzado: 'Llegaste al límite de este artículo.',
+    limite_total: 'Ya llevas 4 unidades, el máximo por ruta.',
+    limite_unidad: 'Solo 1 unidad por ruta de este artículo.',
+    limite_item: 'Máximo 2 unidades de este artículo por ruta.',
+    limite_especiales: 'Ya llevas 2 entre Escudo y poderes, el máximo por ruta.',
+    limite_existencias: 'No tienes más unidades de este artículo.',
+    especiales: (n: number) => `Escudo y poderes: ${n} de 2`,
+    seccion_consumibles: 'Consumibles',
+    seccion_poderes: 'Escudo y poderes (1 uso por ruta)',
     seleccion: (n: number) => (n === 0 ? 'Zarparás sin artículos.' : `Llevarás ${n} ${n === 1 ? 'artículo' : 'artículos'}.`),
     mas: (nombre: string) => `Llevar una unidad más de ${nombre}`,
     menos: (nombre: string) => `Llevar una unidad menos de ${nombre}`,
@@ -172,5 +239,8 @@ export const t = {
     devueltos: 'Devueltos a tu inventario',
     ninguna: 'Sin Anclas esta vez.',
     uso_reparacion: 'Reparación',
+    usos_titulo: 'Equipo usado',
+    usos_ninguno: 'No usaste equipo.',
+    usos: (n: number) => `${n} ${n === 1 ? 'uso' : 'usos'}`,
   },
 };

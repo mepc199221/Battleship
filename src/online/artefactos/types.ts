@@ -100,14 +100,16 @@ export interface historial_respuesta {
 
 /** Equipo de una ruta de historia (se declara en `POST /api/historia/inicio`, campo opcional `equipo`). */
 export interface linea_equipo_api {
-  item_id: 'reparacion' | 'radio';
-  /** 1..2; total ≤ 4 unidades. */
+  item_id: 'reparacion' | 'radio' | 'escudo' | 'poder_fuego' | 'poder_hielo' | 'poder_rayo' | 'poder_corrosion';
+  /** 1..2 (Escudo y poderes: 1); total ≤ 4 unidades y ≤ 2 entre Escudo y poderes. */
   qty: number;
 }
-/** Uso de un consumible durante la ruta (`POST /api/historia/fin`, campo opcional `usos`; sin `item` = radio). */
+/** Uso de equipo durante la ruta (`POST /api/historia/fin`, campo opcional `usos`; sin `item` = radio). `x`,`y` solo en rayo y corrosión. */
 export interface uso_api {
   t: number;
-  item?: 'radio' | 'reparacion';
+  item?: 'radio' | 'reparacion' | 'escudo' | 'fuego' | 'hielo' | 'rayo' | 'corrosion';
+  x?: number;
+  y?: number;
 }
 /** Añadido a la respuesta de `POST /api/historia/fin` cuando hay sesión con monedero. */
 export interface anclas_fin {

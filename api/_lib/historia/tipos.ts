@@ -1,13 +1,20 @@
 /** Contratos del motor del modo historia y constantes de la ruta (sin dependencias). */
+export type tipo_equipo = 'radio' | 'reparacion' | 'escudo' | 'fuego' | 'hielo' | 'rayo' | 'corrosion';
+export interface uso_equipo {
+  t: number;
+  item?: tipo_equipo;
+  x?: number;
+  y?: number;
+}
 export interface EntradaRuta {
   semilla: number;
   nivel: 1 | 2 | 3;
   disparos: { t: number; x: number; y: number }[];
   carriles: { t: number; c: -1 | 0 | 1 }[];
-  /** Usos de consumibles (opcional; sin `item` = Radio). */
-  usos?: { t: number; item?: 'radio' | 'reparacion' }[];
+  /** Usos de equipo (opcional; sin `item` = Radio). `x`,`y` solo en Rayo y Corrosión. */
+  usos?: uso_equipo[];
   /** Equipo comprado y declarado al iniciar la ruta (lo lee el servidor de la base). */
-  equipo?: { radio?: number; reparacion?: number };
+  equipo?: Partial<Record<tipo_equipo, number>>;
 }
 export interface ResultadoRuta {
   completada: boolean;
@@ -22,6 +29,9 @@ export interface ResultadoRuta {
   recogidos?: { reparacion: number; radio: number };
   radios_usados?: number;
   reparaciones_usadas?: number;
+  /** Escudo y poderes elementales aceptados por la simulación (ausentes en motores anteriores a la Fase 2). */
+  escudos_usados?: number;
+  poderes_usados?: { fuego: number; hielo: number; rayo: number; corrosion: number };
 }
 /** Premio y devolución de artefactos (puerto implementado en `artefactos/`); opcional: sin él, historia funciona como antes. */
 export interface puerto_artefactos_historia {

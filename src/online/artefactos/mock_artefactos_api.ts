@@ -4,7 +4,7 @@
  * servidor: precio del catálogo, idempotencia por `idem_key`, `max_stock`, permanentes de una unidad, tope diario y racha.
  * Aquí el saldo es un número en memoria (en el servidor real va cifrado en la base).
  */
-import { calcular_bonificacion, catalogo_fase1, dia_utc, item_por_id, max_qty_compra, tope_diario_anclas } from '../../engine/artefactos/catalogo';
+import { calcular_bonificacion, catalogo, dia_utc, item_por_id, max_qty_compra, tope_diario_anclas } from '../../engine/artefactos/catalogo';
 import { api_error, type http_method, type http_transport } from '../http';
 import type {
   bonificacion_respuesta, catalogo_respuesta, comprar_respuesta, equipamiento, equipar_respuesta, historial_respuesta,
@@ -95,7 +95,7 @@ export function crear_mock_artefactos_api(opciones: mock_artefactos_opciones = {
           const kind = url.searchParams.get('kind');
           const mode = url.searchParams.get('mode');
           const rarity = url.searchParams.get('rarity');
-          const items = catalogo_fase1
+          const items = catalogo
             .filter((i) => (!kind || i.kind === kind) && (!mode || i.modes.includes(mode as never)) && (!rarity || i.rarity === rarity))
             .map((i) => ({
               id: i.id, kind: i.kind, rarity: i.rarity, price: i.price, modes: [...i.modes], permanent: i.permanent,

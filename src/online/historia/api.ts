@@ -24,10 +24,15 @@ export interface evento_carril {
   c: -1 | 0 | 1;
 }
 
-/** Uso de un consumible (instante en ms de la ruta). Sin `item` = Radio; `reparacion` solo si se llevó equipada. */
+/**
+ * Uso de equipo (instante en ms de la ruta). Sin `item` = Radio; lo demás solo si se llevó equipado (Fase 2: `escudo`, `fuego`,
+ * `hielo`, `rayo`, `corrosion`). `x`,`y` (cursor normalizado, -1..1) solo en `rayo` y `corrosion`.
+ */
 export interface evento_uso {
   t: number;
-  item?: 'radio' | 'reparacion';
+  item?: 'radio' | 'reparacion' | 'escudo' | 'fuego' | 'hielo' | 'rayo' | 'corrosion';
+  x?: number;
+  y?: number;
 }
 
 export interface fin_respuesta {

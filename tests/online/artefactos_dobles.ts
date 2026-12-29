@@ -96,7 +96,7 @@ export interface entorno_artefactos {
   http(handler: (req: peticion_api, res: respuesta_api) => Promise<void>, metodo: string, quien: string | null, cuerpo?: unknown, query?: Record<string, string>): Promise<{ estado: number; cuerpo: any }>;
 }
 
-export async function montar_artefactos(opciones: { cripto?: ReturnType<typeof crear_cripto>; semillas?: number[] } = {}): Promise<entorno_artefactos> {
+export async function montar_artefactos(opciones: { cripto?: ReturnType<typeof crear_cripto>; semillas?: number[]; simular?: dependencias_historia['simular'] } = {}): Promise<entorno_artefactos> {
   process.env.SUPABASE_JWT_SECRET = secreto_jwt;
   const db = await crear_base();
   const reloj = { ahora: Date.UTC(2027, 0, 5, 12, 0, 0) };
@@ -107,7 +107,7 @@ export async function montar_artefactos(opciones: { cripto?: ReturnType<typeof c
   const simulado = { resultado: (): Record<string, unknown> => ({}) };
   const dh: dependencias_historia = {
     almacen: crear_almacen_historia(() => admin_falso(db)),
-    simular: () => ({ completada: true, derrota: false, puntos: 500, casco: 4, disparos: 10, aciertos: 8, duracion_ms: 1000, estrellas: 2, recogidos: { reparacion: 0, radio: 0 }, radios_usados: 0, reparaciones_usadas: 0, ...simulado.resultado() }) as never,
+    simular: opciones.simular ?? (() => ({ completada: true, derrota: false, puntos: 500, casco: 4, disparos: 10, aciertos: 8, duracion_ms: 1000, estrellas: 2, recogidos: { reparacion: 0, radio: 0 }, radios_usados: 0, reparaciones_usadas: 0, ...simulado.resultado() }) as never),
     nivel_de_pais: (c) => country_catalog.find((x) => x.name_en === c)?.level,
     semilla: () => 4242,
     ahora: () => reloj.ahora,

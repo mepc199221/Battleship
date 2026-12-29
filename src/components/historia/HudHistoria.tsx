@@ -1,4 +1,5 @@
 import { bodega_max, type ruta } from '../../engine/historia';
+import type { instantanea_poderes, poder_clave } from './poderes';
 
 export interface instantanea_hud {
   t_ms: number;
@@ -15,6 +16,10 @@ export interface instantanea_hud {
   enfria_rep_ms: number;
   /** Último aviso de la ruta (caja recogida o perdida, ráfaga); `null` si ya pasó. */
   mensaje: string | null;
+  /** Escudo y poderes elementales (`null` si no se lleva ninguno). */
+  poderes: instantanea_poderes | null;
+  /** Mira de Rayo o Corrosión mientras se apunta (coordenadas normalizadas de la escena). */
+  mira: { poder: Extract<poder_clave, 'rayo' | 'corrosion'>; id: number; x: number; y: number } | null;
 }
 
 const estrellas_txt = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n);

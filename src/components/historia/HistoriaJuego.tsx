@@ -6,7 +6,10 @@ import { supports_webgl } from '../../services/ship_models';
 import { use_voice_control, VOICE_LANG } from '../../hooks/use_voice_control';
 import type { evento_carril, evento_disparo, evento_uso } from '../../online/historia/api';
 import { analizar_orden, ayuda_ordenes, elegir_objetivo, nombre_objetivo } from './ordenes_voz';
-import { items as textos_items } from '../../online/artefactos/textos';
+import { items as textos_items, texto_item } from '../../online/artefactos/textos';
+import { useIdiomaOpcional } from '../../i18n/contexto';
+import ControlesPoderes from './ControlesPoderes';
+import { equipados_de, es_con_objetivo, es_elemental, id_catalogo, icono_poder, poder_de_tecla, poderes_orden, segundos_txt, texto_rechazo, tecla_poder, type instantanea_poderes, type poder_clave, type resultado_poder } from './poderes';
 import HudHistoria, { type instantanea_hud } from './HudHistoria';
 import { Escena2D } from './escena2d';
 import { Escena3D } from './escena3d';
@@ -77,8 +80,20 @@ interface props {
 declare global {
   interface Window {
     /** Solo fuera de producción: lectura de objetos y piloto automático para las pruebas E2E. */
-    __historia__?: { objetos: () => { id: number; tipo: string; x: number; y: number; vida: number; vida_max: number }[]; autojugar: (on: boolean) => void; casco: () => number; calidad: () => 'alta' | 'reducida'; estadisticas: () => estadisticas_vista | null; barco: () => { x_barco: number; carril: number; pantalla: { x: number; y: number } }; ultimo_disparo: () => (disparo_dibujado & { x_barco: number }) | null; disparos: () => number; cajas: () => { id: number; tipo: string; carril: number; x: number; y: number }[]; bodega: () => number; usos: () => number[]; ultima_rafaga: () => rafaga_dibujada | null; recogidos: () => { reparacion: number; radio: number } };
+    __historia__?: { objetos: () => { id: number; tipo: string; x: number; y: number; vida: number; vida_max: number }[]; autojugar: (on: boolean) => void; casco: () => number; calidad: () => 'alta' | 'reducida'; estadisticas: () => estadisticas_vista | null; barco: () => { x_barco: number; carril: number; pantalla: { x: number; y: number } }; ultimo_disparo: () => (disparo_dibujado & { x_barco: number }) | null; disparos: () => number; cajas: () => { id: number; tipo: string; carril: number; x: number; y: number }[]; bodega: () => number; usos: () => number[]; ultima_rafaga: () => rafaga_dibujada | null; recogidos: () => { reparacion: number; radio: number }; poderes: () => estado_poderes_diagnostico; eventos_vistos: () => Record<string, number>; usos_detalle: () => { t: number; item?: string; x?: number; y?: number }[]; apuntando: () => string | null };
   }
+}
+
+/** Solo pruebas: estado del Escudo y de los poderes tal como lo ve el motor. */
+interface estado_poderes_diagnostico {
+  reservas: Record<poder_clave, number>;
+  enfria_ms: number;
+  fuego_ms: number;
+  hielo_ms: number;
+  escudo_restante: number;
+  absorbidos: number;
+  casco: number;
+  t_ms: number;
 }
 
 const reducido = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
@@ -105,12 +120,41 @@ function aviso_de(e: evento_sim): string | null {
   if (e.tipo === 'recogida') return e.caja === 'radio' ? '¡Radio recogido! Tecla R para lanzarlo' : '¡Reparación! +1 de casco';
   if (e.tipo === 'caja_perdida') return e.caja === 'radio' ? 'Caja de Radio perdida: cambie al carril de la caja' : 'Caja de Reparación perdida: cambie al carril de la caja';
   if (e.tipo === 'radio') return e.impactos.length > 0 ? '¡Ráfaga de Radio! 4 misiles' : 'Radio lanzado sin objetivos';
+  if (e.tipo === 'escudo_activado') return `Escudo activado: absorberá ${e.impactos} impactos`;
+  if (e.tipo === 'escudo_absorbe') return `Escudo absorbió un impacto de ${nombre_tipo[e.objeto]}: ${e.restantes > 0 ? `quedan ${e.restantes}` : 'se agotó'}`;
+  if (e.tipo === 'fuego_activado') return 'Munición incendiaria: 12 s con disparos que queman';
+  if (e.tipo === 'hielo_activado') return 'Ola de hielo: todo avanza a la mitad durante 6 s';
+  if (e.tipo === 'rayo') return `Rayo: golpeó ${e.impactos.length} ${e.impactos.length === 1 ? 'objetivo' : 'objetivos'}`;
+  if (e.tipo === 'corrosion_activada') return 'Corrosión aplicada al objetivo';
+  if (e.tipo === 'quemadura') return 'Quemadura: 1 de daño';
+  if (e.tipo === 'corrosion_dano') return 'Corrosión: 1 de daño';
   return null;
 }
 
-function instantanea(sim: Simulacion, aviso: aviso_ruta | null = null): instantanea_hud {
+const nombre_tipo = { roca: 'una roca', barco: 'un barco', misil: 'un misil', jefe: 'el jefe' } as const;
+/** Avisos que se repiten cada segundo: no pisan un aviso más importante que siga a la vista. */
+const es_tic = (e: evento_sim): boolean => e.tipo === 'quemadura' || e.tipo === 'corrosion_dano';
+
+/** Estado del Escudo y de los poderes para el HUD (nada si no se lleva ninguno). */
+function instantanea_de_poderes(sim: Simulacion, equipados: poder_clave[]): instantanea_poderes | null {
+  if (equipados.length === 0) return null;
+  const puede = Object.fromEntries(poderes_orden.map((p) => [p, sim.puede_usar(p)])) as Record<poder_clave, boolean>;
+  return {
+    equipados,
+    reservas: { ...sim.reservas },
+    puede,
+    enfria_ms: sim.enfria_poder_ms,
+    fuego_restante_ms: Math.max(0, sim.fuego_hasta_ms - sim.t_ms),
+    hielo_restante_ms: Math.max(0, sim.hielo_hasta_ms - sim.t_ms),
+    escudo_restante: sim.escudo_restante,
+    absorbidos: sim.impactos_absorbidos,
+    objetivos: sim.objetos.length,
+  };
+}
+
+function instantanea(sim: Simulacion, aviso: aviso_ruta | null = null, equipados: poder_clave[] = [], apuntado: apuntado_ruta | null = null): instantanea_hud {
   const jefe = sim.jefe;
-  const usos_radio = sim.registro_usos.filter((u) => u.item !== 'reparacion');
+  const usos_radio = sim.registro_usos.filter((u) => u.item === undefined);
   const usos_rep = sim.registro_usos.filter((u) => u.item === 'reparacion');
   const ultimo_uso = usos_radio.length > 0 ? usos_radio[usos_radio.length - 1].t : null;
   const ultima_rep = usos_rep.length > 0 ? usos_rep[usos_rep.length - 1].t : null;
@@ -126,13 +170,37 @@ function instantanea(sim: Simulacion, aviso: aviso_ruta | null = null): instanta
     precision: precision_de(sim.disparos, sim.aciertos),
     estrellas: calcular_estrellas(sim.casco > 0, sim.casco, sim.disparos, sim.aciertos),
     jefe: jefe ? { vida: jefe.vida, max: jefe.vida_max } : null,
+    poderes: instantanea_de_poderes(sim, equipados),
+    mira: mira_de(sim, apuntado),
   };
+}
+
+/** Rayo o Corrosión esperando objetivo: poder y objetivo elegido (se resuelve con `mira_de`). */
+interface apuntado_ruta {
+  poder: 'rayo' | 'corrosion';
+  id: number | null;
+}
+
+/** Punto de la mira sobre el objetivo elegido (o el más cercano si el elegido ya no está). */
+function mira_de(sim: Simulacion, a: apuntado_ruta | null): instantanea_hud['mira'] {
+  if (!a) return null;
+  const o = (a.id !== null ? sim.objetos.find((q) => q.id === a.id) : undefined) ?? elegir_objetivo(sim.objetos, 'cercano');
+  if (!o) return null;
+  const p = proyectar(o);
+  return { poder: a.poder, id: o.id, x: p.x, y: p.y };
 }
 
 export default function HistoriaJuego({ pais, equipo, semilla, nivel, velocidad = 1, on_fin, pc }: props) {
   const completa = pc?.completa ?? false;
   const contenedor = useRef<HTMLDivElement>(null);
   const controles = useRef<HTMLDivElement>(null);
+  const idioma = useIdiomaOpcional();
+  const idioma_ref = useRef(idioma);
+  idioma_ref.current = idioma;
+  const [equipados] = useState(() => equipados_de(equipo));
+  const apuntado_ref = useRef<apuntado_ruta | null>(null);
+  const [apuntando, set_apuntando] = useState<poder_clave | null>(null);
+  const vistos_ref = useRef<Record<string, number>>({});
   const [sim_inicial] = useState(() => new Simulacion(semilla, nivel, equipo));
   const sim_ref = useRef<Simulacion>(sim_inicial);
   const vista_ref = useRef<vista_historia | null>(null);
@@ -140,7 +208,7 @@ export default function HistoriaJuego({ pais, equipo, semilla, nivel, velocidad 
   const pausa = useRef(false);
   const auto = useRef(false);
   const fin_enviado = useRef(false);
-  const [hud, set_hud] = useState<instantanea_hud>(() => instantanea(sim_ref.current));
+  const [hud, set_hud] = useState<instantanea_hud>(() => instantanea(sim_ref.current, null, equipados));
   const [pausado, set_pausado] = useState(false);
   const [sin_webgl, set_sin_webgl] = useState(false);
   const [sobre, set_sobre] = useState(false);
@@ -196,11 +264,14 @@ export default function HistoriaJuego({ pais, equipo, semilla, nivel, velocidad 
   const anotar = useCallback((eventos: evento_sim[]) => {
     const sim = sim_ref.current;
     for (const e of eventos) {
+      vistos_ref.current[e.tipo] = (vistos_ref.current[e.tipo] ?? 0) + 1;
       const texto = aviso_de(e);
       if (!texto) continue;
-      aviso_ref.current = { texto, hasta_ms: sim.t_ms + 2200 };
-      if (e.tipo === 'recogida') play_powerup();
-      else if (e.tipo === 'radio') play_missile_launch();
+      // Quemadura y corrosión se repiten cada segundo: no pisan un aviso importante que siga a la vista.
+      if (es_tic(e) && aviso_ref.current && sim.t_ms < aviso_ref.current.hasta_ms) continue;
+      aviso_ref.current = { texto, hasta_ms: sim.t_ms + (es_tic(e) ? 1000 : 2200) };
+      if (e.tipo === 'recogida' || e.tipo === 'escudo_activado' || e.tipo === 'fuego_activado' || e.tipo === 'hielo_activado' || e.tipo === 'corrosion_activada') play_powerup();
+      else if (e.tipo === 'radio' || e.tipo === 'rayo') play_missile_launch();
     }
   }, []);
 
@@ -216,7 +287,7 @@ export default function HistoriaJuego({ pais, equipo, semilla, nivel, velocidad 
     vista_ref.current?.efectos(nuevos, sim.x_barco);
     anotar(nuevos);
     if (nuevos.some((e) => e.tipo === 'derribo')) play_boom();
-    set_hud(instantanea(sim, aviso_ref.current)); // el HUD refleja ya la bodega y el enfriamiento
+    set_hud(instantanea(sim, aviso_ref.current, equipados, apuntado_ref.current)); // el HUD refleja ya la bodega y el enfriamiento
     return 'ok';
   }, [anotar]);
 
@@ -228,9 +299,109 @@ export default function HistoriaJuego({ pais, equipo, semilla, nivel, velocidad 
     if (sim.reparaciones <= 0) return 'sin_reparacion';
     if (!sim.usar_reparacion()) return 'enfriando';
     play_powerup();
-    set_hud(instantanea(sim, aviso_ref.current));
+    set_hud(instantanea(sim, aviso_ref.current, equipados, apuntado_ref.current));
     return 'ok';
   }, []);
+
+  /** Aviso propio de la interfaz (rechazos, apuntado): dura 2,2 s de ruta y se anuncia como el resto. */
+  const avisar = useCallback((texto: string) => {
+    const sim = sim_ref.current;
+    aviso_ref.current = { texto, hasta_ms: sim.t_ms + 2200 };
+    set_hud(instantanea(sim, aviso_ref.current, equipados, apuntado_ref.current));
+  }, [equipados]);
+
+  const nombre_poder = (p: poder_clave) => texto_item(id_catalogo[p], idioma_ref.current).nombre;
+
+  const fijar_apuntado = useCallback((a: apuntado_ruta | null) => {
+    apuntado_ref.current = a;
+    set_apuntando(a?.poder ?? null);
+    set_hud(instantanea(sim_ref.current, aviso_ref.current, equipados, a));
+  }, [equipados]);
+
+  /** Usa el Escudo o un poder (Rayo y Corrosión con cursor normalizado). Un uso sin efecto no se consume. */
+  const usar_poder = useCallback((p: poder_clave, x?: number, y?: number): resultado_poder => {
+    const sim = sim_ref.current;
+    if (sim.terminada) return 'terminada';
+    if (pausa.current) return 'pausa';
+    const antes = sim.eventos.length;
+    if (!sim.usar(p, x, y)) {
+      if (sim.reservas[p] <= 0) return 'agotado';
+      if ((p === 'escudo' && sim.escudo_restante > 0) || (p === 'fuego' && sim.fuego_activo) || (p === 'hielo' && sim.hielo_activo)) return 'activo';
+      if (es_elemental(p) && sim.enfria_poder_ms > 0) return 'enfriando';
+      return 'sin_objetivos';
+    }
+    const nuevos = sim.eventos.slice(antes);
+    vista_ref.current?.efectos(nuevos, sim.x_barco);
+    anotar(nuevos);
+    if (nuevos.some((e) => e.tipo === 'derribo')) play_boom();
+    if (apuntado_ref.current) {
+      apuntado_ref.current = null;
+      set_apuntando(null);
+    }
+    set_hud(instantanea(sim, aviso_ref.current, equipados, null));
+    return 'ok';
+  }, [anotar, equipados]);
+
+  /** Objetivo elegido para apuntar: el que está bajo el puntero o, si no hay, el más cercano. */
+  const confirmar_apuntado = useCallback((x?: number, y?: number) => {
+    const sim = sim_ref.current;
+    const a = apuntado_ref.current;
+    if (!a) return;
+    let cx = x;
+    let cy = y;
+    if (cx === undefined || cy === undefined) {
+      const m = mira_de(sim, a);
+      if (m) {
+        cx = m.x;
+        cy = m.y;
+      }
+    }
+    const r = cx === undefined || cy === undefined ? 'sin_objetivos' : usar_poder(a.poder, cx, cy);
+    if (r !== 'ok') {
+      fijar_apuntado(null);
+      avisar(texto_rechazo(a.poder, r, nombre_poder(a.poder), sim.enfria_poder_ms));
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [usar_poder, fijar_apuntado, avisar]);
+
+  /** Botón o tecla de un artículo. Rayo y Corrosión abren el modo apuntado (toque, flechas + Enter); los demás actúan al instante. */
+  const pedir_poder = useCallback((p: poder_clave, desde_tecla = false) => {
+    const sim = sim_ref.current;
+    if (!equipados.includes(p) || sim.terminada) return;
+    const ap = apuntado_ref.current;
+    if (ap?.poder === p) {
+      if (desde_tecla) confirmar_apuntado();
+      else fijar_apuntado(null);
+      return;
+    }
+    if (pausa.current) return;
+    if (ap) fijar_apuntado(null);
+    if (!es_con_objetivo(p)) {
+      const r = usar_poder(p);
+      if (r !== 'ok') avisar(texto_rechazo(p, r, nombre_poder(p), sim.enfria_poder_ms));
+      return;
+    }
+    const motivo: resultado_poder = sim.reservas[p] <= 0 ? 'agotado' : sim.enfria_poder_ms > 0 ? 'enfriando' : sim.objetos.length === 0 ? 'sin_objetivos' : 'ok';
+    if (motivo !== 'ok') {
+      avisar(texto_rechazo(p, motivo, nombre_poder(p), sim.enfria_poder_ms));
+      return;
+    }
+    const bajo = objeto_en(puntero.current.x, puntero.current.y);
+    fijar_apuntado({ poder: p, id: bajo?.id ?? null });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [equipados, usar_poder, confirmar_apuntado, fijar_apuntado, avisar, objeto_en]);
+
+  /** Flechas durante el apuntado: pasa al objetivo anterior o siguiente (de izquierda a derecha en pantalla). */
+  const ciclar_objetivo = useCallback((dir: 1 | -1) => {
+    const sim = sim_ref.current;
+    const a = apuntado_ref.current;
+    if (!a || sim.objetos.length === 0) return;
+    const orden = [...sim.objetos].sort((m, n) => proyectar(m).x - proyectar(n).x || m.id - n.id);
+    const actual = mira_de(sim, a)?.id;
+    const i = Math.max(0, orden.findIndex((o) => o.id === actual));
+    const sig = orden[(i + dir + orden.length) % orden.length];
+    fijar_apuntado({ poder: a.poder, id: sig.id });
+  }, [fijar_apuntado]);
 
   anotar_ref.current = anotar;
 
@@ -270,6 +441,22 @@ export default function HistoriaJuego({ pais, equipo, semilla, nivel, velocidad 
         const r = usar_radio();
         ok = r === 'ok';
         resultado = r === 'ok' ? 'Radio: ráfaga de 4 misiles' : r === 'sin_radio' ? 'Sin Radio en la bodega' : r === 'enfriando' ? 'Radio enfriándose…' : 'No disponible';
+      } else if (o.tipo === 'poder') {
+        const p = o.poder;
+        const nombre = nombre_poder(p);
+        if (!equipados.includes(p)) {
+          resultado = `No lleva ${nombre} en este equipo`;
+          ok = false;
+        } else {
+          let r: resultado_poder;
+          if (es_con_objetivo(p)) {
+            const ob = elegir_objetivo(sim.objetos, o.objetivo);
+            const pr = ob ? proyectar(ob) : null;
+            r = pr ? usar_poder(p, pr.x, pr.y) : 'sin_objetivos';
+          } else r = usar_poder(p);
+          ok = r === 'ok';
+          resultado = ok ? `${nombre} activado` : texto_rechazo(p, r, nombre, sim.enfria_poder_ms);
+        }
       } else if (o.tipo === 'carril') {
         resultado = sim.cambiar_carril(o.carril) ? `Carril ${nombre_carril[o.carril]}` : `Ya está en el carril ${nombre_carril[o.carril]}`;
       } else {
@@ -288,7 +475,7 @@ export default function HistoriaJuego({ pais, equipo, semilla, nivel, velocidad 
       }
       set_orden({ texto, resultado, ok });
     },
-    [disparar, poner_pausa, usar_radio],
+    [disparar, poner_pausa, usar_radio, usar_poder, equipados],
   );
   const voz = use_voice_control({ lang: VOICE_LANG, on_transcript: ejecutar_voz });
   voz_ref.current = voz;
@@ -351,12 +538,15 @@ export default function HistoriaJuego({ pais, equipo, semilla, nivel, velocidad 
         let pasos = 0;
         while (acc >= dt_s && !sim.terminada && pasos++ < 600) {
           if (auto.current) {
-            const radios = sim.radios_usados;
+            const antes = sim.eventos.length;
             bot_jugar(sim);
-            if (sim.radios_usados !== radios) {
+            if (sim.eventos.length > antes) {
               // El piloto automático también lanza la ráfaga: se dibuja (el `paso` siguiente limpia los eventos).
-              vista.efectos(sim.eventos, sim.x_barco);
-              anotar_ref.current(sim.eventos);
+              const nuevos = sim.eventos.slice(antes);
+              if (nuevos.some((e) => e.tipo === 'radio')) {
+                vista.efectos(nuevos, sim.x_barco);
+                anotar_ref.current(nuevos);
+              }
             }
           }
           sim.paso();
@@ -372,7 +562,7 @@ export default function HistoriaJuego({ pais, equipo, semilla, nivel, velocidad 
       hud_t += dt;
       if (hud_t > 0.1 || sim.terminada) {
         hud_t = 0;
-        set_hud(instantanea(sim, aviso_ref.current));
+        set_hud(instantanea(sim, aviso_ref.current, equipados, apuntado_ref.current));
       }
       if (sim.terminada && !fin_enviado.current) {
         fin_enviado.current = true;
@@ -396,6 +586,10 @@ export default function HistoriaJuego({ pais, equipo, semilla, nivel, velocidad 
         usos: () => sim.registro_usos.map((u) => u.t),
         ultima_rafaga: () => vista.ultima_rafaga?.() ?? null,
         recogidos: () => ({ ...sim.recogidos }),
+        poderes: () => ({ reservas: { ...sim.reservas }, enfria_ms: sim.enfria_poder_ms, fuego_ms: Math.max(0, sim.fuego_hasta_ms - sim.t_ms), hielo_ms: Math.max(0, sim.hielo_hasta_ms - sim.t_ms), escudo_restante: sim.escudo_restante, absorbidos: sim.impactos_absorbidos, casco: sim.casco, t_ms: sim.t_ms }),
+        eventos_vistos: () => ({ ...vistos_ref.current }),
+        usos_detalle: () => sim.registro_usos.map((u) => ({ ...u })),
+        apuntando: () => apuntado_ref.current?.poder ?? null,
         calidad: () => calidad_actual,
         estadisticas: () => vista.estadisticas?.() ?? null,
       };
@@ -413,6 +607,30 @@ export default function HistoriaJuego({ pais, equipo, semilla, nivel, velocidad 
       if (e.repeat) return; // mantener pulsada una tecla no repite acciones
       const k = e.key.toLowerCase();
       const en_control = (e.target as HTMLElement | null)?.closest?.(interactivo);
+      const sin_mod = !e.ctrlKey && !e.metaKey && !e.altKey;
+      const en_campo = (e.target as HTMLElement | null)?.closest?.('input, textarea, select');
+      const poder = sin_mod && !en_campo ? poder_de_tecla(e.key) : null;
+      if (poder) {
+        pedir_poder(poder, true);
+        return;
+      }
+      if (apuntado_ref.current) {
+        // Apuntando: las flechas eligen objetivo, Enter/Espacio confirma y Esc cancela (no cambian de carril, no disparan, no pausan).
+        if (k === 'escape') {
+          e.preventDefault();
+          fijar_apuntado(null);
+          return;
+        }
+        if (k === 'arrowleft' || k === 'a' || k === 'arrowright' || k === 'd') {
+          ciclar_objetivo(k === 'arrowleft' || k === 'a' ? -1 : 1);
+          return;
+        }
+        if ((e.code === 'Space' || e.key === 'Enter') && !en_control) {
+          e.preventDefault();
+          confirmar_apuntado();
+          return;
+        }
+      }
       if (e.code === 'Space' || e.key === 'Enter') {
         // Con el foco en un botón, enlace o campo, Espacio/Enter son suyos (activarlo), no un disparo.
         if (en_control) return;
@@ -426,7 +644,7 @@ export default function HistoriaJuego({ pais, equipo, semilla, nivel, velocidad 
     };
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
-  }, [disparar_con_teclado, mover, poner_pausa, usar_radio, usar_reparacion]);
+  }, [disparar_con_teclado, mover, poner_pausa, usar_radio, usar_reparacion, pedir_poder, fijar_apuntado, ciclar_objetivo, confirmar_apuntado]);
 
   /** Mantener pulsado Enter/Espacio sobre un botón no repite el clic sin control. */
   const sin_repeticion = (e: React.KeyboardEvent) => {
@@ -520,6 +738,11 @@ export default function HistoriaJuego({ pais, equipo, semilla, nivel, velocidad 
           }
           if (e.pointerType === 'mouse') {
             puntero.current = p;
+            const ap = apuntado_ref.current;
+            if (ap) {
+              const bajo = objeto_en(p.x, p.y);
+              if (bajo && bajo.id !== ap.id) fijar_apuntado({ poder: ap.poder, id: bajo.id });
+            }
             const s = vista_ref.current?.sobre_objeto(p.x, p.y) ?? false;
             if (s !== sobre) set_sobre(s);
           }
@@ -540,13 +763,40 @@ export default function HistoriaJuego({ pais, equipo, semilla, nivel, velocidad 
           if (!g || g.id !== e.pointerId) return;
           gesto_ref.current = null;
           // Toque o clic corto: dispara al punto tocado. Un deslizamiento nunca dispara.
-          if (!g.deslizo && g.recorrido <= umbral_toque_px) disparar(g.nx, g.ny);
+          if (!g.deslizo && g.recorrido <= umbral_toque_px) {
+            // Apuntando Rayo o Corrosión, el toque elige el objetivo en vez de disparar.
+            if (apuntado_ref.current) confirmar_apuntado(g.nx, g.ny);
+            else disparar(g.nx, g.ny);
+          }
         }}
         onPointerCancel={() => {
           gesto_ref.current = null; // el navegador tomó el gesto (p. ej. scroll vertical): ni carril ni disparo
         }}
         className={`relative w-full overflow-hidden rounded border border-radar-600 ${completa ? 'min-h-0 flex-1' : 'aspect-[4/3] max-h-[65vh] sm:aspect-[16/10]'} ${sobre ? 'cursor-[crosshair] ring-2 ring-red-500' : 'cursor-crosshair'}`}
-      />
+      >
+        {hud.poderes && hud.poderes.hielo_restante_ms > 0 && (
+          <div data-testid="historia-hielo-velo" aria-hidden className="pointer-events-none absolute inset-0 z-[5] border-4 border-dashed border-cyan-300/70 bg-cyan-200/10">
+            <span className="absolute bottom-1 left-1 rounded bg-radar-950/80 px-2 py-0.5 text-xs font-bold text-cyan-200">❄ Hielo {segundos_txt(hud.poderes.hielo_restante_ms)} s</span>
+          </div>
+        )}
+        {hud.mira && (
+          <span
+            data-testid="historia-mira"
+            data-poder={hud.mira.poder}
+            data-id={hud.mira.id}
+            aria-hidden
+            className="pointer-events-none absolute z-[6] flex h-12 w-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-4 border-dashed border-amber-300 text-xl text-amber-300"
+            style={{ left: `${hud.mira.x * 100}%`, top: `${hud.mira.y * 100}%` }}
+          >
+            ✛
+          </span>
+        )}
+        {apuntando && (
+          <p data-testid="historia-apuntado" role="status" aria-live="polite" className="pointer-events-none absolute inset-x-2 bottom-2 z-[6] mx-auto w-fit max-w-full rounded border border-amber-300/80 bg-radar-950/90 px-3 py-1 text-center text-xs font-bold text-amber-200">
+            {icono_poder[apuntando]} Apuntando {texto_item(id_catalogo[apuntando], idioma).nombre}: toque un objetivo · ← → elige · Enter confirma · Esc cancela
+          </p>
+        )}
+      </div>
       {hud.mensaje && (
         <p
           data-testid="historia-mensaje"
@@ -665,10 +915,11 @@ export default function HistoriaJuego({ pais, equipo, semilla, nivel, velocidad 
           Derecha ▶
         </button>
       </div>
+      {hud.poderes && <ControlesPoderes datos={hud.poderes} apuntando={apuntando} pausado={pausado} on_usar={(p) => pedir_poder(p)} sin_repeticion={sin_repeticion} />}
       </div>
       {ayuda ? (
         <p data-testid="historia-ayuda" className={`text-xs text-radar-400 ${completa ? 'hist-solo-normal' : ''}`}>
-          <b className="text-radar-200">Desliza · ← → · Voz</b> para mover el barco; toque o Espacio para disparar{hay_cajas ? '; R lanza el Radio (recoja su caja en el carril)' : ''}{hay_reparacion ? '; E usa la Reparación' : ''}. Esc: pausa.
+          <b className="text-radar-200">Desliza · ← → · Voz</b> para mover el barco; toque o Espacio para disparar{hay_cajas ? '; R lanza el Radio (recoja su caja en el carril)' : ''}{hay_reparacion ? '; E usa la Reparación' : ''}{equipados.length > 0 ? `; ${equipados.map((p) => `${tecla_poder[p]} ${texto_item(id_catalogo[p], idioma).nombre}`).join(', ')}` : ''}. Esc: pausa.
         </p>
       ) : (
         <p className={`text-xs text-radar-400 ${completa ? 'hist-solo-normal' : ''}`}>Esc: pausa{hay_cajas ? ' · R: Radio' : ''}.</p>

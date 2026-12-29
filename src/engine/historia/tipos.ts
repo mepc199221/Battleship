@@ -1,4 +1,5 @@
 /** Tipos y constantes del motor del modo historia (puro y determinista: sin DOM ni three.js). */
+import type { tipo_poder } from '../artefactos/elementos.js';
 
 export type nivel_ruta = 1 | 2 | 3;
 export type tipo_objeto = 'roca' | 'barco' | 'misil' | 'jefe';
@@ -9,16 +10,35 @@ export interface EntradaRuta {
   nivel: 1 | 2 | 3;
   disparos: { t: number; x: number; y: number }[];
   carriles: { t: number; c: -1 | 0 | 1 }[];
-  /** Usos de consumibles (opcional; por defecto ninguno). Sin `item` = Radio. Un uso imposible (sin existencias o en enfriamiento) no hace nada. */
-  usos?: { t: number; item?: tipo_consumible }[];
+  /**
+   * Usos de equipo (opcional; por defecto ninguno). Sin `item` = Radio. Un uso imposible (sin existencias, en enfriamiento,
+   * sin objetivo...) no hace nada y el servidor lo trata como trampa. `x`,`y` solo se leen en Rayo y Corrosión.
+   */
+  usos?: uso_ruta[];
   /** Consumibles COMPRADOS y llevados a la ruta (los declara el servidor desde la base, nunca el cliente). */
   equipo?: equipo_ruta;
 }
 
 export type tipo_consumible = 'radio' | 'reparacion';
+/** Todo lo que se puede llevar equipado a una ruta (nombres cortos del motor; en el catálogo: `poder_fuego`, `poder_hielo`...). */
+export type tipo_equipo = tipo_consumible | 'escudo' | tipo_poder;
+export const tipos_equipo: readonly tipo_equipo[] = ['radio', 'reparacion', 'escudo', 'fuego', 'hielo', 'rayo', 'corrosion'];
+export interface uso_ruta {
+  t: number;
+  item?: tipo_equipo;
+  /** Cursor en coordenadas normalizadas (solo Rayo y Corrosión). */
+  x?: number;
+  y?: number;
+}
 export interface equipo_ruta {
   radio?: number;
   reparacion?: number;
+  /** Escudo y poderes elementales: 1 unidad por ruta como máximo (el motor recorta cualquier cifra mayor). */
+  escudo?: number;
+  fuego?: number;
+  hielo?: number;
+  rayo?: number;
+  corrosion?: number;
 }
 
 export interface ResultadoRuta {
@@ -36,6 +56,11 @@ export interface ResultadoRuta {
   radios_usados: number;
   /** Usos de Reparación (equipada) que la simulación aceptó. */
   reparaciones_usadas: number;
+  /** Usos de Escudo y poderes elementales que la simulación aceptó (0 sin ese equipo). */
+  escudos_usados: number;
+  poderes_usados: Record<tipo_poder, number>;
+  /** Impactos al casco que el Escudo absorbió. */
+  impactos_absorbidos: number;
 }
 
 /** Paso fijo de simulación. */

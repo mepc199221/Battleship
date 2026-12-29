@@ -21,10 +21,10 @@ async function comprar(page: Page, id: string) {
 }
 
 test.describe('Artefactos: tienda', () => {
-  test('muestra el saldo en Anclas y las 11 tarjetas con rareza en texto y precio', async ({ page }) => {
+  test('muestra el saldo en Anclas y las 16 tarjetas con rareza en texto y precio', async ({ page }) => {
     await abrir(page);
     await expect(saldo(page)).toHaveText('500 ⚓ Anclas');
-    await expect(page.getByTestId('item-card')).toHaveCount(11);
+    await expect(page.getByTestId('item-card')).toHaveCount(16);
     const fantasma = tarjeta(page, 'estilo_fantasma');
     await expect(fantasma.getByTestId('item-rarity')).toContainText('Legendaria');
     await expect(fantasma.getByTestId('item-price')).toHaveText('4000 ⚓ Anclas');
@@ -114,13 +114,13 @@ test.describe('Artefactos: tienda', () => {
   test('filtros por categoría, modo, rareza y «los que puedo pagar»; estado vacío', async ({ page }) => {
     await abrir(page, 'saldo=200');
     await page.getByTestId('filtro-kind').selectOption('consumible');
-    await expect(page.getByTestId('item-card')).toHaveCount(2);
+    await expect(page.getByTestId('item-card')).toHaveCount(3); // Reparación, Radio y Escudo
     await page.getByTestId('filtro-kind').selectOption('');
     await page.getByTestId('filtro-modo').selectOption('historia');
-    await expect(page.getByTestId('item-card')).toHaveCount(11);
+    await expect(page.getByTestId('item-card')).toHaveCount(16);
     await page.getByTestId('filtro-modo').selectOption('');
     await page.getByTestId('filtro-rareza').selectOption('epica');
-    await expect(page.getByTestId('item-card')).toHaveCount(2);
+    await expect(page.getByTestId('item-card')).toHaveCount(3); // aurora, fuegos y Rayo
     await page.getByTestId('filtro-pagar').check();
     await expect(page.getByTestId('tienda-vacio')).toBeVisible();
     await page.getByTestId('filtro-rareza').selectOption('');

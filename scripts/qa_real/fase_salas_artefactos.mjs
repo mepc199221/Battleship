@@ -169,8 +169,8 @@ try {
   await dormir(1500);
   const sa_f = (await A.api('GET', `/api/rooms/state?code=${S1.code}`)).datos;
   check('terminada: se revelan las flotas', Boolean(sa_f.fleets?.opponent) && sa_f.status === 'finished');
-  const eventos_b = rec_b.filter((e) => e.ev === 'shot_resolved');
-  check('los eventos shot_resolved por Realtime no revelan la casilla apuntada (solo la de caída)', eventos_b.length >= 3 && eventos_b.slice(0, 2).every((e) => e.p?.deflected === true && e.p.cell !== X && !JSON.stringify(e.p).includes(`"${X}"`)) || eventos_b.length === 0, JSON.stringify(eventos_b.slice(0, 2).map((e) => Object.keys(e.p ?? {}))));
+  const eventos_b = rec_b.filter((e) => e.ev === 'shot_resolved' && e.p?.shooter_id === B.id).slice(0, 2);
+  check('los eventos shot_resolved por Realtime no revelan la casilla apuntada (solo la de caída)', eventos_b.length === 2 && eventos_b.every((e) => e.p?.deflected === true && e.p.cell !== X && !JSON.stringify(e.p).includes(`"${X}"`)), JSON.stringify(eventos_b.map((e) => Object.keys(e.p ?? {}))));
   check('inventario de A tras una batalla jugada: 1 (no hay devolución)', (await qty_desvio(A)) === 1);
 
   console.log('### Ranking e historial aparte');

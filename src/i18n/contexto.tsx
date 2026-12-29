@@ -95,6 +95,11 @@ export function useIdioma(): Pick<valor_contexto, 'idioma' | 'cambiar_idioma' | 
   return { idioma, cambiar_idioma, pseudo };
 }
 
+/** `t` si hay `<IdiomaProvider>`; `null` en bancos de prueba o antes de montar el idioma (el llamador usa su texto por defecto). */
+export function useTOpcional(): valor_contexto['t'] | null {
+  return useContext(Contexto)?.t ?? null;
+}
+
 /** Idioma activo, o español si no hay `<IdiomaProvider>` (bancos de prueba, componentes que también corren aislados). */
 export function useIdiomaOpcional(): idioma {
   return useContext(Contexto)?.idioma ?? 'es';

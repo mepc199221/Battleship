@@ -13,6 +13,8 @@ import ModeMenu, { type game_mode } from './components/ModeMenu';
 import VersusGame from './components/VersusGame';
 import HomePage from './components/HomePage';
 import InstallButton from './components/InstallButton';
+import LogoAnimado from './components/LogoAnimado';
+import TransicionPantalla from './components/TransicionPantalla';
 import { GeneralCard } from './components/GeneralAvatar';
 import PendingOrder, { type pending_order } from './components/PendingOrder';
 import { use_voice_control, VOICE_LANG } from './hooks/use_voice_control';
@@ -457,9 +459,14 @@ export default function App() {
   const shots_fired = game ? Object.keys(game.enemy_board.shots).length : 0;
 
   const in_progress = screen !== 'map' || selected !== null;
+  // Cobertura breve con el logo al cambiar entre portada/modos/pantallas. Nunca en combate ni en el modo historia.
+  const clave_transicion = `${show_home ? 'inicio' : mode}/${screen}`;
+  const transicion_activa = screen !== 'battle' && !(mode === 'historia' && !show_home);
   if (show_home) {
     const con_sesion = hay_sesion();
     return (
+      <>
+      <TransicionPantalla clave={clave_transicion} activa={transicion_activa} />
       <HomePage
         extra_actions={<InstallButton />}
         con_sesion={con_sesion}
@@ -517,11 +524,14 @@ export default function App() {
           set_show_home(false);
         }}
       />
+      </>
     );
   }
 
   const en_historia = screen === 'map' && mode === 'historia';
   return (
+    <>
+    <TransicionPantalla clave={clave_transicion} activa={transicion_activa} />
     <div className={`mx-auto flex min-h-screen max-w-7xl flex-col p-4 ${en_historia ? 'gap-2 sm:gap-3' : 'gap-4'}`}>
       <header className={`flex flex-wrap items-center justify-between gap-2 border-b border-radar-600 ${en_historia ? 'pb-1' : 'pb-3'}`}>
         <div>
@@ -606,7 +616,7 @@ export default function App() {
 
       {screen === 'map' && mode === 'online' && online_enabled && (
         <main data-testid="screen-online">
-          <Suspense fallback={<p data-testid="online-loading" role="status" className="p-4 text-center text-sm text-radar-400">Cargando el modo online…</p>}>
+          <Suspense fallback={<div data-testid="online-loading" className="p-4"><LogoAnimado variante="arranque" tam={64} /></div>}>
             <OnlineApp
               key={online_intent ? (online_intent.login ? 'login' : 'ranking-global') : 'online'}
               on_exit={() => {
@@ -636,7 +646,7 @@ export default function App() {
 
       {screen === 'map' && mode === 'historia' && (
         <main data-testid="screen-historia-modo">
-          <Suspense fallback={<p role="status" data-testid="historia-carga" className="p-4 text-center text-sm text-radar-400">Cargando el modo historia…</p>}>
+          <Suspense fallback={<div data-testid="historia-carga" className="p-4"><LogoAnimado variante="arranque" tam={64} /></div>}>
             <HistoriaApp
               restaurada={pendiente?.modo === 'historia' ? pendiente : null}
               on_persistir={set_snap_hijo}
@@ -768,5 +778,6 @@ export default function App() {
         <BitacoraPanel memoria={memoria} origen={memoria_origen} habilitada={memoria_activa} on_close={() => set_bitacora_abierta(false)} />
       )}
     </div>
+    </>
   );
 }

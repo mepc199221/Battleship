@@ -21,6 +21,9 @@ export const en: { readonly [K in keyof typeof es]: string } = {
   'comun.nivel_2': 'Veteran',
   'comun.nivel_3': 'Elite',
 
+  // Animated logo (loading and transitions)
+  'carga.cargando': 'Loading…',
+
   'home.lema': 'Command center: you give the orders.',
   'home.login': '🔑 Sign in / Sign up',
   'home.intro_antes': 'Pick an enemy country, deploy your fleet and attack with a click, a tap or ',

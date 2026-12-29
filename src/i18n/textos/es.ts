@@ -25,6 +25,9 @@ export const es = {
   'comun.nivel_2': 'Veterano',
   'comun.nivel_3': 'Élite',
 
+  // Logo animado (carga y transiciones)
+  'carga.cargando': 'Cargando…',
+
   // Portada
   'home.lema': 'Centro de mando: usted da las órdenes.',
   'home.login': '🔑 Iniciar sesión / Registrarte',

@@ -34,6 +34,44 @@ const suscribir = (f: () => void) => {
 /** `true` cuando hay una versión nueva esperando a que el jugador actualice. */
 export const useHayVersionNueva = (): boolean => useSyncExternalStore(suscribir, () => hay_nueva, () => false);
 
+/** ¿Corre dentro del APK/IPA de Capacitor? Ahí los archivos web van EMPAQUETADOS: `version.json` local siempre es el mismo build. */
+export const es_nativa = (): boolean => {
+  const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+  return Boolean(cap?.isNativePlatform?.());
+};
+
+/** Origen publicado de la web (`VITE_UPDATE_URL`, o el de la API si es absoluto). Sin él, la app nativa no puede saber si hay versión nueva. */
+export function origen_publicado(env: { VITE_UPDATE_URL?: string; VITE_API_BASE_URL?: string } = import.meta.env): string {
+  for (const c of [env.VITE_UPDATE_URL, env.VITE_API_BASE_URL]) {
+    try {
+      if (c && /^https:\/\//.test(c)) return new URL(c).origin + '/';
+    } catch {
+      /* valor no válido: se ignora */
+    }
+  }
+  return '';
+}
+
+/**
+ * Aplica la versión nueva: pide al worker que busque el nuevo (él descarta las cachés viejas al activarse) y recarga. En la app nativa abre la versión publicada (los archivos empaquetados no cambian sin una APK nueva).
+ */
+export async function aplicar_actualizacion(): Promise<void> {
+  try {
+    if (es_nativa()) {
+      const destino = origen_publicado();
+      if (destino) {
+        window.location.href = destino;
+        return;
+      }
+    }
+    const registro = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : undefined;
+    await registro?.update().catch(() => undefined);
+  } catch {
+    /* si algo falla igualmente se recarga */
+  }
+  window.location.reload();
+}
+
 /** Consulta `version.json` del servidor. Devuelve el build publicado, o `null` si no se pudo leer. */
 export async function leer_build_publicado(base = import.meta.env.BASE_URL, fetcher: typeof fetch = fetch): Promise<string | null> {
   try {
@@ -50,6 +88,24 @@ export async function leer_build_publicado(base = import.meta.env.BASE_URL, fetc
 /** Registra el service worker y vigila las actualizaciones. Solo en producción y por http(s). */
 export function iniciar_actualizaciones(): void {
   window.addEventListener(evento_nueva_version, marcar_nueva_version); // también lo usan las pruebas
+  // Un fragmento de código que ya no existe en el servidor (se publicó otra versión mientras esta página seguía abierta): hay versión nueva.
+  window.addEventListener('vite:preloadError', (e) => {
+    e.preventDefault();
+    marcar_nueva_version();
+  });
+  if (es_nativa()) {
+    // APK/IPA: se compara el build empaquetado con el PUBLICADO (otro origen); sin worker (los archivos ya están en el dispositivo).
+    const publicado = origen_publicado();
+    if (!publicado) return;
+    const comprobar_nativa = async () => {
+      if (document.visibilityState === 'hidden' || navigator.onLine === false) return;
+      if (hay_version_nueva(build_actual(), await leer_build_publicado(publicado))) marcar_nueva_version();
+    };
+    void comprobar_nativa();
+    document.addEventListener('visibilitychange', () => void comprobar_nativa());
+    window.setInterval(() => void comprobar_nativa(), intervalo_comprobacion_ms);
+    return;
+  }
   if (!import.meta.env.PROD || !('serviceWorker' in navigator) || !/^https?:$/.test(window.location.protocol)) return;
 
   const comprobar = async (registro?: ServiceWorkerRegistration) => {

@@ -7,6 +7,7 @@ import { estrellas_totales, orden_campana, paises_desbloqueados, puntos_totales,
 import { id_motor } from '../../engine/artefactos/equipo';
 import { api_error } from '../../online/http';
 import { finalizar, hay_sesion, iniciar, progreso, type pais_progreso } from '../../online/historia/api';
+import AvisoSesionCaducada, { use_sesion_caducada } from '../../online/auth/AvisoSesionCaducada';
 import EquipoSelector from '../../online/artefactos/EquipoSelector';
 import { t as textos_art, moneda, nombre_item } from '../../online/artefactos/textos';
 import { useIdiomaOpcional } from '../../i18n/contexto';
@@ -133,6 +134,8 @@ function HistoriaFlujo({ on_exit, on_login, on_ver_ranking, restaurada = null, o
   const [equipo, set_equipo] = useState<linea_equipo_api[]>([]);
   const abrir_todo = useMemo(desbloqueo_forzado, []);
   const [aviso, set_aviso] = useState('');
+  /** La sesión caducó sin remedio: se avisa en lugar de mostrar ceros o el aviso de «regístrate». */
+  const sesion_caducada = use_sesion_caducada();
   const titulo = useRef<HTMLHeadingElement>(null);
   const dialogo = useRef<HTMLDivElement>(null);
   const select_pais = useRef<HTMLSelectElement>(null);
@@ -481,6 +484,9 @@ function HistoriaFlujo({ on_exit, on_login, on_ver_ranking, restaurada = null, o
       />
       <section data-testid="historia-panel" aria-label="País elegido" className="panel flex flex-col gap-3 p-3">
         <div className="text-xs uppercase tracking-[0.25em] text-radar-400">Conquista los mares</div>
+        {sesion_caducada ? (
+          <AvisoSesionCaducada on_login={on_login} />
+        ) : (
         <div data-testid="historia-totales" className="grid grid-cols-3 gap-1 text-center text-xs">
           <div className="rounded border border-radar-600 p-1">
             <div className="text-radar-400">Puntos</div>
@@ -495,6 +501,7 @@ function HistoriaFlujo({ on_exit, on_login, on_ver_ranking, restaurada = null, o
             <b data-testid="historia-conquistados-total" className="tabular-nums">{conquistados.size} de {total_paises}</b>
           </div>
         </div>
+        )}
         {aviso_mapa && (
           <p data-testid="historia-aviso-mapa" role="alert" className="rounded border border-amber-400/50 p-2 text-xs text-amber-400">
             {aviso_mapa}
@@ -546,7 +553,7 @@ function HistoriaFlujo({ on_exit, on_login, on_ver_ranking, restaurada = null, o
           </p>
         )}
         {hay_sesion() && <EquipoSelector value={equipo} on_change={set_equipo} />}
-        {!hay_sesion() && (
+        {!hay_sesion() && !sesion_caducada && (
           <div data-testid="historia-aviso-registro" role="note" className="rounded border-2 border-amber-400 bg-amber-400/10 p-2 text-xs text-amber-300">
             <p className="font-bold">Para guardar tu avance y tu progreso debes registrarte o iniciar sesión.</p>
             <p className="mt-1 text-amber-300/80">Sin cuenta puedes jugar, pero el progreso se pierde al recargar.</p>

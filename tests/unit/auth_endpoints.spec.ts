@@ -25,6 +25,7 @@ interface cuenta {
 function crear_doble(latencia_ms = 0) {
   const cuentas = new Map<string, cuenta>(); // correo → cuenta
   const llamadas: string[] = [];
+  const revocados = new Set<string>();
   let n = 0;
   const dormir = () => (latencia_ms ? new Promise((r) => setTimeout(r, latencia_ms)) : Promise.resolve());
   const auth: cliente_auth = {
@@ -53,6 +54,13 @@ function crear_doble(latencia_ms = 0) {
     },
     async cerrar_sesiones(token, alcance) {
       llamadas.push(`cerrar_sesiones:${alcance}:${token}`);
+    },
+    async renovar_sesion(refresh) {
+      llamadas.push('renovar_sesion');
+      const m = /^ref-(.+)-(\d+)$/.exec(refresh);
+      if (!m || revocados.has(refresh) || ![...cuentas.values()].some((c) => c.id === m[1])) return null;
+      revocados.add(refresh); // Supabase rota: el refresh token anterior deja de valer
+      return { access_token: `acc-${m[1]}-r${++n}`, refresh_token: `ref-${m[1]}-${++n}` };
     },
     async borrar_usuario(user_id) {
       llamadas.push(`borrar_usuario:${user_id}`);
@@ -442,5 +450,74 @@ test.describe('ninguna clave ni correo técnico en respuestas', () => {
     for (const secreto of ['mala-clave-1', 'Nueva-clave-77', '12345678', 'turnstile-ok']) expect(todo).not.toContain(secreto);
     expect(todo).not.toContain('@jugadores.interno');
     expect(todo).not.toContain('Zorro-azul-42');
+  });
+});
+
+test.describe('POST /api/auth/refresh', () => {
+  async function sesion_de(m: ReturnType<typeof montar>) {
+    await con_cuenta(m);
+    const r = await llamar(m.h.login, { body: { usuario: 'ana_1', clave: 'Zorro-azul-42' } });
+    expect(r.estado).toBe(200);
+    return r.cuerpo as { access_token: string; refresh_token: string };
+  }
+
+  test('refresh válido rota los tokens y el anterior deja de valer; no hace falta JWT', async () => {
+    const m = montar();
+    const s = await sesion_de(m);
+    const r = await llamar(m.h.refresh, { body: { refresh_token: s.refresh_token } });
+    expect(r.estado).toBe(200);
+    expect(Object.keys(r.cuerpo).sort()).toEqual(['access_token', 'refresh_token']);
+    expect(r.cuerpo.refresh_token).not.toBe(s.refresh_token);
+    const reuso = await llamar(m.h.refresh, { body: { refresh_token: s.refresh_token } });
+    expect(reuso.estado).toBe(401);
+    const siguiente = await llamar(m.h.refresh, { body: { refresh_token: r.cuerpo.refresh_token } });
+    expect(siguiente.estado).toBe(200);
+  });
+
+  test('token inválido → 401 sesion_invalida genérico, sin eco del token', async () => {
+    const m = montar();
+    const r = await llamar(m.h.refresh, { body: { refresh_token: 'ref-inventado-99' } });
+    expect(r.estado).toBe(401);
+    expect(r.cuerpo).toEqual({ error: { code: 'sesion_invalida', message: 'La sesión caducó. Inicia sesión de nuevo.' } });
+    expect(JSON.stringify(r.cuerpo)).not.toContain('inventado');
+  });
+
+  test('entrada mal formada → 400 sin llamar al proveedor', async () => {
+    const m = montar();
+    for (const refresh_token of [undefined, '', 12345, 'corto', 'con espacio dentro', 'x'.repeat(513), { a: 1 }]) {
+      const r = await llamar(m.h.refresh, { body: { refresh_token } });
+      expect(r.estado, String(refresh_token)).toBe(400);
+    }
+    expect(m.llamadas).not.toContain('renovar_sesion');
+  });
+
+  test('un fallo del proveedor da el mismo 401 y no filtra el token (ni a Sentry ni en la respuesta)', async () => {
+    const m = montar();
+    m.auth.renovar_sesion = async (t) => {
+      throw new Error(`fallo con ${t}`);
+    };
+    const r = await llamar(m.h.refresh, { body: { refresh_token: 'ref-secreto-12345' } });
+    expect(r.estado).toBe(401);
+    expect(r.cuerpo.error.code).toBe('sesion_invalida');
+    expect(JSON.stringify(r.cuerpo)).not.toContain('secreto');
+  });
+
+  test('límite de intentos por IP: tras 10 fallos llega 429 con reintentar_en; otra IP no se ve afectada y la clave del almacén no lleva la IP', async () => {
+    const m = montar();
+    for (let i = 0; i < 10; i++) expect((await llamar(m.h.refresh, { body: { refresh_token: `ref-falso-${i}0000` } })).estado).toBe(401);
+    const bloqueado = await llamar(m.h.refresh, { body: { refresh_token: 'ref-falso-999999' } });
+    expect(bloqueado.estado).toBe(429);
+    expect(bloqueado.cuerpo.error.reintentar_en).toBeGreaterThan(0);
+    const otra = await llamar(m.h.refresh, { ip: '203.0.113.9', body: { refresh_token: 'ref-falso-999999' } });
+    expect(otra.estado).toBe(401);
+    expect([...m.almacen.datos.keys()].join('|')).not.toContain('198.51.100.7');
+  });
+
+  test('solo POST', async () => {
+    const m = montar();
+    const s: salida = { estado: 0, cuerpo: undefined, cabeceras: {} };
+    const res: respuesta_api = { status: (n) => ((s.estado = n), res), json: (c) => void (s.cuerpo = c), setHeader: () => undefined };
+    await m.h.refresh({ method: 'GET', headers: {} }, res);
+    expect(s.estado).toBe(405);
   });
 });

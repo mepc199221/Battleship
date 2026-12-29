@@ -38,6 +38,8 @@ import { cancel_speech, is_narrative_enabled, set_voice_replies_enabled, speak_e
 import { play_ui_click, set_sound_enabled } from './services/sound_engine';
 import { is_online_enabled } from './online/app/online_flag';
 import { hay_sesion } from './online/auth/hay_sesion';
+import { evento_sesion_caducada } from './online/auth/renovar';
+import { renovar_si_caducada } from './online/http';
 import { sala as textos_sala } from './online/artefactos/textos';
 import { parse_online_route } from './online/app/online_routes';
 
@@ -93,6 +95,14 @@ export default function App() {
   const [snap_hijo, set_snap_hijo] = useState<partida_guardada | null>(restaurada?.modo === 'versus' || restaurada?.modo === 'historia' ? restaurada : null);
   const lang = VOICE_LANG;
   const [feedback, set_feedback] = useState('');
+  // La sesión se renueva sola; si caduca sin remedio el cliente HTTP avisa con un evento y la portada vuelve a «sin sesión».
+  const [, set_version_sesion] = useState(0);
+  useEffect(() => {
+    const alcambiar = () => set_version_sesion((v) => v + 1);
+    window.addEventListener(evento_sesion_caducada, alcambiar);
+    void renovar_si_caducada().then(alcambiar, alcambiar);
+    return () => window.removeEventListener(evento_sesion_caducada, alcambiar);
+  }, []);
   const [tts_enabled, set_tts_enabled] = useState(is_narrative_enabled);
   const [sound_enabled, set_sound_on] = useState(true);
   const [memoria, set_memoria] = useState<tipo_memoria | null>(null);

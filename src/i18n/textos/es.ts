@@ -28,6 +28,10 @@ export const es = {
   // Logo animado (carga y transiciones)
   'carga.cargando': 'Cargando…',
 
+  // Sesión caducada (no se pudo renovar)
+  'sesion.caducada.aviso': 'Tu sesión caducó. Inicia sesión para continuar',
+  'sesion.caducada.boton': 'Iniciar sesión',
+
   // Portada
   'home.lema': 'Centro de mando: usted da las órdenes.',
   'home.login': '🔑 Iniciar sesión / Registrarte',

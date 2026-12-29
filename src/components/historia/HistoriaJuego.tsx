@@ -221,6 +221,11 @@ export default function HistoriaJuego({ pais, equipo, semilla, nivel, velocidad 
   const aviso_ref = useRef<aviso_ruta | null>(null);
   const anotar_ref = useRef<(e: evento_sim[]) => void>(() => undefined);
   const [gira_visto, set_gira_visto] = useState(false);
+  const [pista, set_pista] = useState(true);
+  useEffect(() => {
+    const t = window.setTimeout(() => set_pista(false), 4000);
+    return () => window.clearTimeout(t);
+  }, []);
   const fin_ref = useRef(on_fin);
   fin_ref.current = on_fin;
 
@@ -412,6 +417,7 @@ export default function HistoriaJuego({ pais, equipo, semilla, nivel, velocidad 
 
   const mover = useCallback((delta: number) => {
     const sim = sim_ref.current;
+    set_pista(false);
     if (!pausa.current) sim.cambiar_carril(Math.max(-1, Math.min(1, sim.carril_actual + delta)));
   }, []);
 
@@ -675,7 +681,6 @@ export default function HistoriaJuego({ pais, equipo, semilla, nivel, velocidad 
           <div className="min-w-0 flex-1">
             <HudHistoria datos={hud} ruta={sim_ref.current.ruta} pais={pais} compacto={completa} mostrar_bodega={(equipo?.radio ?? 0) > 0} />
           </div>
-          {pc && <BotonPantallaCompleta pc={pc} />}
         </div>
         <div className={`hist-voz flex flex-wrap items-center gap-2 border-t border-radar-700 ${completa ? 'mt-1 pt-1' : 'mt-2 pt-2'}`}>
           <button
@@ -713,6 +718,7 @@ export default function HistoriaJuego({ pais, equipo, semilla, nivel, velocidad 
         </details>
       </div>
       <div className={completa ? 'hist-escenario relative flex min-h-0 flex-1 flex-col gap-1' : 'relative flex flex-col gap-2'}>
+      {pc && <BotonPantallaCompleta pc={pc} esquina />}
       <div
         ref={contenedor}
         data-testid="historia-escena"
@@ -779,6 +785,11 @@ export default function HistoriaJuego({ pais, equipo, semilla, nivel, velocidad 
             <span className="absolute bottom-1 left-1 rounded bg-radar-950/80 px-2 py-0.5 text-xs font-bold text-cyan-200">❄ Hielo {segundos_txt(hud.poderes.hielo_restante_ms)} s</span>
           </div>
         )}
+        {pista && (
+          <span data-testid="historia-pista-deslizar" aria-hidden className="hist-pista pointer-events-none absolute inset-x-0 bottom-3 z-[4] mx-auto w-fit rounded-full border border-radar-400/60 bg-radar-950/70 px-3 py-1 text-xs font-bold text-radar-100">
+            Desliza ◀ ▶ para mover
+          </span>
+        )}
         {hud.mira && (
           <span
             data-testid="historia-mira"
@@ -827,17 +838,6 @@ export default function HistoriaJuego({ pais, equipo, semilla, nivel, velocidad 
         </p>
       )}
       <div ref={controles} className="hist-controles flex items-stretch justify-between gap-2">
-        <button
-          type="button"
-          data-testid="historia-izq"
-          aria-label="Carril a la izquierda"
-          className="hist-b-izq btn min-h-14 flex-[2] touch-manipulation select-none px-4 text-base"
-          onClick={() => mover(-1)}
-          onKeyDown={sin_repeticion}
-          onContextMenu={(e) => e.preventDefault()}
-        >
-          ◀ Izquierda
-        </button>
         {hay_cajas && (
           <button
             type="button"
@@ -879,7 +879,7 @@ export default function HistoriaJuego({ pais, equipo, semilla, nivel, velocidad 
             aria-keyshortcuts="E"
             title="Reparación (tecla E): recupera 2 de casco"
             disabled={hud.reparaciones <= 0 || pausado}
-            className={`btn relative min-h-14 flex-1 touch-manipulation select-none px-2 ${listo_rep ? 'border-amber-300 text-amber-200 ring-2 ring-amber-400' : ''}`}
+            className={`hist-b-rep btn relative min-h-14 flex-1 touch-manipulation select-none px-2 ${listo_rep ? 'border-amber-300 text-amber-200 ring-2 ring-amber-400' : ''}`}
             onClick={() => usar_reparacion()}
             onKeyDown={sin_repeticion}
             onContextMenu={(e) => e.preventDefault()}
@@ -902,17 +902,6 @@ export default function HistoriaJuego({ pais, equipo, semilla, nivel, velocidad 
           onContextMenu={(e) => e.preventDefault()}
         >
           {pausado ? '▶ Continuar' : '⏸ Pausa'}
-        </button>
-        <button
-          type="button"
-          data-testid="historia-der"
-          aria-label="Carril a la derecha"
-          className="hist-b-der btn min-h-14 flex-[2] touch-manipulation select-none px-4 text-base"
-          onClick={() => mover(1)}
-          onKeyDown={sin_repeticion}
-          onContextMenu={(e) => e.preventDefault()}
-        >
-          Derecha ▶
         </button>
       </div>
       {hud.poderes && <ControlesPoderes datos={hud.poderes} apuntando={apuntando} pausado={pausado} on_usar={(p) => pedir_poder(p)} sin_repeticion={sin_repeticion} />}

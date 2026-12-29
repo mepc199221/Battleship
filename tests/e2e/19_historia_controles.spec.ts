@@ -91,15 +91,14 @@ test.describe('7.2 mover el barco', () => {
     expect((await barco(page)).carril).toBe(0); // la repetición automática se ignora
   });
 
-  test('botones Izquierda/Derecha grandes y con nombre accesible', async ({ page }) => {
+  test('ya no hay botones de carril: el barco se mueve por teclado y deslizamiento', async ({ page }) => {
     await zarpar(page);
-    for (const [id, nombre, carril] of [['historia-der', /derecha/i, 1], ['historia-izq', /izquierda/i, 0]] as const) {
-      const b = page.getByTestId(id);
-      await expect(b).toHaveAttribute('aria-label', nombre);
-      expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(52);
-      await b.click();
-      expect((await barco(page)).carril).toBe(carril);
-    }
+    await expect(page.getByTestId('historia-izq')).toHaveCount(0);
+    await expect(page.getByTestId('historia-der')).toHaveCount(0);
+    await page.keyboard.press('ArrowRight');
+    expect((await barco(page)).carril).toBe(1);
+    await page.keyboard.press('ArrowLeft');
+    expect((await barco(page)).carril).toBe(0);
   });
 
   test('deslizar el dedo sobre la escena cambia de carril y NO dispara', async ({ page }) => {
@@ -326,7 +325,7 @@ test.describe('7.4 móvil', () => {
     await page.addInitScript(speech_mock_script);
     await zarpar(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
-    for (const id of ['historia-voz', 'historia-escena', 'historia-izq', 'historia-pausa', 'historia-der']) {
+    for (const id of ['historia-voz', 'historia-escena', 'historia-pausa']) {
       const b = (await page.getByTestId(id).boundingBox())!;
       expect(b.x).toBeGreaterThanOrEqual(0);
       expect(b.x + b.width).toBeLessThanOrEqual(390);

@@ -115,7 +115,7 @@ test.describe('teléfono horizontal 844x390', () => {
     const escena = (await page.getByTestId('historia-escena').boundingBox())!;
     expect(escena.height).toBeGreaterThan(250);
     expect(escena.width).toBeGreaterThan(800);
-    for (const id of ['historia-izq', 'historia-der', 'historia-pausa', 'historia-radio', 'historia-salir-pantalla-completa']) {
+    for (const id of ['historia-pausa', 'historia-radio', 'historia-salir-pantalla-completa']) {
       const b = (await page.getByTestId(id).boundingBox())!;
       expect(b.x, id).toBeGreaterThanOrEqual(0);
       expect(b.y, id).toBeGreaterThanOrEqual(0);
@@ -123,11 +123,15 @@ test.describe('teléfono horizontal 844x390', () => {
       expect(b.y + b.height, id).toBeLessThanOrEqual(390);
     }
     // Los controles están sobre la escena (superpuestos), no debajo.
-    const izq = (await page.getByTestId('historia-izq').boundingBox())!;
-    expect(izq.y).toBeLessThan(escena.y + escena.height);
+    const pausa = (await page.getByTestId('historia-pausa').boundingBox())!;
+    expect(pausa.y).toBeLessThan(escena.y + escena.height);
+    // El botón de salir es un icono en la esquina superior derecha de la escena.
+    const salir = (await page.getByTestId('historia-salir-pantalla-completa').boundingBox())!;
+    expect(salir.x + salir.width).toBeGreaterThan(escena.x + escena.width - 60);
+    expect(salir.y).toBeLessThan(escena.y + 60);
     expect(await sin_desborde(page)).toBe(true);
-    // Sigue jugable: el botón mueve el barco.
-    await page.getByTestId('historia-der').click();
+    // Sigue jugable: la flecha mueve el barco.
+    await page.keyboard.press('ArrowRight');
     await page.waitForFunction(() => window.__historia__!.barco().carril === 1);
   });
 });
@@ -146,7 +150,7 @@ test.describe('teléfono vertical 390x844', () => {
     await expect(page.getByTestId('historia-gira-telefono')).toHaveCount(0);
     await page.waitForTimeout(1200);
     expect(await segundos(page)).toBeGreaterThan(antes);
-    for (const id of ['historia-izq', 'historia-der', 'historia-pausa', 'historia-radio']) {
+    for (const id of ['historia-pausa', 'historia-radio']) {
       const b = (await page.getByTestId(id).boundingBox())!;
       expect(b.y + b.height, id).toBeLessThanOrEqual(844);
       expect(b.x + b.width, id).toBeLessThanOrEqual(390);

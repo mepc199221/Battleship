@@ -5,6 +5,8 @@ import type { chat_message } from '../chat/types';
 export type room_event =
   | { type: 'player_joined'; code: string; guest: { id: string; nickname: string } }
   | { type: 'player_ready'; code: string; player_id: string }
+  /** Fase 3 · sala `artefactos`: el jugador lleva este artículo (visible para ambos antes del primer disparo). */
+  | { type: 'loadout_declared'; code: string; player_id: string; item_id: string; charges_left: number }
   | { type: 'battle_started'; code: string; turn_player_id: string; turn_deadline: string }
   | { type: 'shot_resolved'; code: string; shot: room_shot }
   | { type: 'turn_changed'; code: string; turn_player_id: string; turn_deadline: string; reason?: 'shot' | 'timeout' }

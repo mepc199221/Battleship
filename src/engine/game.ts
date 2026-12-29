@@ -1,8 +1,9 @@
 import type { ai_learning, board, coord, difficulty, fire_error, game_state, shot_entry, shot_result } from './types';
-import { coord_to_label, fire_at, is_fleet_sunk } from './board';
+import { coord_to_label, fire_at, is_fleet_sunk, label_to_coord } from './board';
 import { choose_enemy_shot } from './enemy_ai';
 import { create_rng } from './rng';
 import { append_log } from './game_log';
+import { cargas_desvio, id_desvio, resolver_desvio } from './artefactos/desvio';
 import { create_power_ups, max_salvo_stock, streak_for_reward } from './power_ups';
 
 export interface create_game_options {
@@ -15,6 +16,8 @@ export interface create_game_options {
   learning?: ai_learning | null;
   /** Ráfagas con las que empieza el jugador (ganadas en partidas anteriores). */
   starting_salvos?: number;
+  /** Práctica contra la computadora: ids de artículos a usar sin consumirlos (hoy solo `desvio`). Activa la marca de práctica. */
+  practice_items?: readonly string[];
 }
 
 export { append_log };
@@ -39,6 +42,7 @@ export function create_game(options: create_game_options): game_state {
     shots_history: [],
     learning: options.learning ?? null,
     power_ups: create_power_ups(options.starting_salvos),
+    ...(options.practice_items?.length ? { practice: { desvio_charges: options.practice_items.includes(id_desvio) ? cargas_desvio : 0 } } : {}),
   };
   return append_log(initial, 'system', `Flota desplegada. Operación contra ${options.country_name} iniciada. Esperando órdenes, General.`, options.at);
 }
@@ -117,13 +121,34 @@ export function apply_player_shot(state: game_state, target: coord, at: number):
 }
 
 export type enemy_shot_outcome =
-  | { ok: true; state: game_state; result: shot_result; message: { log: string; speech: string } }
+  | { ok: true; state: game_state; result: shot_result; message: { log: string; speech: string }; deflected?: boolean; aimed?: coord }
   | { ok: false; state: game_state };
 
 export function apply_enemy_shot(state: game_state, at: number): enemy_shot_outcome {
   if (state.phase !== 'battle' || state.turn !== 'enemy') return { ok: false, state };
   const rng = create_rng(state.rng_seed);
-  const target = choose_enemy_shot(state.player_board, state.difficulty, rng, state.learning);
+  const aimed = choose_enemy_shot(state.player_board, state.difficulty, rng, state.learning);
+  let target = aimed;
+  let deflected = false;
+  let charges = state.practice?.desvio_charges ?? 0;
+  if (charges > 0) {
+    // Desvío (práctica): se evalúa por disparo; las casillas ya disparadas por la IA (incluidas las de esta ráfaga) quedan excluidas.
+    const d = resolver_desvio({
+      apuntada: coord_to_label(aimed),
+      casillas_buque: state.player_board.ships.flatMap((s) => s.cells.map(coord_to_label)),
+      casillas_disparadas: Object.keys(state.player_board.shots).map((k) => {
+        const [row, col] = k.split(',').map(Number);
+        return coord_to_label({ row, col });
+      }),
+      cargas: charges,
+      rng,
+    });
+    if (d.desviado) {
+      target = label_to_coord(d.cae_en)!;
+      deflected = true;
+      charges = d.cargas;
+    }
+  }
   const response = fire_at(state.player_board, target);
   if (!response.ok) return { ok: false, state };
 
@@ -135,13 +160,19 @@ export function apply_enemy_shot(state: game_state, at: number): enemy_shot_outc
     power_ups: { ...state.power_ups, shots_left: 1, salvo_active: false },
     rng_seed: rng.state(),
     shots_history: add_shot(state, 'enemy', response.result),
+    ...(state.practice ? { practice: { desvio_charges: charges } } : {}),
   };
+  if (deflected) {
+    next = { ...next, shots_history: next.shots_history.map((e, i, a) => (i === a.length - 1 ? { ...e, deflected: true } : e)) };
+    message.log = `¡Desvío! El misil de ${state.country_name} apuntaba a ${coord_to_label(aimed)} y cayó en ${response.result.label}: agua (quedan ${charges}).`;
+    message.speech = `Desvío activado. El misil cayó en el agua. Quedan ${charges}`;
+  }
   next = append_log(next, 'enemy', message.log, at);
   if (is_fleet_sunk(response.board)) {
     next = { ...next, phase: 'defeat' };
     next = append_log(next, 'system', 'Derrota. Nuestra flota ha sido hundida.', at);
   }
-  return { ok: true, state: next, result: response.result, message };
+  return { ok: true, state: next, result: response.result, message, ...(deflected ? { deflected, aimed } : {}) };
 }
 
 export function describe_fire_error(error: fire_error | 'not_your_turn', target?: coord): string {

@@ -38,6 +38,8 @@ export interface sim_challenge {
   code: string;
   from_id: string;
   from_nickname: string;
+  /** Solo si la sala es `artefactos` (como el aviso real). */
+  rules?: 'artefactos';
 }
 
 export interface sim_options {
@@ -71,7 +73,18 @@ const fail = (status: number, code: string, message: string, retry_after_s?: num
 export function create_sim_backend(options: sim_options = {}): sim_backend {
   const now = options.now ?? Date.now;
   const max_failures = options.max_failures ?? 3;
-  const rooms = create_mock_rooms_server({ ...options.rooms });
+  // El Desvío de las salas simuladas sale del inventario de la tienda simulada de cada persona.
+  const desvio_de = (id: string) => artefactos_by_user.get(id);
+  const rooms = create_mock_rooms_server({
+    ...options.rooms,
+    inventory: {
+      qty: (id) => desvio_de(id)?.state.inventory.get('desvio') ?? 0,
+      consume: (id) => {
+        const api = desvio_de(id);
+        if (api) api.state.inventory.set('desvio', Math.max(0, (api.state.inventory.get('desvio') ?? 0) - 1));
+      },
+    },
+  });
   const users: sim_user[] = [];
   const sessions = new Map<string, string>(); // token → id
   const accounts: Array<{ user_id: string; nickname: string; code: string; general_seed: string }> = [];
@@ -171,6 +184,20 @@ export function create_sim_backend(options: sim_options = {}): sim_backend {
   function record_match(code: string, shooter: sim_user): void {
     const view = rooms.handle(as_room_user(shooter), 'GET', `/api/rooms/state?code=${code}`) as room_state;
     if (view.status !== 'finished' || !view.winner_id || !view.opponent) return;
+    if (view.rules === 'artefactos') {
+      // Historial aparte: no entra en el ranking ni en «Mi récord».
+      for (const [mine, theirs] of [[view.me.id, view.opponent.id], [view.opponent.id, view.me.id]]) {
+        const owner = users.find((u) => u.id === mine);
+        const rival = users.find((u) => u.id === theirs);
+        if (!owner || !rival) continue;
+        const list = artefactos_for(owner).state.partidas;
+        if (list.some((p) => p.room_id === code)) continue;
+        const own = view.shots.filter((x) => x.shooter_id === mine);
+        const other = view.shots.filter((x) => x.shooter_id === theirs);
+        list.push({ room_id: code, won: view.winner_id === mine, finished_at: now(), shots: own.length, hits: own.filter((x) => x.result !== 'water').length, opponent_shots: other.length, opponent_hits: other.filter((x) => x.result !== 'water').length, opponent_nickname: rival.usuario });
+      }
+      return;
+    }
     const shots: Record<string, number> = {};
     const hits: Record<string, number> = {};
     for (const s of view.shots) {
@@ -295,10 +322,12 @@ export function create_sim_backend(options: sim_options = {}): sim_backend {
       const friend_id = String(input.friend_id ?? '');
       if (!friend_id) fail(400, 'invalid_request', 'Indica el amigo al que retar.');
       if (friend_id === user.id || !are_friends(user.id, friend_id)) fail(403, 'not_friends', 'Solo puedes retar a amigos.');
-      const { code } = rooms.handle(as_room_user(user), 'POST', '/api/rooms', {}) as { code: string };
+      const rules = input.rules;
+      if (rules !== undefined && rules !== 'clasica' && rules !== 'artefactos') fail(400, 'invalid_request', 'La regla de la sala no es válida.');
+      const { code } = rooms.handle(as_room_user(user), 'POST', '/api/rooms', rules ? { rules } : {}) as { code: string };
       invited.set(code, { host: user.id, friend: friend_id });
       const list = inbox.get(friend_id) ?? [];
-      list.push({ code, from_id: user.id, from_nickname: user.usuario });
+      list.push({ code, from_id: user.id, from_nickname: user.usuario, ...(rules === 'artefactos' ? { rules: 'artefactos' as const } : {}) });
       inbox.set(friend_id, list);
       return { code };
     }
@@ -310,6 +339,10 @@ export function create_sim_backend(options: sim_options = {}): sim_backend {
 
     // Salas y chat
     if (path.startsWith('/api/rooms')) {
+      if (route === 'GET /api/rooms/info') {
+        const reserved = invited.get(String(params.get('code') ?? '').toUpperCase());
+        if (reserved && user.id !== reserved.friend && user.id !== reserved.host) fail(404, 'room_not_found', 'No existe ninguna sala con ese código.');
+      }
       if (route === 'POST /api/rooms/join') {
         const reserved = invited.get(String(input.code ?? '').toUpperCase());
         if (reserved && user.id !== reserved.friend && user.id !== reserved.host) fail(403, 'not_invited', 'Esta sala es solo para el jugador invitado.');

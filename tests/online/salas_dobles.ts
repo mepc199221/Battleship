@@ -2,7 +2,8 @@
  * Dobles para probar los endpoints de salas sin Supabase real: base PGlite con las migraciones
  * reales detrás de `rpc_sql`, emisor que graba eventos, amistades en memoria y reloj manual.
  */
-import { createHmac, randomUUID } from 'node:crypto';
+import { createHmac, randomBytes, randomUUID } from 'node:crypto';
+import { crear_cripto } from '../../api/_lib/artefactos/cripto';
 import type { PGlite } from '@electric-sql/pglite';
 import { create_rng } from '../../src/engine/rng';
 import { almacen_por_rpc, type emisor_salas, type estado_amistad, type evento_chat, type friendship_lookup } from '../../api/_lib/rooms/almacen';
@@ -33,7 +34,7 @@ export interface entorno_salas {
   llamar(handler: keyof ReturnType<typeof crear_handlers_salas>, quien: string | null, cuerpo?: unknown, query?: Record<string, string>): Promise<{ estado: number; cuerpo: any }>;
 }
 
-export async function montar_salas(): Promise<entorno_salas> {
+export async function montar_salas(opciones: { sin_cripto?: boolean } = {}): Promise<entorno_salas> {
   process.env.SUPABASE_JWT_SECRET = secreto_jwt;
   const db = await crear_base();
   for (const [id, nombre] of [[ana, 'ana_1'], [beto, 'beto_2'], [caro, 'caro_3']]) {
@@ -57,10 +58,16 @@ export async function montar_salas(): Promise<entorno_salas> {
   };
   const almacen = almacen_por_rpc(async (funcion, args) => {
     if (funcion === 'rooms_load') return (await db.query<{ r: unknown }>('select public.rooms_load($1) as r', [args.p_code])).rows[0].r;
-    return (await db.query<{ r: unknown }>('select public.rooms_save($1::jsonb) as r', [JSON.stringify(args.payload)])).rows[0].r;
+    if (funcion === 'rooms_guardar') return (await db.query<{ r: unknown }>('select public.rooms_guardar($1::jsonb) as r', [JSON.stringify(args.payload)])).rows[0].r;
+    throw new Error(`rpc no soportada en la prueba: ${funcion}`);
   });
   const rng = create_rng(7);
-  const deps: dependencias_salas = { almacen, emisor, amistades: amigos, ahora: () => reloj.ahora, rng: () => rng, nuevo_id: () => randomUUID() };
+  // Clave de cifrado de la prueba: generada en cada ejecución (nunca fija) para el índice ciego de la declaración de artículo.
+  const cripto = crear_cripto({ claves: { 1: randomBytes(32) } });
+  const deps: dependencias_salas = {
+    almacen, emisor, amistades: amigos, ahora: () => reloj.ahora, rng: () => rng, nuevo_id: () => randomUUID(),
+    ...(opciones.sin_cripto ? {} : { indice_sala: (u: string, r: string) => cripto.indice_ref(u, `sala:${r}`) }),
+  };
   const handlers = crear_handlers_salas(deps);
 
   async function llamar(handler: keyof typeof handlers, quien: string | null, cuerpo?: unknown, query: Record<string, string> = {}) {
@@ -80,7 +87,7 @@ export async function montar_salas(): Promise<entorno_salas> {
       },
     };
     const headers: Record<string, string> = quien ? { authorization: quien.startsWith('raw:') ? quien.slice(4) : `Bearer ${jwt(quien)}` } : {};
-    const req: peticion_api = { method: handler === 'state' ? 'GET' : 'POST', headers, body: cuerpo, query };
+    const req: peticion_api = { method: handler === 'state' || handler === 'info' ? 'GET' : 'POST', headers, body: cuerpo, query };
     await handlers[handler](req, res);
     return { estado, cuerpo: respuesta as any };
   }

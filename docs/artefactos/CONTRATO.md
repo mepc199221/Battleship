@@ -101,3 +101,51 @@ El selector de la Fase 1 usa `equipables_historia` (solo Reparación y Radio, si
 5. Efectos en `escena3d.ts`/`escena2d.ts` a partir de los eventos nuevos y de los campos `quema_*`, `corr_restantes`, `hielo_activo` (legibles, `prefers-reduced-motion`, ≥ 30 FPS); aviso (`aviso_de`) para cada evento.
 6. Enviar `registro_usos` completo en `fin` (ya incluye `item`, `x`, `y`); mostrar `anclas.devueltos` con los ids nuevos; cierre de partida con resumen de usos.
 7. E2E (tarea 2.7): usar cada poder con teclado y táctil, sin errores de consola.
+
+# Fase 3 · Salas «artefactos», Desvío y práctica contra la computadora · ESTABLE (backend listo; UI pendiente)
+
+Tipos del cliente: `src/online/rooms/types.ts` (`room_rules`, `room_loadout`, `room_info`, `room_shot.deflected`, `shoot_response.deflected`), `room_client.ts` (`create_room(rules?)`, `get_room_info`, `submit_fleet(code, ships, item?)`, `challenge(friend_id, rules?)`), evento `loadout_declared` en `room_events.ts`. Simulado: `mock_rooms_api.ts` (reglas, Desvío con la misma semántica, `desvio_stock`). Migración: `supabase/migrations/0014_salas_artefactos.sql` (**no aplicada** a ningún Supabase). Sin funciones serverless nuevas: todo cuelga de `api/rooms/[accion].ts` y `api/artefactos/[accion].ts`.
+
+## Reglas de producto (decididas)
+- `rules` ∈ `clasica` (por defecto) | `artefactos`, fijada al crear la sala o el reto e inmutable. La revancha hereda la regla.
+- Solo las salas `clasica` cuentan para el ranking de amigos y «Mi récord». Las `artefactos` van a un historial aparte (`GET /api/artefactos/partidas`).
+- 1 artículo por jugador y partida, declarado en `ready`, visible para ambos antes del primer disparo. Se descuenta del inventario en el mismo guardado atómico del `ready`; se devuelve (una sola vez) si la sala se cierra sin empezar (abandono antes de la batalla o sala inactiva). Una batalla ya empezada no devuelve nada. La revancha no arrastra el artículo.
+- Desvío: 2 cargas. Cuando el rival dispara a una casilla ocupada por un buque no impactado del que lo lleva y quedan cargas, el servidor elige al azar (su propio RNG, no reproducible) una casilla **sin buque, no disparada por el tirador y distinta de la apuntada**; resultado `water`, `deflected: true`, una carga menos; la apuntada NO se marca como disparada (se puede volver a apuntar). Un disparo a agua o repetido no gasta carga. El único dato extra para el tirador es que la apuntada estaba ocupada (bit aceptado y por eso el artículo es visible para ambos). Nunca se envía la flota; la casilla apuntada solo queda en la tabla de auditoría del servidor.
+- Recompensas online en Anclas (tarea 3.7): **no incluidas** en este corte.
+
+## Cambios en rutas de `/api/rooms/*` (aditivos; las clásicas responden igual que antes)
+| Ruta | Cambio |
+|---|---|
+| `POST /api/rooms` | Cuerpo opcional `{ rules? }`. Valor distinto de `clasica`/`artefactos` → `400 invalid_request` |
+| `POST /api/rooms/challenge` | `{ friend_id, rules? }`; el aviso `challenge_received` añade `rules` solo si es `artefactos` |
+| `GET /api/rooms/info?code=` | **Nueva.** `{ code, rules, status, joinable }` para que el invitado vea la regla antes de unirse. Sala de un reto ajeno → `404 room_not_found` |
+| `POST /api/rooms/join` | Respuesta añade `rules` |
+| `POST /api/rooms/ready` | `{ code, ships, item? }`. `item`: `'desvio'` |
+| `POST /api/rooms/shoot` | Si hubo desvío la respuesta añade `cell` (donde cayó), `deflected: true`, `deflect_charges_left` y `result: 'water'`, `ship_id: null` |
+| `GET /api/rooms/state` | Añade `rules` y `loadouts: { you, opponent }` (cada uno `{ item_id, charges_left }` o `null`); `shots_fired`/`shots_received` pueden traer `deflected: true` |
+| `GET /api/artefactos/partidas?cursor=` | **Nueva.** `{ matches: { room_id, won, finished_at, shots, hits, opponent_shots, opponent_hits, opponent_nickname }[], next_cursor }` (20 por página; `finished_at` en ms; el cursor es opaco) |
+
+Eventos de `room:<code>`: nuevo `loadout_declared { player_id, item_id, charges_left }` (justo tras `player_ready`); `shot_resolved` puede traer `deflected: true` y `deflect_charges_left` (con `cell` = casilla de caída, `result: 'water'`, `ship_id: null`).
+
+## Errores nuevos
+| code | HTTP | Cuándo |
+|---|---|---|
+| `items_not_allowed` | 409 | `ready` con `item` en sala `clasica` (no se registra el `ready`) |
+| `not_owned` | 403 | `ready` con un artículo que no posee o sin existencias (no se registra el `ready`; el inventario no cambia) |
+| `invalid_request` | 400 | `item` desconocido/mal formado o `rules` inválida |
+| `config_error` | 500 | Sin clave de cifrado en el servidor al declarar un artículo (no escribe nada) |
+
+Otros códigos conocidos (`not_your_turn`, `cell_already_shot`, `already_ready`, `wrong_phase`) no cambian. Catálogo: `desvio` (defensivo, rara, 350 ⚓, `max_stock` 5, modos `cpu` y `online`); aparece en `GET /api/artefactos/catalogo` al aplicar la migración (la UI necesita sus claves `artefactos.item.desvio.nombre|descripcion`).
+
+## Contra la computadora (práctica, solo motor; sin llamadas al servidor)
+`create_game({ ..., practice_items: ['desvio'] })` (también `start_game({ practice_items })` del hook): el jugador recibe 2 cargas de Desvío **sin consumir inventario** (el cliente solo ofrece los poseídos), `game.practice = { desvio_charges }`. `apply_enemy_shot` devuelve `deflected` y `aimed`; `shots_history` marca `deflected`. Las partidas de práctica no se guardan ni la memoria de la IA aprende de ellas (`registrar_partida` las ignora; `construir_partida` pone `practica: true`). Sin premios.
+
+## Qué debe construir la UI
+1. Selector «Clásica / Artefactos» (por defecto Clásica) al crear sala y al retar; usar `create_room(rules)`/`challenge(id, rules)`.
+2. Al abrir un enlace o un reto: `get_room_info(code)` y mostrar la regla antes de unirse (el aviso `challenge_received` ya trae `rules`).
+3. «Mi equipo» antes de `ready` solo si `rules = 'artefactos'`: elegir «Sin artículo» o Desvío (según `GET /api/artefactos/inventario`) y enviar `submit_fleet(code, ships, item)`. Manejar `not_owned` e `items_not_allowed`.
+4. Panel con el artículo y las cargas de ambos (`room_state.loadouts`, evento `loadout_declared`), visible antes del primer disparo; mostrar «Desvío usado, quedan N» al defensor.
+5. `shot_resolved`/`shoot_response` con `deflected`: animación y texto «¡Desvío! Cayó en X» (usar `cell`); la casilla apuntada sigue libre en el radar del tirador.
+6. Historial aparte de partidas «artefactos» (`partidas`) fuera de «Mi récord» y del ranking.
+7. Práctica contra la computadora: ofrecer Desvío (si lo posee) y pasar `practice_items`; avisar «Práctica: no consume ni da premios»; mostrar el Desvío de la IA (`deflected`, `aimed`).
+8. Textos: `artefactos.item.desvio.nombre|descripcion`, errores `items_not_allowed`, `not_owned`, regla de sala.

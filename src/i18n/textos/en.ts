@@ -10,6 +10,13 @@ export const en: { readonly [K in keyof typeof es]: string } = {
   'moneda.nombre_one': 'Anchor',
   'moneda.nombre_other': 'Anchors',
 
+  'artefactos.item.desvio.nombre': 'Deflect',
+  'artefactos.item.desvio.descripcion': 'Deflects up to 2 missiles aimed at one of your ships into the water.',
+  'artefactos.sala.regla_clasica': 'Classic',
+  'artefactos.sala.regla_artefactos': 'Artifacts',
+  'artefactos.error.items_not_allowed': 'This room is classic: items are not allowed.',
+  'artefactos.error.not_owned': 'You do not own that item.',
+
   'comun.nivel_1': 'Recruit',
   'comun.nivel_2': 'Veteran',
   'comun.nivel_3': 'Elite',

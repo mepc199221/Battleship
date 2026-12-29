@@ -7,6 +7,7 @@
  * Los precios viven en la tabla `item_catalog` (semilla en 0012_artefactos.sql); esta copia es la referencia de pruebas y del
  * simulado del cliente, y una prueba comprueba que ambas coinciden.
  */
+import { catalogo_fase3 } from './catalogo_fase3.js';
 export type kind_item = 'cosmetico' | 'poder' | 'consumible' | 'defensivo';
 export type rareza = 'comun' | 'rara' | 'epica' | 'legendaria';
 export type modo_item = 'historia' | 'cpu' | 'online';
@@ -64,8 +65,8 @@ export const catalogo_fase2: readonly item_catalogo[] = [
   equipo_historia(16, 'escudo', 'consumible', 'rara', 250, 5),
 ];
 
-/** Catálogo completo vigente (Fase 1 + Fase 2), por orden de `sort`. */
-export const catalogo: readonly item_catalogo[] = [...catalogo_fase1, ...catalogo_fase2].sort((x, y) => x.sort - y.sort);
+/** Catálogo completo vigente (Fase 1 + Fase 2 + Fase 3), por orden de `sort`. */
+export const catalogo: readonly item_catalogo[] = [...catalogo_fase1, ...catalogo_fase2, ...catalogo_fase3].sort((x, y) => x.sort - y.sort);
 
 export const item_por_id = (id: string): item_catalogo | undefined => catalogo.find((i) => i.id === id);
 

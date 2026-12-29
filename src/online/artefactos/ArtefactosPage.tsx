@@ -6,17 +6,20 @@ import CompraDialog from './CompraDialog';
 import HistorialTab from './HistorialTab';
 import InventarioTab from './InventarioTab';
 import ItemCard from './ItemCard';
+import PartidasTab from './PartidasTab';
 import { categorias, modos, moneda, nombre_item, rarezas, t } from './textos';
 import type { comprar_respuesta, equipamiento, item_tienda, kind_item, modo_item, rareza, saldo_respuesta } from './types';
 import { api_error } from '../http';
 
-type pestana = 'tienda' | 'inventario' | 'historial';
-const pestanas: pestana[] = ['tienda', 'inventario', 'historial'];
+export type pestana = 'tienda' | 'inventario' | 'historial' | 'partidas';
+const pestanas: pestana[] = ['tienda', 'inventario', 'historial', 'partidas'];
 
 export interface artefactos_page_props {
   on_back: () => void;
   /** Se llama cuando cambia el saldo (el menú online lo muestra). */
   on_balance?: (balance: number) => void;
+  /** Pestaña con la que se abre (p. ej. «partidas» desde el fin de una sala artefactos). */
+  initial_tab?: pestana;
 }
 
 const vacio: equipamiento = { casco: null, estela: null, hundimiento: null };
@@ -25,8 +28,8 @@ const vacio: equipamiento = { casco: null, estela: null, hundimiento: null };
  * Pestaña «Artefactos»: saldo en Anclas, tienda, inventario con equipar, bonificación diaria e historial.
  * Solo consume `/api/artefactos/*` (simulado o real); sin sesión no se monta.
  */
-export default function ArtefactosPage({ on_back, on_balance }: artefactos_page_props) {
-  const [pestana, set_pestana] = useState<pestana>('tienda');
+export default function ArtefactosPage({ on_back, on_balance, initial_tab = 'tienda' }: artefactos_page_props) {
+  const [pestana, set_pestana] = useState<pestana>(initial_tab);
   const [catalogo, set_catalogo] = useState<item_tienda[]>([]);
   const [saldo, set_saldo] = useState<saldo_respuesta | null>(null);
   const [equipment, set_equipment] = useState<equipamiento>(vacio);
@@ -199,7 +202,7 @@ export default function ArtefactosPage({ on_back, on_balance }: artefactos_page_
                 className={`btn min-h-11 flex-1 px-2 ${pestana === p ? 'border-amber-400 text-amber-300 underline underline-offset-4' : ''}`}
                 onClick={() => set_pestana(p)}
               >
-                {t.pagina[p]}
+                {p === 'partidas' ? t.partidas.pestana : t.pagina[p]}
               </button>
             ))}
           </div>
@@ -269,6 +272,7 @@ export default function ArtefactosPage({ on_back, on_balance }: artefactos_page_
               />
             )}
             {pestana === 'historial' && <HistorialTab key={saldo.balance} />}
+            {pestana === 'partidas' && <PartidasTab />}
           </div>
         </>
       )}

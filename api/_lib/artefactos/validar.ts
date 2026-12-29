@@ -47,6 +47,16 @@ export function leer_filtros(query: Record<string, string | string[] | undefined
   return { kind: una('kind'), mode: una('mode'), rarity: una('rarity') };
 }
 
+/** Cursor del historial de salas «artefactos»: `<ms>_<room_id>` (lo emite el servidor). */
+export function leer_cursor_partidas(query: Record<string, string | string[] | undefined>): { antes_ms: number; antes_sala: string } | null {
+  for (const k of Object.keys(query)) if (!['cursor', 'accion'].includes(k)) throw mala();
+  const c = query.cursor;
+  if (c === undefined) return null;
+  const m = typeof c === 'string' ? /^(\d{1,15})_([0-9a-f-]{36})$/i.exec(c) : null;
+  if (!m || !regex_uuid.test(m[2])) throw new ApiError('invalid_cursor', 'Cursor no válido.');
+  return { antes_ms: Number(m[1]), antes_sala: m[2].toLowerCase() };
+}
+
 export function leer_cursor(query: Record<string, string | string[] | undefined>): number | null {
   for (const k of Object.keys(query)) if (!['cursor', 'accion'].includes(k)) throw mala();
   const c = query.cursor;

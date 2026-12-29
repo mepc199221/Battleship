@@ -10,4 +10,5 @@ export default despachar({
   equipar: handlers_artefactos.equipar,
   bonificacion: handlers_artefactos.bonificacion,
   historial: handlers_artefactos.historial,
+  partidas: handlers_artefactos.partidas,
 });

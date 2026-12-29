@@ -6,6 +6,7 @@
  * Quien persiste (endpoints) debe guardar `state` incluso cuando `ok` es false: una
  * petición rechazada puede haber aplicado antes una pérdida de turno o un abandono.
  */
+import { articulos_de_sala, cargas_desvio, id_desvio, resolver_desvio } from '../../../src/engine/artefactos/desvio.js';
 import type { rng } from '../../../src/engine/rng';
 import { fail, make_error, ok, type api_error, type result } from '../errors.js';
 import { generate_room_code } from './codes.js';
@@ -16,9 +17,11 @@ import {
   inactive_room_ms,
   turn_limit_ms,
   type end_reason,
+  type loadout,
   type match_state,
   type room,
   type room_event,
+  type room_rules,
   type shot_record,
   type stored_fleet,
 } from './types.js';
@@ -46,6 +49,8 @@ export interface create_room_params {
   id: string;
   host_id: string;
   invited_id?: string | null;
+  /** Regla de la sala (por defecto `clasica`); no cambia después. */
+  rules?: room_rules;
   now: number;
   rng: rng;
   /** Comprueba si un código ya existe (la base de datos tiene además una restricción UNIQUE). */
@@ -73,6 +78,7 @@ export function create_room(p: create_room_params): match_state {
     guest_rematch: false,
     end_reason: null,
     rematch_code: null,
+    rules: p.rules ?? 'clasica',
   };
   return { room: r, boards: {}, shots: [] };
 }
@@ -92,18 +98,32 @@ export function join_room(m: match_state, user_id: string, now: number): transit
 
 /* ───────────────────────── Despliegue y arranque ───────────────────────── */
 
-export function submit_fleet(m: match_state, user_id: string, ships: unknown, now: number, rng: rng): transition {
+/**
+ * `item` (opcional): artículo de partida que el jugador declara. Solo salas «artefactos» (409 `items_not_allowed` en clásicas);
+ * un id desconocido es 400 `invalid_request`. La posesión y el descuento del inventario los resuelve `rooms_guardar` (atómico con este `ready`).
+ */
+export function submit_fleet(m: match_state, user_id: string, ships: unknown, now: number, rng: rng, item?: unknown): transition {
   if (!is_participant(m.room, user_id)) return rejected(make_error('not_in_room'), m);
   const expired = expire_match(m, now);
   const s = expired.state;
   if (s.room.status !== 'placing') return rejected(make_error('wrong_phase'), s, expired.events);
   if (s.boards[user_id]) return rejected(make_error('already_ready'), s, expired.events);
+  const declared = item === undefined || item === null ? null : item;
+  if (declared !== null) {
+    if (s.room.rules !== 'artefactos') return rejected(make_error('items_not_allowed'), s, expired.events);
+    if (typeof declared !== 'string' || !articulos_de_sala.includes(declared)) return rejected(make_error('invalid_request'), s, expired.events);
+  }
   const fleet = validate_fleet(ships);
   if (!fleet.ok) return rejected(fleet.error, s, expired.events);
 
   let next: match_state = { ...s, boards: { ...s.boards, [user_id]: fleet.value } };
   next = with_room(next, mark_seen(next.room, user_id, now, { last_activity_at: now }));
   const events: room_event[] = [...expired.events, { type: 'player_ready', player_id: user_id }];
+  if (typeof declared === 'string') {
+    const charges_left = declared === id_desvio ? cargas_desvio : 0;
+    next = { ...next, loadouts: { ...next.loadouts, [user_id]: { item_id: declared, charges_left } } };
+    events.push({ type: 'loadout_declared', player_id: user_id, item_id: declared, charges_left });
+  }
 
   const r = next.room;
   if (r.guest_id && next.boards[r.host_id] && next.boards[r.guest_id]) {
@@ -121,7 +141,11 @@ function mark_seen(r: room, user_id: string, now: number, extra: Partial<room> =
 
 /* ───────────────────────── Disparos ───────────────────────── */
 
-export function shoot(m: match_state, user_id: string, raw_cell: unknown, now: number): transition {
+/**
+ * `rng` solo se usa si el defensor lleva Desvío con cargas (sala «artefactos»): el servidor pasa su propio generador, no reproducible por el cliente.
+ * El disparo desviado se guarda como agua en la casilla de caída; la apuntada NO se marca y solo queda en `aimed_cell` (auditoría del servidor).
+ */
+export function shoot(m: match_state, user_id: string, raw_cell: unknown, now: number, rng?: rng): transition {
   if (!is_participant(m.room, user_id)) return rejected(make_error('not_in_room'), m);
   const expired = expire_match(m, now); // evaluación perezosa: primero la pérdida de turno
   const s = expired.state;
@@ -136,13 +160,38 @@ export function shoot(m: match_state, user_id: string, raw_cell: unknown, now: n
   const resolved = resolve_shot(target, prior, raw_cell);
   if (!resolved.ok) return rejected(resolved.error, s, expired.events);
 
-  const shot: shot_record = {
-    n: r.shot_count + 1,
-    shooter_id: user_id,
-    cell: resolved.value.cell,
-    result: resolved.value.result,
-    ship_id: resolved.value.ship_id,
-  };
+  const defensa = r.rules === 'artefactos' ? s.loadouts?.[opponent] : undefined;
+  const apunta_a_buque = resolved.value.result !== 'water';
+  if (defensa?.item_id === id_desvio && defensa.charges_left > 0 && apunta_a_buque && !rng) throw new Error('shoot: falta el generador aleatorio del servidor');
+  const desvio =
+    defensa?.item_id === id_desvio && apunta_a_buque && rng
+      ? resolver_desvio({
+          apuntada: resolved.value.cell,
+          casillas_buque: target.flatMap((b) => b.cells),
+          casillas_disparadas: prior.map((x) => x.cell),
+          cargas: defensa.charges_left,
+          rng,
+        })
+      : null;
+
+  const shot: shot_record = desvio?.desviado
+    ? {
+        n: r.shot_count + 1,
+        shooter_id: user_id,
+        cell: desvio.cae_en,
+        result: 'water',
+        ship_id: null,
+        deflected: true,
+        aimed_cell: resolved.value.cell,
+        audit: { charges_after: desvio.cargas, candidates: desvio.candidatas },
+      }
+    : {
+        n: r.shot_count + 1,
+        shooter_id: user_id,
+        cell: resolved.value.cell,
+        result: resolved.value.result,
+        ship_id: resolved.value.ship_id,
+      };
   const events: room_event[] = [
     ...expired.events,
     {
@@ -152,13 +201,18 @@ export function shoot(m: match_state, user_id: string, raw_cell: unknown, now: n
       cell: shot.cell,
       result: shot.result,
       ship_id: shot.ship_id,
-      ...(resolved.value.sunk_cells ? { sunk_cells: resolved.value.sunk_cells } : {}),
+      ...(!desvio?.desviado && resolved.value.sunk_cells ? { sunk_cells: resolved.value.sunk_cells } : {}),
+      ...(desvio?.desviado ? { deflected: true as const, deflect_charges_left: desvio.cargas } : {}),
     },
   ];
-  const base = { ...s, shots: [...s.shots, shot] };
+  const base: match_state = {
+    ...s,
+    shots: [...s.shots, shot],
+    ...(desvio?.desviado ? { loadouts: { ...s.loadouts, [opponent]: { ...defensa!, charges_left: desvio.cargas } } } : {}),
+  };
   const seen = mark_seen(r, user_id, now, { shot_count: shot.n, last_activity_at: now });
 
-  if (resolved.value.game_over) {
+  if (!desvio?.desviado && resolved.value.game_over) {
     const next = with_room(base, { ...seen, status: 'finished', winner_id: user_id, end_reason: 'victory', finished_at: now, turn_player_id: null, turn_deadline: null });
     return accepted(next, [...events, { type: 'game_over', winner_id: user_id, reason: 'victory' }]);
   }
@@ -261,7 +315,8 @@ export function request_rematch(m: match_state, user_id: string, p: rematch_para
   const events: room_event[] = already ? [] : [{ type: 'rematch_requested', player_id: user_id }];
   if (!(flags.host_rematch && flags.guest_rematch)) return accepted(next, events);
 
-  const created = create_room({ id: p.new_room_id, host_id: r.host_id, now: p.now, rng: p.rng, code_exists: p.code_exists });
+  // La revancha hereda la regla; el artículo NO se arrastra (hay que declararlo de nuevo).
+  const created = create_room({ id: p.new_room_id, host_id: r.host_id, rules: r.rules, now: p.now, rng: p.rng, code_exists: p.code_exists });
   const placing: match_state = {
     ...created,
     room: { ...created.room, guest_id: r.guest_id, status: 'placing', guest_seen_at: p.now },
@@ -276,6 +331,8 @@ export interface shot_view {
   cell: string;
   result: shot_record['result'];
   ship_id: shot_record['ship_id'];
+  /** Solo presente (true) si el misil fue desviado: `cell` es donde cayó, en agua. */
+  deflected?: true;
 }
 
 /** Lo que un jugador puede ver: su flota completa y, del rival, solo resultados y buques hundidos. */
@@ -299,9 +356,19 @@ export interface player_view {
   /** Segundos hasta el abandono del rival desconectado (cuenta atrás); null si está conectado. */
   opponent_abandon_in_s: number | null;
   rematch: { you: boolean; opponent: boolean; code: string | null };
+  /** Regla de la sala («clasica» o «artefactos»). */
+  rules: room_rules;
+  /** Artículos declarados: el del jugador y el del rival (ambos públicos desde `ready`). */
+  loadouts: { you: loadout | null; opponent: loadout | null };
 }
 
-const to_view = (s: shot_record): shot_view => ({ n: s.n, cell: s.cell, result: s.result, ship_id: s.ship_id });
+const to_view = (s: shot_record): shot_view => ({
+  n: s.n,
+  cell: s.cell,
+  result: s.result,
+  ship_id: s.ship_id,
+  ...(s.deflected ? { deflected: true as const } : {}),
+});
 
 /** `GET /api/rooms/state`. Un usuario ajeno recibe `room_full` y ningún dato. */
 export function view_for_player(m: match_state, user_id: string, now: number): result<player_view> {
@@ -337,6 +404,8 @@ export function view_for_player(m: match_state, user_id: string, now: number): r
     opponent_disconnected: disconnected,
     opponent_abandon_in_s: disconnected ? Math.max(0, Math.ceil((disconnect_abandon_ms - idle) / 1000)) : null,
     rematch: { you: is_host ? r.host_rematch : r.guest_rematch, opponent: is_host ? r.guest_rematch : r.host_rematch, code: r.rematch_code },
+    rules: r.rules ?? 'clasica',
+    loadouts: { you: m.loadouts?.[user_id] ?? null, opponent: opponent ? (m.loadouts?.[opponent] ?? null) : null },
   });
 }
 

@@ -29,6 +29,8 @@ export interface start_game_options {
   memoria?: memoria | null;
   /** Ráfagas con las que empieza el jugador (ganadas en partidas anteriores). */
   starting_salvos?: number;
+  /** Práctica con artículos poseídos (no se consumen; la memoria de la IA no aprende de la partida). */
+  practice_items?: readonly string[];
 }
 
 function play_outcome_sound(outcome: shot_outcome): void {
@@ -75,6 +77,7 @@ export function use_battle_game(restored?: restored_battle | null) {
           at: Date.now(),
           learning: crear_aprendizaje_ia(options.memoria ?? null),
           starting_salvos: options.starting_salvos ?? 0,
+          ...(options.practice_items?.length ? { practice_items: options.practice_items } : {}),
         }),
       );
       play_radar_ping();

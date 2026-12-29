@@ -140,7 +140,7 @@ test.describe('API de artefactos', () => {
     expect(hist.movements.map((m: any) => [m.delta, m.origen, m.reason, m.balance_after])).toEqual([[-400, 'gasto', 'gasto_articulo', 600], [1000, 'regalo', 'ajuste_admin', 1000]]);
     expect(hist.next_cursor).toBeNull();
     const cat = (await e.http(e.h.catalogo, 'GET', u)).cuerpo.items;
-    expect(cat).toHaveLength(16); // Fase 1 (11) + Fase 2 (5)
+    expect(cat).toHaveLength(17); // Fase 1 (11) + Fase 2 (5) + «desvio» (Fase 3)
     expect(cat.find((i: any) => i.id === 'radio')).toMatchObject({ owned: 2, available: true, price: 200 });
     expect(JSON.stringify(cat)).not.toMatch(/name|nombre|desc/i);
     const solo = (await e.http(e.h.catalogo, 'GET', u, undefined, { kind: 'consumible' })).cuerpo.items;

@@ -4,9 +4,12 @@
  */
 import { randomBytes, randomUUID } from 'node:crypto';
 import { create_rng } from '../../../src/engine/rng.js';
+import { crear_cripto } from '../artefactos/cripto.js';
 import { cliente_admin } from '../supabase_admin.js';
 import { almacen_por_rpc } from './almacen.js';
 import { crear_handlers_salas, type dependencias_salas } from './servicio.js';
+
+const cripto = crear_cripto();
 
 export const dependencias_salas_reales: dependencias_salas = {
   almacen: almacen_por_rpc(async (funcion, args) => {
@@ -37,6 +40,7 @@ export const dependencias_salas_reales: dependencias_salas = {
   ahora: () => Date.now(),
   rng: () => create_rng(randomBytes(4).readUInt32BE(0)),
   nuevo_id: () => randomUUID(),
+  indice_sala: (user_id, room_id) => cripto.indice_ref(user_id, `sala:${room_id}`),
 };
 
 /** Broadcast por la API REST de Realtime (sin WebSocket: válido en funciones serverless). */

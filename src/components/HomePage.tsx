@@ -2,7 +2,6 @@ import GeneralAvatar from './GeneralAvatar';
 import { country_catalog } from '../data/country_catalog';
 import { general_profile } from '../services/general_avatar';
 import { useIdioma, useT } from '../i18n/contexto';
-import SelectorIdioma from '../i18n/SelectorIdioma';
 import type { clave_sin_params } from '../i18n/traducir';
 import { url_publica } from '../services/url_publica';
 import DemoVideo from './DemoVideo';
@@ -19,10 +18,6 @@ interface home_page_props {
   /** Hay una partida o un despliegue a medias: se ofrece continuar. */
   in_progress: boolean;
   on_continue: () => void;
-  /** Abre el tutorial interactivo (partida de práctica). */
-  on_start_tour?: () => void;
-  /** Contenido extra junto a los botones principales (p. ej. «Instalar aplicación»). */
-  extra_actions?: React.ReactNode;
   /** Con el modo online activo: ¿hay sesión? Sin ella solo se ofrece «Iniciar sesión / Registrarte» (y el modo historia). */
   con_sesion?: boolean;
   /** Abre el acceso (iniciar sesión o registrarse). */
@@ -53,7 +48,7 @@ const level_keys = { 1: 'comun.nivel_1', 2: 'comun.nivel_2', 3: 'comun.nivel_3' 
 /** Lo que hay que decir: el reconocedor de voz solo entiende español por ahora, así que los ejemplos no se traducen. */
 const examples = ['Atacar Japón', 'Coloca el portaaviones en B3 horizontal', 'Acomoda el crucero en C4 parado', 'Fuego en C4', 'Mándale a D3', 'Ráfaga', 'Sí · Confirmo · Dale', 'No · Mejor no · Cancelar'];
 
-export default function HomePage({ on_start_cpu, on_start_versus, on_start_online, on_start_historia, in_progress, on_continue, on_start_tour, extra_actions, con_sesion = true, on_login }: home_page_props) {
+export default function HomePage({ on_start_cpu, on_start_versus, on_start_online, on_start_historia, in_progress, on_continue, con_sesion = true, on_login }: home_page_props) {
   const { t } = useT();
   const { idioma } = useIdioma();
   // Con el modo online activo y sin sesión, los modos de juego se ocultan y se pide iniciar sesión.
@@ -65,9 +60,6 @@ export default function HomePage({ on_start_cpu, on_start_versus, on_start_onlin
       <section className="panel relative overflow-hidden px-5 py-8 text-center sm:px-10 sm:py-12">
         <div aria-hidden className="radar-sweep pointer-events-none absolute left-1/2 top-1/2 aspect-square w-[140%] -translate-x-1/2 -translate-y-1/2 animate-sweep opacity-20" />
         <div className="relative">
-          <div className="absolute right-0 top-0">
-            <SelectorIdioma />
-          </div>
           <img src={url_publica('favicon.svg')} alt="" width={84} height={84} className="mx-auto mb-3 mt-10 sm:mt-0" data-testid="home-logo" />
           <h1 className="font-display mt-1 text-5xl font-black uppercase leading-none tracking-wide text-radar-300 [text-shadow:0_2px_0_#06130d,0_0_28px_rgba(74,222,128,0.45)] sm:text-8xl">
             Batalla Naval
@@ -116,14 +108,6 @@ export default function HomePage({ on_start_cpu, on_start_versus, on_start_onlin
               </>
             )}
           </div>
-          {on_start_tour && (
-            <div className="mt-3 flex justify-center">
-              <button type="button" data-testid="home-start-tour" className="btn px-4 py-2" onClick={on_start_tour}>
-                {t('home.boton.tutorial')}
-              </button>
-            </div>
-          )}
-          {extra_actions && <div className="mt-3 flex justify-center">{extra_actions}</div>}
         </div>
       </section>
 

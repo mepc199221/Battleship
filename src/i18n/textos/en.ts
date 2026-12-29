@@ -111,4 +111,25 @@ export const en: { readonly [K in keyof typeof es]: string } = {
 
   'app.instalar.boton': '⬇ Install app',
   'app.instalar.ios': 'To install it: Share → Add to Home Screen',
+
+  // Game options side menu
+  'opciones.boton': 'Game options',
+  'opciones.titulo': 'Game options',
+  'opciones.cerrar': 'Close the options menu',
+  'opciones.seccion.ayuda': 'Help',
+  'opciones.seccion.idioma': 'Language',
+  'opciones.seccion.artefactos': 'Artifacts',
+  'opciones.seccion.aplicacion': 'App',
+  'opciones.controles.titulo': 'Controls and voice',
+  'opciones.controles.tactil': 'Tap the board or the map to choose and fire. In story mode: swipe to move the ship and tap to fire.',
+  'opciones.controles.teclado': 'Keyboard: arrows to move, Space or Enter to fire, Esc or P to pause.',
+  'opciones.controles.voz': 'Voice (Spanish only): press the microphone and say an order, for example:',
+  'opciones.artefactos.abrir': '⚓ Open artifacts (shop and inventory)',
+  'opciones.artefactos.login': 'Sign in to see artifacts',
+  'opciones.artefactos.nota_sesion': 'The shop and the inventory need an account.',
+  'opciones.artefactos.nota_partida': 'Finish the game in progress to open artifacts.',
+  'opciones.artefactos.lista': 'What each artifact does',
+  'opciones.aplicacion.version': 'Version {version}',
+  'opciones.aplicacion.nueva': 'A new version of the game is available.',
+  'opciones.aplicacion.actualizar': 'Update now',
 };

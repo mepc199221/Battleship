@@ -233,3 +233,13 @@ html.historia-completa-activa body {
     display: none;
   }
 }
+
+/* Menú lateral de opciones: entra deslizándose; sin animación si la persona pide menos movimiento. */
+@keyframes menu-opciones-entra {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+.menu-opciones-panel { animation: menu-opciones-entra 160ms ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .menu-opciones-panel { animation: none; }
+}

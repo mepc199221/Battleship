@@ -103,11 +103,12 @@ const hay_objetos = (page: Page, n = 1) => page.waitForFunction((n) => window.__
 
 test.describe('selector «Mi equipo» con Escudo y poderes', () => {
   test('1 unidad por poder, máximo 2 entre Escudo y poderes y 4 en total, con el motivo en texto', async ({ page }) => {
+    test.slow(); // primera prueba del archivo: el arranque en frío del servidor de desarrollo puede pasar de 30 s
     const inicio_cuerpos: unknown[] = [];
     await preparar(page, { inventario: { escudo: 3, poder_fuego: 3, poder_hielo: 2, poder_rayo: 1, poder_corrosion: 1, radio: 3, reparacion: 3 }, inicio_cuerpos });
     await page.goto('/?test_mode=true&inicio=on&historia_desbloquear=todos');
     await page.getByTestId('home-start-historia').click();
-    await expect(page.getByTestId('mi-equipo-poderes')).toBeVisible();
+    await expect(page.getByTestId('mi-equipo-poderes')).toBeVisible({ timeout: 20_000 });
     const linea = (id: string) => page.locator(`[data-testid="mi-equipo-linea"][data-item="${id}"]`);
     await linea('escudo').getByTestId('equipo-mas').click();
     await expect(linea('escudo').getByTestId('equipo-mas')).toBeDisabled();

@@ -78,8 +78,10 @@ test.describe('saldo cifrado y trazabilidad', () => {
     ];
     const volcado = JSON.stringify(filas);
     expect(filas.length).toBeGreaterThanOrEqual(4);
-    expect(volcado).not.toContain('777');
-    expect(volcado).not.toContain('577'); // saldo restante
+    // Como número suelto (no como trozo de un texto cifrado base64, que es aleatorio y puede contener «777» por azar).
+    const suelto = (n: number) => new RegExp(`(?<![A-Za-z0-9+/_=.:-])${n}(?![A-Za-z0-9+/_=.:-])`);
+    expect(volcado).not.toMatch(suelto(777));
+    expect(volcado).not.toMatch(suelto(577)); // saldo restante
     expect(volcado).not.toContain(idem); // la clave de idempotencia solo existe como índice ciego
     expect(volcado).not.toMatch(/"(saldo|balance|importe|delta)"\s*:\s*-?\d/);
     const w = (await e.db.query<{ saldo_cifrado: string; version: number }>('select saldo_cifrado, version from public.wallets where user_id = $1', [u])).rows[0];

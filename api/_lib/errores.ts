@@ -57,6 +57,20 @@ export const codigos_error = {
   slot_mismatch: 400,
   not_owned: 403,
   loadout_invalid: 422,
+  // Recargas (Fase 4)
+  recargas_no_disponibles: 503,
+  tasa_no_disponible: 503,
+  terms_required: 403,
+  account_too_new: 403,
+  deuda_pendiente: 403,
+  recargas_bloqueadas: 403,
+  pasarela_error: 502,
+  firma_invalida: 401,
+  cotizacion_vencida: 409,
+  referencia_duplicada: 409,
+  monto_insuficiente: 422,
+  estado_invalido: 409,
+  admin_no_autorizado: 401,
 } as const;
 
 export type codigo_error = keyof typeof codigos_error;

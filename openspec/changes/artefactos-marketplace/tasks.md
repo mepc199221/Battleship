@@ -119,6 +119,20 @@ Precondiciones: decisión del dueño sobre país, moneda y pasarela (preguntas 8
 - [ ] 4.17 [S] Variables `PASARELA_SECRET`, `PASARELA_WEBHOOK_SECRET`, `CRON_SECRET` documentadas, QA con claves de prueba y producción con claves reales (BS-dev-backend-online). Aceptación: ninguna en el repositorio ni el navegador. Prueba: `sin_datos_sensibles.spec.ts`.
 - [ ] 4.18 [S] Actualizar `CONTRATOS.md`, `ANALISIS_SEGURIDAD.md` y política de reembolsos; decisión de pasar a producción (dueño). Aceptación: documento firmado. Prueba: revisión.
 
+### Estado de la Fase 4 (rama `feature/artefactos-fase4-recargas`, implementación con pasarelas SIMULADAS)
+Hecho y probado (evidencia: `npx tsc -b --noEmit` limpio; `tests/online/recargas.spec.ts` + `recargas_ves.spec.ts` 46 pruebas PGlite; `tests/unit/recargas_unidad.spec.ts` 27; `tests/e2e/recargas.spec.ts` 19 con `PW_PORT=5521 --workers=2`):
+- [x] 4.2 borradores legales en `docs/legal/` (SIN revisión de abogado: pendiente del dueño).
+- [x] 4.3 migración `0015_recargas.sql` (no 0014) con RLS; deuda como saldo cifrado negativo en vez de `wallets.deuda`. Sin aplicar en Supabase.
+- [x] 4.4 abono y reversos atómicos e idempotentes (funciones `rec_pagar`, `rec_revertir`, mismo libro con origen `compra`).
+- [x] 4.5 puerto de pasarela común + Stripe y PayPal (fetch) + simulada. 4.6 acciones con límites y cifrado. 4.7 webhooks firmados + consulta + dedupe. 4.8 conciliación con `CRON_SECRET` y cron diario en `vercel.json`. 4.9 reembolsos/contracargos y bloqueo tras 2.
+- [x] 4.10 a 4.13 pantalla «Recargar», retorno con `?recarga=`, historial y mensajes de deuda (E2E contra el simulado, 390 px).
+- [x] Ampliación en bolívares: tasa, cotización bloqueada, referencia única, confirmación protegida, interfaz `verificador_bancario`, límites estrictos, UI, docs.
+- [x] 4.17 variables documentadas en `.env.example` y `RECARGAS_ACTIVACION.md` (nombres reales: `STRIPE_*`, `PAYPAL_*`, no `PASARELA_*`).
+Pendiente / NO probado:
+- [ ] 4.1, 4.14, 4.15, 4.16, 4.18: decisión del dueño y QA contra Stripe/PayPal reales en modo de pruebas (no se pudo; formas de respuesta tomadas de la documentación pública), QA de seguridad independiente.
+- [ ] Comprobar en Vercel que `bodyParser: false` en `[accion].ts` conserva el cuerpo crudo y no rompe las demás acciones.
+- [ ] Sin límite por hash de IP; conciliación de PayPal sin listado en la pasarela (solo pedidos conocidos); disputa ganada tras contracargo solo genera alerta manual; Google Pay solo vía Checkout de Stripe (SDK de PayPal no integrado); sin integración bancaria real para bolívares.
+
 Criterio de salida de la Fase 4: todos los escenarios de `artifact-recharge` en verde con la pasarela en modo de pruebas; conciliación diaria sin diferencias durante una semana de pruebas; documentos legales revisados por un abogado; informe de seguridad sin hallazgos Alto/Medio; decisión del dueño de pasar a producción.
 
 ## 5. Eventos, rotación y logros · esfuerzo M

@@ -153,3 +153,65 @@ export const errores_artefactos = {
   loadout_invalid: 422,
 } as const;
 export type codigo_error_artefactos = keyof typeof errores_artefactos;
+
+// ── Recargas (Fase 4): contrato en docs/artefactos/RECARGAS.md ─────────────────────────────────────────────────────────────
+export type metodo_recarga = 'stripe' | 'paypal' | 'pago_movil' | 'transferencia';
+export type estado_recarga = 'pendiente' | 'por_verificar' | 'pagado' | 'fallido' | 'reembolsado' | 'contracargo' | 'expirado' | 'rechazado';
+export const metodos_ves: readonly metodo_recarga[] = ['pago_movil', 'transferencia'];
+
+export interface paquete_recarga_api {
+  id: string;
+  /** Anclas totales (con bonus). */
+  anclas: number;
+  bonus_pct: number;
+  /** Precio en centavos de USD, impuestos incluidos. */
+  usd_minor: number;
+}
+/** `GET /api/artefactos/recarga_paquetes`. Con recargas apagadas o sin claves responde `503 recargas_no_disponibles`. */
+export interface recarga_paquetes_respuesta {
+  terminos: string;
+  moneda: 'USD';
+  metodos: metodo_recarga[];
+  paquetes: paquete_recarga_api[];
+  limites: { dia: number; dia_usd_minor: number };
+  /** Solo si los bolívares están activados y hay tasa vigente. */
+  ves?: { tasa: string; tasa_at: string; vigencia_min: number; precios: Record<string, number> };
+}
+export interface recarga_pedido {
+  /** Referencia opaca del pedido (la de `?recarga=`). */
+  ref: string;
+  metodo: metodo_recarga;
+  estado: estado_recarga;
+  paquete_id: string;
+  anclas: number;
+  usd_minor: number;
+  creado_at: string;
+  expira_at: string;
+  /** Página de pago alojada por la pasarela (solo USD y mientras esté pendiente). */
+  url?: string;
+  ves?: {
+    ves_minor: number;
+    tasa: string;
+    tasa_at: string;
+    vence_at: string;
+    codigo: string;
+    referencia_enviada: boolean;
+    reclamo: boolean;
+    instrucciones?: Record<string, string> | null;
+  };
+  replay?: boolean;
+  aviso?: 'reclamo';
+}
+export interface recibo_recarga {
+  ref: string;
+  fecha: string;
+  metodo: metodo_recarga;
+  estado: estado_recarga;
+  paquete_id: string;
+  anclas: number;
+  usd_minor: number;
+  ves_minor?: number;
+}
+export interface recibos_respuesta {
+  recibos: recibo_recarga[];
+}

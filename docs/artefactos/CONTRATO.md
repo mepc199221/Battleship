@@ -149,3 +149,6 @@ Otros códigos conocidos (`not_your_turn`, `cell_already_shot`, `already_ready`,
 6. Historial aparte de partidas «artefactos» (`partidas`) fuera de «Mi récord» y del ranking.
 7. Práctica contra la computadora: ofrecer Desvío (si lo posee) y pasar `practice_items`; avisar «Práctica: no consume ni da premios»; mostrar el Desvío de la IA (`deflected`, `aimed`).
 8. Textos: `artefactos.item.desvio.nombre|descripcion`, errores `items_not_allowed`, `not_owned`, regla de sala.
+
+## Recargas (Fase 4)
+Rutas `recarga_*` bajo `/api/artefactos/`, códigos de error nuevos, límites y decisiones de deuda en `docs/artefactos/RECARGAS.md`. Motivos nuevos del libro: `recarga`, `recarga_reembolso`, `recarga_contracargo`. Con `RECARGAS` apagado todas las rutas de cliente responden `503 recargas_no_disponibles`.

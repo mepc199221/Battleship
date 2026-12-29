@@ -133,7 +133,7 @@ await toma('ruta', async (c) => {
     for (const o of objs) if (!vistos.has(o.tipo)) { vistos.add(o.tipo); mk('objeto', { clase: o.tipo }); }
     const o = objs.filter((x) => x.vida > 0).sort((a, b) => b.y - a.y)[0];
     if (Date.now() - ult_carril > 6000) {
-      await page.getByTestId(carril % 2 ? 'historia-izq' : 'historia-der').click();
+      await page.keyboard.press(carril % 2 ? 'ArrowLeft' : 'ArrowRight');
       mk('carril', { dir: carril % 2 ? 'izq' : 'der' });
       carril++;
       ult_carril = Date.now();

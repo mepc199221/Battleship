@@ -98,6 +98,17 @@ npm run test:e2e                  # E2E + unitarias (levanta Vite en el puerto 5
 npm run test:e2e:ui
 ```
 
+## Menú lateral «Opciones de juego»
+
+El botón ☰ (esquina de la portada; icono pequeño en la cabecera durante las partidas) abre un panel lateral accesible (`role="dialog"`, foco atrapado y devuelto, Esc, clic fuera) con la ayuda y las utilidades, en este orden:
+
+- **Ayuda**: «Cómo se juega» (tutorial) y controles y voz.
+- **Idioma**: selector ES | EN.
+- **Artefactos**: entrada a la tienda e inventario (solo con el modo online; sin sesión pide iniciar sesión) y la lista «Qué hace cada artefacto», con los textos de `src/online/artefactos/textos.ts`. `MenuOpciones` acepta `demo_artefacto(id)` para colgar ahí un demo animado de cada poder.
+- **Aplicación**: instalar (si está disponible), aviso y botón de actualizar, y la versión.
+
+En el modo historia el menú pausa la ruta al abrirse y la reanuda al cerrarse (solo si la pausó él); ninguna tecla escrita en el menú llega a los controles del juego. Componente: `src/components/MenuOpciones.tsx`; las pruebas usan `abrir_menu_opciones` de `tests/e2e/helpers.ts`.
+
 ## Órdenes de voz (Chrome / Edge)
 
 - Mapa: `Atacar Japón`, `Seleccionar Brasil`, `Desplegar flota`

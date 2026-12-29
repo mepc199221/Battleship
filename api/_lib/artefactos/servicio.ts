@@ -4,7 +4,7 @@
  * escribe con control optimista (versión): si otra operación cambió el monedero entre medias, la base responde `conflicto` y se
  * relee y reintenta; nunca hay doble gasto. Los registros no incluyen ids, saldos ni importes.
  */
-import { calcular_bonificacion, calcular_premio, dia_utc, tope_diario_anclas, type entrada_premio } from '../../../src/engine/artefactos/catalogo.js';
+import { calcular_bonificacion, calcular_premio_vigente, dia_utc, tope_diario_anclas, type entrada_premio } from '../../../src/engine/artefactos/catalogo.js';
 import { ApiError } from '../errores.js';
 import { crear_handler } from '../handler.js';
 import type { cripto_artefactos, estado_monedero } from './cripto.js';
@@ -41,7 +41,7 @@ export interface datos_premio extends Omit<entrada_premio, 'ganado_hoy' | 'repet
 
 export async function preparar_premio(deps: dependencias_artefactos, user_id: string, d: datos_premio): Promise<pago_preparado> {
   const { version, estado } = await cargar_estado(deps, user_id);
-  const p = calcular_premio({ nivel: d.nivel, estrellas: d.estrellas, completada: d.completada, estrellas_previas: d.estrellas_previas, ganado_hoy: estado.g, repeticion_hoy: estado.r });
+  const p = calcular_premio_vigente({ nivel: d.nivel, estrellas: d.estrellas, completada: d.completada, estrellas_previas: d.estrellas_previas, ganado_hoy: estado.g, repeticion_hoy: estado.r }, process.env.ANCLAS_POR_JUGAR === 'on');
   if (p.asientos.length === 0) return { version, saldo_cifrado: '', asientos: [], ganados: 0, tope_diario: p.tope_diario, balance: estado.s };
   let saldo = estado.s;
   const asientos: asiento_sql[] = [];

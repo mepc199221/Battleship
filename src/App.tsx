@@ -12,7 +12,9 @@ import ArsenalPanel from './components/ArsenalPanel';
 import ModeMenu, { type game_mode } from './components/ModeMenu';
 import VersusGame from './components/VersusGame';
 import HomePage from './components/HomePage';
-import InstallButton from './components/InstallButton';
+import LogoAnimado from './components/LogoAnimado';
+import MenuOpciones from './components/MenuOpciones';
+import TransicionPantalla from './components/TransicionPantalla';
 import { GeneralCard } from './components/GeneralAvatar';
 import PendingOrder, { type pending_order } from './components/PendingOrder';
 import { use_voice_control, VOICE_LANG } from './hooks/use_voice_control';
@@ -103,7 +105,7 @@ export default function App() {
   const [online_route] = useState(() => (online_enabled ? parse_online_route(window.location.pathname, window.location.search) : null));
   const [mode, set_mode] = useState<game_mode>(online_route ? 'online' : restaurada?.modo ?? 'cpu');
   // Acceso o ranking global pedidos desde el modo historia: al salir del modo online se vuelve a historia.
-  const [online_intent, set_online_intent] = useState<{ login: boolean; tab?: 'global'; home?: boolean } | null>(null);
+  const [online_intent, set_online_intent] = useState<{ login: boolean; tab?: 'global'; home?: boolean; artefactos?: boolean } | null>(null);
   const [show_home, set_show_home] = useState(() => is_home_enabled() && !online_route && !restaurada);
   const [recompensa, set_recompensa] = useState('');
   const arsenal_guardado_ref = useRef<number | null>(null);
@@ -457,11 +459,43 @@ export default function App() {
   const shots_fired = game ? Object.keys(game.enemy_board.shots).length : 0;
 
   const in_progress = screen !== 'map' || selected !== null;
+  /** Entrada «Artefactos» del menú de opciones (solo con el modo online activo; sin sesión pide iniciar sesión). */
+  const artefactos_menu = (desde_portada: boolean) =>
+    online_enabled
+      ? {
+          con_sesion: hay_sesion(),
+          disponible: desde_portada || screen === 'map',
+          on_abrir: () => {
+            set_online_intent({ login: false, artefactos: true, home: desde_portada || mode !== 'historia' });
+            set_mode('online');
+            if (screen !== 'map') {
+              battle.reset();
+              set_screen('map');
+            }
+            set_show_home(false);
+          },
+          on_login: () => {
+            set_online_intent({ login: true, home: desde_portada || mode !== 'historia' });
+            set_mode('online');
+            if (screen !== 'map') {
+              battle.reset();
+              set_screen('map');
+            }
+            set_show_home(false);
+          },
+        }
+      : undefined;
+  // Cobertura breve con el logo al cambiar entre portada/modos/pantallas. Nunca en combate ni en el modo historia.
+  const clave_transicion = `${show_home ? 'inicio' : mode}/${screen}`;
+  const transicion_activa = screen !== 'battle' && !(mode === 'historia' && !show_home);
   if (show_home) {
     const con_sesion = hay_sesion();
     return (
+      <>
+      {/* Misma posición (primer hijo) que en la pantalla principal: así la capa se conserva al cambiar de pantalla y puede animar. */}
+      <TransicionPantalla clave={clave_transicion} activa={transicion_activa} />
+      <MenuOpciones variante="portada" on_tutorial={start_tour} testid_tutorial="home-start-tour" artefactos={artefactos_menu(true)} />
       <HomePage
-        extra_actions={<InstallButton />}
         con_sesion={con_sesion}
         on_login={
           online_enabled
@@ -478,7 +512,6 @@ export default function App() {
         }
         in_progress={in_progress}
         on_continue={() => set_show_home(false)}
-        on_start_tour={start_tour}
         on_start_online={
           online_enabled
             ? () => {
@@ -517,11 +550,14 @@ export default function App() {
           set_show_home(false);
         }}
       />
+      </>
     );
   }
 
   const en_historia = screen === 'map' && mode === 'historia';
   return (
+    <>
+    <TransicionPantalla clave={clave_transicion} activa={transicion_activa} />
     <div className={`mx-auto flex min-h-screen max-w-7xl flex-col p-4 ${en_historia ? 'gap-2 sm:gap-3' : 'gap-4'}`}>
       <header className={`flex flex-wrap items-center justify-between gap-2 border-b border-radar-600 ${en_historia ? 'pb-1' : 'pb-3'}`}>
         <div>
@@ -559,12 +595,10 @@ export default function App() {
           >
             Inicio
           </button>
-          <button type="button" data-testid="tour-open-button" className={`btn px-2 py-1 text-xs ${en_historia ? 'hidden sm:inline-block' : ''}`} onClick={start_tour}>
-            Cómo se juega
-          </button>
           <button type="button" data-testid="bitacora-button" className={`btn px-2 py-1 text-xs ${en_historia ? 'hidden sm:inline-block' : ''}`} onClick={() => set_bitacora_abierta(true)}>
             Bitácora{memoria_activa && memoria ? ` (${memoria.aprendizaje.partidas_totales})` : ''}
           </button>
+          <MenuOpciones variante="partida" on_tutorial={start_tour} testid_tutorial="tour-open-button" artefactos={artefactos_menu(false)} />
         </div>
       </header>
 
@@ -606,9 +640,9 @@ export default function App() {
 
       {screen === 'map' && mode === 'online' && online_enabled && (
         <main data-testid="screen-online">
-          <Suspense fallback={<p data-testid="online-loading" role="status" className="p-4 text-center text-sm text-radar-400">Cargando el modo online…</p>}>
+          <Suspense fallback={<div data-testid="online-loading" className="p-4"><LogoAnimado variante="arranque" tam={64} /></div>}>
             <OnlineApp
-              key={online_intent ? (online_intent.login ? 'login' : 'ranking-global') : 'online'}
+              key={online_intent ? (online_intent.login ? 'login' : online_intent.artefactos ? 'artefactos' : 'ranking-global') : 'online'}
               on_exit={() => {
                 if (online_intent?.home) set_show_home(true);
                 set_mode(online_intent && !online_intent.home ? 'historia' : 'cpu');
@@ -616,6 +650,7 @@ export default function App() {
               }}
               initial_route={online_intent ? null : online_route}
               initial_ranking_tab={online_intent?.tab}
+              initial_artefactos={online_intent?.artefactos}
               on_signed_in={
                 online_intent?.login
                   ? () => {
@@ -636,7 +671,7 @@ export default function App() {
 
       {screen === 'map' && mode === 'historia' && (
         <main data-testid="screen-historia-modo">
-          <Suspense fallback={<p role="status" data-testid="historia-carga" className="p-4 text-center text-sm text-radar-400">Cargando el modo historia…</p>}>
+          <Suspense fallback={<div data-testid="historia-carga" className="p-4"><LogoAnimado variante="arranque" tam={64} /></div>}>
             <HistoriaApp
               restaurada={pendiente?.modo === 'historia' ? pendiente : null}
               on_persistir={set_snap_hijo}
@@ -768,5 +803,6 @@ export default function App() {
         <BitacoraPanel memoria={memoria} origen={memoria_origen} habilitada={memoria_activa} on_close={() => set_bitacora_abierta(false)} />
       )}
     </div>
+    </>
   );
 }

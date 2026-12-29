@@ -89,14 +89,12 @@ test.describe('escritorio 1440x900', () => {
     expect(await modo(page)).toBe('pseudo');
   });
 
-  test('en el mapa también hay botón y se sale a normal', async ({ page }) => {
+  test('en el selector de país ya no hay botón de pantalla completa (solo en la partida)', async ({ page }) => {
     await sin_api(page);
     await page.goto('/?test_mode=true&inicio=on');
     await page.getByTestId('home-start-historia').click();
-    await page.getByTestId('historia-pantalla-completa').click();
-    await expect.poll(() => modo(page)).toBe('pseudo');
-    await page.getByTestId('historia-salir-pantalla-completa').click();
-    await expect.poll(() => modo(page)).toBe('normal');
+    await expect(page.getByTestId('historia-select-pais')).toBeVisible();
+    await expect(page.getByTestId('historia-pantalla-completa')).toHaveCount(0);
   });
 });
 

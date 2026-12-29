@@ -347,7 +347,7 @@ test.describe('Historia con equipo y Anclas', () => {
     await expect(page.getByTestId('historia-fin')).toBeVisible({ timeout: 25_000 });
     expect(cuerpos.fin[0].usos).toEqual([expect.objectContaining({ item: 'reparacion' })]);
     const anclas = page.getByTestId('historia-fin-anclas');
-    await expect(anclas).toContainText('Ganaste 130 Anclas');
+    await expect(anclas).toContainText('Ganaste 130 Anclas'); // solo si el servidor paga (ANCLAS_POR_JUGAR=on); el cliente muestra lo que reporta
     await expect(page.getByTestId('historia-fin-anclas-tope')).toBeVisible();
     await expect(page.getByTestId('historia-fin-devueltos')).toContainText('Radio ×1');
   });

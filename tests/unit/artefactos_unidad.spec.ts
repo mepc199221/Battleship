@@ -117,3 +117,10 @@ test.describe('simulado del cliente', () => {
     await expect(m.request('POST', '/api/artefactos/bonificacion')).rejects.toMatchObject({ code: 'already_claimed' });
   });
 });
+
+test('las Anclas no se ganan jugando: por defecto calcular_premio_vigente no paga y con el interruptor aplica la fórmula', async () => {
+  const { calcular_premio_vigente } = await import('../../src/engine/artefactos/catalogo');
+  const e = { nivel: 2 as const, estrellas: 3, completada: true, estrellas_previas: null, ganado_hoy: 0, repeticion_hoy: 0 };
+  expect(calcular_premio_vigente(e, false)).toEqual({ asientos: [], total: 0, tope_diario: false });
+  expect(calcular_premio_vigente(e, true).total).toBeGreaterThan(0);
+});
